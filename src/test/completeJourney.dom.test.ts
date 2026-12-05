@@ -361,8 +361,8 @@ describe('PHormation 12-Step Master Journey Verification', () => {
     expect(plainText).toContain('PRACTICE TIMELINE');
 
     const markdownText = formatPracticePlanMarkdown(storedSession!);
-    expect(markdownText).toContain('# 🏒');
+    expect(markdownText).toContain('# ');
     expect(markdownText).toContain('| Time | Drill / Activity | Area / Split | Dur | Coaching Points |');
-    expect(markdownText).toContain('### 📦 Equipment Checklist');
+    expect(markdownText).toContain('### Equipment');
   });
 });

@@ -108,8 +108,8 @@ test('the rink is usable offline, not just visible', async ({ page, context }) =
   // The lazily-loaded chunks were cached too, so a coach in an arena can still
   // reach the library rather than finding half the product missing.
   await page.getByRole('button', { name: 'Open main menu' }).click();
-  await page.getByRole('button', { name: /Browse the drill library/ }).click();
-  await expect(page.getByRole('dialog', { name: 'Drill library' })).toBeVisible();
+  await page.getByRole('button', { name: /Browse the playbook/ }).click();
+  await expect(page.getByRole('dialog', { name: 'Playbook' })).toBeVisible();
   expect(await page.getByRole('article').count()).toBeGreaterThan(0);
 
   await context.setOffline(false);

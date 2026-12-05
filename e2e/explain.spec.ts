@@ -14,8 +14,8 @@ import { openEditor } from './support';
 
 async function useLibraryDrill(page: Page, title: RegExp) {
   await page.getByRole('button', { name: 'Open main menu' }).click();
-  await page.getByRole('button', { name: /Browse the drill library/ }).click();
-  const library = page.getByRole('dialog', { name: 'Drill library' });
+  await page.getByRole('button', { name: /Browse the playbook/ }).click();
+  const library = page.getByRole('dialog', { name: 'Playbook' });
   await expect(library).toBeVisible();
   await library.getByRole('searchbox').first().fill('Stop-Up Cycle');
   const card = library.getByRole('article').filter({ hasText: title }).first();
@@ -55,7 +55,7 @@ test('the coach workspace explains a drill and gives every player a job', async 
   await openCoachWorkspace(page);
   const sheet = page.getByRole('dialog', { name: 'Coach workspace' });
   await expect(sheet.getByText('How this drill works')).toBeVisible();
-  await expect(sheet.getByText('STEP 1 ·')).toBeVisible();
+  await expect(sheet.getByText('Step 1 ·')).toBeVisible();
   await expect(sheet.getByText(/#17 passes to #4/).first()).toBeVisible();
   await expect(sheet.getByRole('heading', { name: 'Watch for' })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('explain.png') });
@@ -115,18 +115,18 @@ test('Present mode captions each step, steps through them and loops one', async 
 
 test('the planner builds a practice from a typed request and grades it for the age', async ({ page }, testInfo) => {
   await page.getByRole('button', { name: 'Open main menu' }).click();
-  await page.getByRole('button', { name: /Practice Session Planner/ }).click();
-  const planner = page.getByRole('dialog', { name: 'Practice Session Planner' });
+  await page.getByRole('dialog', { name: 'PHormation' }).getByRole('button', { name: /^Practice plans/ }).click();
+  const planner = page.getByRole('dialog', { name: 'Practice plans' });
   await expect(planner).toBeVisible();
 
-  await planner.getByRole('button', { name: /Build a Practice/ }).click();
+  await planner.getByRole('button', { name: /Build a practice/ }).click();
   await planner.getByLabel('Describe the practice').fill('50 min U9 skating and passing, no goalies, 12 kids');
   await expect(planner.getByRole('radio', { name: 'U9' })).toHaveAttribute('aria-checked', 'true');
-  await expect(planner.getByRole('radio', { name: '50m' })).toHaveAttribute('aria-checked', 'true');
+  await expect(planner.getByRole('radio', { name: '50 min' })).toHaveAttribute('aria-checked', 'true');
   await planner.getByRole('button', { name: 'Generate practice' }).click();
 
   await expect(planner.getByText(/Built "U9 Skating, Passing \(50 min\)"/)).toBeVisible();
-  await expect(planner.getByText('50 / 50 MIN').first()).toBeVisible();
+  await expect(planner.getByText(/50 of 50 min/).first()).toBeVisible();
   const check = planner.getByRole('region', { name: 'Age-appropriate check' });
   await expect(check).toContainText(/Great|Good/);
   await expect(check).toContainText('in stations and small-area games');

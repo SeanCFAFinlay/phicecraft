@@ -2,12 +2,12 @@
   "recordedAt": "perf",
   "renderer": "webgl",
   "rinkHeights": {
-    "phone-320-portrait": 349,
-    "phone-360-portrait": 581,
-    "phone-390-portrait": 625,
-    "phone-667-landscape": 267,
-    "phone-844-landscape": 282,
-    "tablet-768": 811,
-    "desktop-1366": 552
+    "phone-320-portrait": 339,
+    "phone-360-portrait": 571,
+    "phone-390-portrait": 615,
+    "phone-667-landscape": 263,
+    "phone-844-landscape": 278,
+    "tablet-768": 770,
+    "desktop-1366": 512
   }
 }

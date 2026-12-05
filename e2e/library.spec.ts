@@ -11,8 +11,8 @@ import { openEditor, storedDrills } from './support';
 
 async function openLibrary(page: Page) {
   await page.getByRole('button', { name: 'Open main menu' }).click();
-  await page.getByRole('button', { name: /Browse the drill library/ }).click();
-  const library = page.getByRole('dialog', { name: 'Drill library' });
+  await page.getByRole('button', { name: /Browse the playbook/ }).click();
+  const library = page.getByRole('dialog', { name: 'Playbook' });
   await expect(library).toBeVisible();
   return library;
 }
@@ -20,7 +20,7 @@ async function openLibrary(page: Page) {
 const cards = (page: Page) => page.getByRole('article');
 
 /** Every drill the catalogue ships. Kept in step with DRILL_TEMPLATES. */
-const CATALOGUE = 72;
+const CATALOGUE = 78;
 
 /** Age, area and requirement chips sit behind the Filters button. */
 async function showFilters(page: Page) {
