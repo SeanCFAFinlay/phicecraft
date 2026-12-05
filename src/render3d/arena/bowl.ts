@@ -216,16 +216,23 @@ export function createBowl(quality: RenderQuality): Bowl {
     return m;
   };
 
-  const tread = mat(new THREE.MeshStandardMaterial({ color: 0x5f666f, roughness: 0.92 }));
-  const riser = mat(new THREE.MeshStandardMaterial({ color: 0x343a42, roughness: 0.9 }));
-  const wall = mat(new THREE.MeshStandardMaterial({ color: 0x161b22, roughness: 0.85 }));
+  // Low-contrast dark concrete prevents harsh horizontal stripe moiré across the 33 rows.
+  const tread = mat(new THREE.MeshStandardMaterial({ color: 0x222933, roughness: 0.94 }));
+  const riser = mat(new THREE.MeshStandardMaterial({ color: 0x191f27, roughness: 0.94 }));
+  const wall = mat(new THREE.MeshStandardMaterial({ color: 0x131820, roughness: 0.88 }));
   const ribbonTexture = createRibbonTexture();
-  if (ribbonTexture) textures.push(ribbonTexture);
+  if (ribbonTexture) {
+    ribbonTexture.anisotropy = 4;
+    textures.push(ribbonTexture);
+  }
   const ribbon = mat(new THREE.MeshBasicMaterial({ color: ribbonTexture ? 0xc8d4e0 : 0x0b2545, map: ribbonTexture }));
   const suiteTexture = createSuiteTexture();
-  if (suiteTexture) textures.push(suiteTexture);
+  if (suiteTexture) {
+    suiteTexture.anisotropy = 4;
+    textures.push(suiteTexture);
+  }
   const suites = mat(new THREE.MeshBasicMaterial({ color: suiteTexture ? 0x9a8f80 : 0x3a2f22, map: suiteTexture }));
-  const seatMaterial = mat(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6 }));
+  const seatMaterial = mat(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.84 }));
   const seatGeo = seatGeometry();
   geometries.push(seatGeo);
 

@@ -80,7 +80,13 @@ export function createPuckTrail(colour = '#14202c'): PuckTrail {
         const cx = head.x - direction.x * length * t;
         const cz = head.z - direction.z * length * t;
         const half = (HEAD_WIDTH / 2) * (1 - t * 0.85);
-        positions.set([cx + px * half, TRAIL_Y, cz + pz * half, cx - px * half, TRAIL_Y, cz - pz * half], i * 6);
+        const offset = i * 6;
+        positions[offset] = cx + px * half;
+        positions[offset + 1] = TRAIL_Y;
+        positions[offset + 2] = cz + pz * half;
+        positions[offset + 3] = cx - px * half;
+        positions[offset + 4] = TRAIL_Y;
+        positions[offset + 5] = cz - pz * half;
       }
       positionAttribute.needsUpdate = true;
       mesh.visible = true;

@@ -27,10 +27,10 @@ import { ICE_LENGTH, ICE_WIDTH, seededRandom } from './layout';
 
 /** Regulation paint, slightly deeper than the 2D diagram's colours, as it reads under ice. */
 export const ICE_PAINT = {
-  red: '#c3102f',
-  blue: '#103a9a',
-  creaseFill: '#5fb4e6',
-  ice: '#eef4f8',
+  red: '#c8102e',
+  blue: '#0f3fa8',
+  creaseFill: '#60b8eb',
+  ice: '#eff6fb',
 } as const;
 
 export function iceTextureSize(quality: RenderQuality): { width: number; height: number } {
@@ -309,13 +309,22 @@ function paintColour(ctx: CanvasRenderingContext2D, scale: number): void {
   roundedRect(ctx, 0, 0, RINK.width, RINK.height, RINK.cornerRadius);
   ctx.clip();
 
-  // The sheet: near white with a faint blue cast, very slightly brighter in
-  // the middle where it was flooded last.
-  const base = ctx.createRadialGradient(RINK.centerX, RINK.centerY, 20, RINK.centerX, RINK.centerY, RINK.width * 0.55);
-  base.addColorStop(0, '#f3f8fb');
-  base.addColorStop(1, '#e4edf3');
+  // The sheet: luminous broadcast cool-white with a faint ice-blue cast,
+  // brighter through the centre slot and subtle longitudinal resurfacing lanes.
+  const base = ctx.createRadialGradient(RINK.centerX, RINK.centerY, 20, RINK.centerX, RINK.centerY, RINK.width * 0.56);
+  base.addColorStop(0, '#f7fbff');
+  base.addColorStop(0.68, '#edf5fb');
+  base.addColorStop(1, '#e1ecf4');
   ctx.fillStyle = base;
   ctx.fillRect(0, 0, RINK.width, RINK.height);
+
+  // Subtle Zamboni resurfacing bands for authentic flooded-ice depth.
+  const bandCount = 10;
+  const bandH = RINK.height / bandCount;
+  for (let i = 0; i < bandCount; i++) {
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(255, 255, 255, 0.18)' : 'rgba(186, 214, 236, 0.08)';
+    ctx.fillRect(0, i * bandH, RINK.width, bandH);
+  }
 
   // Large, faint mottling: ice is never one flat colour.
   const random = seededRandom(77);
@@ -325,14 +334,14 @@ function paintColour(ctx: CanvasRenderingContext2D, scale: number): void {
     const r = (10 + random() * 40) * FT * 0.5;
     const g = ctx.createRadialGradient(x, y, 0, x, y, r);
     const tint = random() < 0.5 ? '200,222,236' : '255,255,255';
-    g.addColorStop(0, `rgba(${tint},${0.05 + random() * 0.08})`);
+    g.addColorStop(0, `rgba(${tint},${0.04 + random() * 0.07})`);
     g.addColorStop(1, `rgba(${tint},0)`);
     ctx.fillStyle = g;
     ctx.fillRect(x - r, y - r, r * 2, r * 2);
   }
 
   centreLogo(ctx);
-  const blurPx = Math.max(0.6, scale * 0.35);
+  const blurPx = Math.max(0.45, scale * 0.25);
   underIce(ctx, blurPx, () => paintMarkings(ctx));
 
   paintSkateCuts(ctx, 'rgba(255,255,255,A)', 1.4);
@@ -406,12 +415,12 @@ export function createIceSurface(quality: RenderQuality): IceSurface {
     map,
     roughnessMap,
     // The roughness map's green channel is multiplied by this.
-    roughness: roughnessMap ? 0.95 : 0.38,
+    roughness: roughnessMap ? 0.9 : 0.34,
     metalness: 0,
-    clearcoat: quality === 'low' ? 0 : 0.35,
-    clearcoatRoughness: 0.32,
+    clearcoat: quality === 'low' ? 0 : 0.52,
+    clearcoatRoughness: 0.22,
     alphaTest: 0.5,
-    envMapIntensity: 0.7,
+    envMapIntensity: 0.88,
   });
   const mesh = new THREE.Mesh(geometry, material);
   mesh.name = 'ice';

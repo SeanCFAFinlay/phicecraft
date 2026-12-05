@@ -82,13 +82,17 @@ export function createIceReflection(ice: THREE.Mesh, material: THREE.MeshPhysica
         [
           'if (reflectionOn > 0.5) {',
           '  vec2 ruv = vReflectionUv.xy / vReflectionUv.w;',
-          '  // Frosted: a small blur that grows on rougher ice.',
+          '  // Frosted, and smeared toward the viewer the way lights streak on',
+          '  // real ice. Four taps in a plus drew every roof light as a star.',
           '  float spread = 1.5 + roughnessFactor * 7.0;',
-          '  vec3 refl = texture2D(tReflection, ruv).rgb * 0.36;',
-          '  refl += texture2D(tReflection, ruv + vec2(reflectionTexel.x, 0.0) * spread).rgb * 0.16;',
-          '  refl += texture2D(tReflection, ruv - vec2(reflectionTexel.x, 0.0) * spread).rgb * 0.16;',
-          '  refl += texture2D(tReflection, ruv + vec2(0.0, reflectionTexel.y) * spread).rgb * 0.16;',
-          '  refl += texture2D(tReflection, ruv - vec2(0.0, reflectionTexel.y) * spread).rgb * 0.16;',
+          '  vec2 sy = vec2(0.0, reflectionTexel.y) * spread * 1.6;',
+          '  vec2 sd = reflectionTexel * spread * 0.75;',
+          '  vec3 refl = texture2D(tReflection, ruv).rgb * 0.22;',
+          '  refl += (texture2D(tReflection, ruv + sy).rgb + texture2D(tReflection, ruv - sy).rgb) * 0.14;',
+          '  refl += (texture2D(tReflection, ruv + sy * 2.0).rgb + texture2D(tReflection, ruv - sy * 2.0).rgb) * 0.1;',
+          '  refl += (texture2D(tReflection, ruv + sy * 3.0).rgb + texture2D(tReflection, ruv - sy * 3.0).rgb) * 0.06;',
+          '  refl += (texture2D(tReflection, ruv + sd).rgb + texture2D(tReflection, ruv - sd).rgb) * 0.045;',
+          '  refl += (texture2D(tReflection, ruv + vec2(sd.x, -sd.y)).rgb + texture2D(tReflection, ruv - vec2(sd.x, -sd.y)).rgb) * 0.045;',
           '  float gloss = clamp(1.0 - roughnessFactor * 1.4, 0.0, 1.0);',
           '  float facing = clamp(dot(normalize(vViewPosition), normal), 0.0, 1.0);',
           '  float fresnel = 0.35 + 0.65 * pow(1.0 - facing, 3.0);',
@@ -147,19 +151,23 @@ export function createIceReflection(ice: THREE.Mesh, material: THREE.MeshPhysica
 
       const previousTarget = renderer.getRenderTarget();
       const previousShadowAuto = renderer.shadowMap.autoUpdate;
+      const previousShadowNeedsUpdate = renderer.shadowMap.needsUpdate;
+      renderer.shadowMap.autoUpdate = false;
+      renderer.shadowMap.needsUpdate = false;
       ice.visible = false;
       renderer.setRenderTarget(target);
       renderer.clear();
       renderer.render(scene, virtualCamera);
       renderer.setRenderTarget(previousTarget);
       renderer.shadowMap.autoUpdate = previousShadowAuto;
+      renderer.shadowMap.needsUpdate = previousShadowNeedsUpdate;
       ice.visible = true;
       active = true;
       uniforms.reflectionOn.value = active ? 1 : 0;
     },
     setSize(width, height) {
-      const w = Math.max(1, Math.round(width / 2));
-      const h = Math.max(1, Math.round(height / 2));
+      const w = Math.max(1, Math.round(width * 0.4));
+      const h = Math.max(1, Math.round(height * 0.4));
       target.setSize(w, h);
       texel.set(1 / w, 1 / h);
     },

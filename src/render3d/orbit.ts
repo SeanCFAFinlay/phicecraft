@@ -24,7 +24,7 @@ function fittedDistance(azimuth: number, polar: number, viewport: Viewport): num
   let distance = 1;
   for (const x of [-RINK.width * RINK_SCALE / 2, RINK.width * RINK_SCALE / 2]) {
     for (const z of [-RINK.height * RINK_SCALE / 2, RINK.height * RINK_SCALE / 2]) {
-      for (const y of [0, 2.5]) {
+      for (const y of [0, 3.55]) {
         const horizontal = x * Math.cos(azimuth) - z * Math.sin(azimuth);
         const vertical = -x * Math.sin(azimuth) * Math.sin(polar) + y * Math.cos(polar) - z * Math.cos(azimuth) * Math.sin(polar);
         const depth = x * Math.sin(azimuth) * Math.cos(polar) + y * Math.sin(polar) + z * Math.cos(azimuth) * Math.cos(polar);
@@ -41,6 +41,10 @@ const TILT_TO_POLAR = 1.05;
 const POLAR_MIN = 0.15;
 /** Never let the camera sit exactly overhead - lookAt's up vector degenerates there. */
 const POLAR_MAX_MARGIN = 0.12;
+/** The closest the camera gets to what it looks at: about a stick length. */
+export const MIN_ORBIT_DISTANCE = 3.5;
+/** The orbit point stays this far inside the boards, so the camera never looks at the stands' underside. */
+const TARGET_INSET = 1.5;
 
 export interface Orbit {
   /** Radians about the world +Y axis; straight from `camera.rotation`. */
@@ -64,7 +68,7 @@ export function orbitFromCamera(camera: Camera, viewport: Viewport): Orbit {
   const tilt = camera.tilt ?? 0;
   const polar = clamp(Math.PI / 2 - tilt * TILT_TO_POLAR, POLAR_MIN, Math.PI / 2 - POLAR_MAX_MARGIN);
   const fittedZoom = calculateFitCamera(viewport, camera).zoom;
-  const distance = fittedDistance(azimuth, polar, viewport) * fittedZoom / camera.zoom;
+  const distance = Math.max(MIN_ORBIT_DISTANCE, fittedDistance(azimuth, polar, viewport) * fittedZoom / camera.zoom);
 
   // `camera.x`/`camera.y` are the TRANSLATION TERMS of the 2D affine
   // `cameraMatrix` (screen-pixel space, entangled with zoom/rotation/tilt) -
@@ -78,7 +82,10 @@ export function orbitFromCamera(camera: Camera, viewport: Viewport): Orbit {
   // the 2D hit-testing that already inverts the same matrix, and keeps a 2D
   // pan -> tilt-into-3D transition visually continuous.
   const screenCentreRinkPoint = screenToWorld(viewport.width / 2, viewport.height / 2, camera);
-  const target = rinkToWorld(screenCentreRinkPoint);
+  const centre = rinkToWorld(screenCentreRinkPoint);
+  const halfLength = RINK.width * RINK_SCALE / 2 - TARGET_INSET;
+  const halfWidth = RINK.height * RINK_SCALE / 2 - TARGET_INSET;
+  const target = { x: clamp(centre.x, -halfLength, halfLength), y: 0, z: clamp(centre.z, -halfWidth, halfWidth) };
 
   return { azimuth, polar, distance, target };
 }

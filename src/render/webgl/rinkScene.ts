@@ -55,12 +55,28 @@ function buildIceSurface(): Graphics {
   const { x, y, width, height, cornerRadius } = RINK;
   const gradient = new FillGradient({
     colorStops: [
-      { offset: 0, color: COLORS.ice.light },
-      { offset: 0.5, color: COLORS.ice.mid },
-      { offset: 1, color: COLORS.ice.dark },
+      { offset: 0, color: '#f3f8fc' },
+      { offset: 0.48, color: '#eaf3fa' },
+      { offset: 1, color: '#e1eef8' },
     ],
   });
-  return new Graphics({ label: 'ice-surface' }).roundRect(x, y, width, height, cornerRadius).fill(gradient);
+  const g = new Graphics({ label: 'ice-surface' }).roundRect(x, y, width, height, cornerRadius).fill(gradient);
+
+  // Subtle Zamboni resurfacing bands (kept cleanly inset inside the corner curves)
+  const bandHeight = height / 9;
+  for (let i = 1; i < 8; i += 2) {
+    const by = y + i * bandHeight;
+    const inset = i === 1 || i === 7 ? cornerRadius * 0.35 : 4;
+    g.rect(x + inset, by, width - inset * 2, bandHeight).fill({ color: 0xffffff, alpha: 0.22 });
+  }
+
+  // Subtle recessed inner-board shadow for realistic ice depth
+  g.roundRect(x + 2, y + 2, width - 4, height - 4, Math.max(0, cornerRadius - 2)).stroke({
+    color: 'rgba(15, 35, 58, 0.14)',
+    width: 6,
+  });
+
+  return g;
 }
 
 // ----------------------------------------------------------------------------
@@ -68,7 +84,7 @@ function buildIceSurface(): Graphics {
 // ----------------------------------------------------------------------------
 
 function buildZoneTint(rectX: number, rectWidth: number, nearOffset: 0 | 1, nearColor: string): Graphics {
-  const { y, height } = RINK;
+  const { y, height, cornerRadius } = RINK;
   const farOffset = nearOffset === 0 ? 1 : 0;
   const gradient = new FillGradient({
     end: { x: 1, y: 0 },
@@ -77,7 +93,29 @@ function buildZoneTint(rectX: number, rectWidth: number, nearOffset: 0 | 1, near
       { offset: farOffset, color: 'rgba(0, 0, 0, 0)' },
     ],
   });
-  return new Graphics().rect(rectX, y, rectWidth, height).fill(gradient);
+  const r = Math.min(cornerRadius, rectWidth, height / 2);
+  const g = new Graphics();
+  if (nearOffset === 0) {
+    // Left zone: rounded outer left corners, straight right edge at blue line
+    g.moveTo(rectX + r, y)
+      .lineTo(rectX + rectWidth, y)
+      .lineTo(rectX + rectWidth, y + height)
+      .lineTo(rectX + r, y + height)
+      .arcTo(rectX, y + height, rectX, y + height - r, r)
+      .lineTo(rectX, y + r)
+      .arcTo(rectX, y, rectX + r, y, r)
+      .closePath();
+  } else {
+    // Right zone: straight left edge at blue line, rounded outer right corners
+    g.moveTo(rectX, y)
+      .lineTo(rectX + rectWidth - r, y)
+      .arcTo(rectX + rectWidth, y, rectX + rectWidth, y + r, r)
+      .lineTo(rectX + rectWidth, y + height - r)
+      .arcTo(rectX + rectWidth, y + height, rectX + rectWidth - r, y + height, r)
+      .lineTo(rectX, y + height)
+      .closePath();
+  }
+  return g.fill(gradient);
 }
 
 function buildZoneTints(): Container {
@@ -448,13 +486,13 @@ function buildBenches(container: Container): void {
   const centers = [centerX - benchWidth * 0.58, centerX + benchWidth * 0.58];
 
   centers.forEach(cx => {
-    g.rect(cx - benchWidth / 2, y - boxDepth, benchWidth, boxDepth)
-      .fill('rgba(214, 226, 234, 0.2)')
-      .stroke({ color: 'rgba(117, 213, 245, 0.72)', width: 1.4 });
+    g.roundRect(cx - benchWidth / 2, y - boxDepth, benchWidth, boxDepth, 4)
+      .fill('rgba(10, 18, 29, 0.86)')
+      .stroke({ color: 'rgba(148, 163, 184, 0.38)', width: 1.2 });
     for (let sx = cx - benchWidth / 2 + 12; sx < cx + benchWidth / 2; sx += 24) {
-      g.moveTo(sx, y - boxDepth).lineTo(sx, y);
+      g.moveTo(sx, y - boxDepth + 2).lineTo(sx, y - 2);
     }
-    g.stroke({ color: 'rgba(117, 213, 245, 0.72)', width: 1.4 });
+    g.stroke({ color: 'rgba(148, 163, 184, 0.2)', width: 1 });
   });
 
   // The Graphics (rects + dividers) must be added BEFORE the labels, mirroring
@@ -477,13 +515,13 @@ function buildPenaltyBoxes(container: Container): void {
   const g = new Graphics();
 
   for (const cx of [centerX - penaltyWidth * 0.68, centerX + penaltyWidth * 0.68]) {
-    g.rect(cx - penaltyWidth / 2, y + height, penaltyWidth, boxDepth)
-      .fill('rgba(214, 226, 234, 0.2)')
-      .stroke({ color: 'rgba(117, 213, 245, 0.72)', width: 1.4 });
+    g.roundRect(cx - penaltyWidth / 2, y + height, penaltyWidth, boxDepth, 4)
+      .fill('rgba(10, 18, 29, 0.86)')
+      .stroke({ color: 'rgba(148, 163, 184, 0.38)', width: 1.2 });
   }
-  g.rect(centerX - 10 * FT, y + height, 20 * FT, boxDepth)
-    .fill('rgba(6, 20, 31, 0.78)')
-    .stroke({ color: 'rgba(117, 213, 245, 0.72)', width: 1.4 });
+  g.roundRect(centerX - 10 * FT, y + height, 20 * FT, boxDepth, 4)
+    .fill('rgba(6, 13, 22, 0.94)')
+    .stroke({ color: 'rgba(56, 189, 248, 0.4)', width: 1.2 });
   container.addChild(g);
 
   const penaltyHalf = penaltyWidth * 0.68;
@@ -523,38 +561,44 @@ function buildArenaFloor(): Graphics {
   const { x: rx, y: ry, width: rw, height: rh, cornerRadius: cr } = RINK;
   const g = new Graphics({ label: 'arena-floor' });
 
-  // A plain underlay - see file header for why this drops the canvas
-  // version's blurred drop shadow.
-  g.roundRect(rx - 10, ry - 10, rw + 20, rh + 20, cr + 10).fill('#07121c');
-  g.roundRect(rx - 7, ry - 7, rw + 14, rh + 14, cr + 7).stroke({ color: 'rgba(255, 255, 255, 0.04)', width: 12 });
+  // Soft layered arena floor shadow + subtle cool ice-blue rim light
+  g.roundRect(rx - 22, ry - 20, rw + 44, rh + 44, cr + 22).fill({ color: 0x02050a, alpha: 0.45 });
+  g.roundRect(rx - 14, ry - 12, rw + 28, rh + 28, cr + 14).fill({ color: 0x040911, alpha: 0.75 });
+  g.roundRect(rx - 9, ry - 9, rw + 18, rh + 18, cr + 9)
+    .fill('#07101b')
+    .stroke({ color: 'rgba(56, 189, 248, 0.14)', width: 3 });
 
   return g;
 }
 
 // ----------------------------------------------------------------------------
-// Boards — the rounded-rect stack: kick plate, cap rail, glass. Drawn AFTER
-// the ice/markings, on top, matching the canvas original.
+// Boards — realistic NHL dasher stack: outer rim, white boards, yellow kick
+// plate, crimson cap rail, and frosted glass rim.
 // ----------------------------------------------------------------------------
 
 function buildBoards(): Graphics {
   const { x: rx, y: ry, width: rw, height: rh, cornerRadius: cr } = RINK;
   const g = new Graphics({ label: 'boards' });
 
-  g.roundRect(rx, ry, rw, rh, cr).stroke({ color: 'rgba(0, 0, 0, 0.55)', width: 13 });
-  g.roundRect(rx, ry, rw, rh, cr).stroke({ color: '#f5f8fb', width: 8 });
-  g.roundRect(rx + 2, ry + 2, rw - 4, rh - 4, Math.max(0, cr - 2)).stroke({ color: 'rgba(70, 84, 98, 0.55)', width: 2.2 });
-  g.roundRect(rx, ry, rw, rh, cr).stroke({ color: 'rgba(120, 135, 150, 0.35)', width: 2 });
+  // Deep outer structural shadow
+  g.roundRect(rx, ry, rw, rh, cr).stroke({ color: 'rgba(0, 0, 0, 0.65)', width: 14 });
+  // Crisp white dasher board body
+  g.roundRect(rx, ry, rw, rh, cr).stroke({ color: '#f1f5f9', width: 9 });
+  // Authentic NHL yellow kickplate hugging the ice edge
+  g.roundRect(rx + 3.5, ry + 3.5, rw - 7, rh - 7, Math.max(0, cr - 3.5)).stroke({ color: 'rgba(234, 179, 8, 0.85)', width: 2.2 });
+  // Crisp pro blue/slate top cap rail accent
+  g.roundRect(rx - 1.5, ry - 1.5, rw + 3, rh + 3, cr + 1.5).stroke({ color: 'rgba(30, 64, 175, 0.55)', width: 2.2 });
 
   // Glass edge and steel stanchion rail outside the boards.
-  g.roundRect(rx - 5, ry - 5, rw + 10, rh + 10, cr + 5).stroke({ color: 'rgba(205, 218, 230, .2)', width: 3.2 });
-  g.roundRect(rx - 6.5, ry - 6.5, rw + 13, rh + 13, cr + 6.5).stroke({ color: 'rgba(235, 242, 248, .3)', width: 0.9 });
+  g.roundRect(rx - 5.5, ry - 5.5, rw + 11, rh + 11, cr + 5.5).stroke({ color: 'rgba(186, 220, 245, 0.22)', width: 2.8 });
+  g.roundRect(rx - 7, ry - 7, rw + 14, rh + 14, cr + 7).stroke({ color: 'rgba(226, 240, 252, 0.32)', width: 0.9 });
 
   return g;
 }
 
 // ----------------------------------------------------------------------------
-// Goals — net bag silhouette, red frame, crossbar and post caps.
-// (The clipped diagonal mesh texture is trimmed; see file header.)
+// Goals — net bag silhouette with crisp netting mesh, red steel frame,
+// crossbar and post caps.
 // ----------------------------------------------------------------------------
 
 function buildGoal(goalLineX: number, direction: 1 | -1): Graphics {
@@ -562,30 +606,51 @@ function buildGoal(goalLineX: number, direction: 1 | -1): Graphics {
   const { goalHalfWidth: hw, goalDepth: depth } = M;
   const backX = goalLineX - direction * depth;
   const mouthX = goalLineX;
-  const backTopY = cy - hw * 0.72;
-  const backBottomY = cy + hw * 0.72;
+  const backTopY = cy - hw * 0.74;
+  const backBottomY = cy + hw * 0.74;
 
   const g = new Graphics();
 
+  // Subtle net shadow on ice
+  g.moveTo(mouthX, cy - hw + 1.5)
+    .lineTo(backX, backTopY + 1.5)
+    .quadraticCurveTo(backX - direction * FT * 0.45, cy + 1.5, backX, backBottomY + 1.5)
+    .lineTo(mouthX, cy + hw + 1.5)
+    .closePath()
+    .fill({ color: 0x071520, alpha: 0.16 });
+
+  // Translucent white net bag
   g.moveTo(mouthX, cy - hw)
     .lineTo(backX, backTopY)
     .quadraticCurveTo(backX - direction * FT * 0.45, cy, backX, backBottomY)
     .lineTo(mouthX, cy + hw)
     .closePath()
-    .fill('rgba(245, 250, 253, .72)');
+    .fill('rgba(241, 248, 253, 0.85)');
 
+  // Crisp subtle netting mesh ribs inside the goal
+  for (const frac of [0.33, 0.66]) {
+    const mx = mouthX + (backX - mouthX) * frac;
+    const my = hw * (1 - 0.26 * frac);
+    g.moveTo(mx, cy - my).lineTo(mx, cy + my);
+  }
+  for (const yFrac of [-0.45, 0, 0.45]) {
+    g.moveTo(mouthX, cy + hw * yFrac).lineTo(backX, cy + hw * 0.72 * yFrac);
+  }
+  g.stroke({ color: 'rgba(100, 116, 139, 0.28)', width: 0.8 });
+
+  // Outer red steel frame + crossbar
   g.moveTo(mouthX, cy - hw)
     .lineTo(backX, backTopY)
     .quadraticCurveTo(backX - direction * FT * 0.45, cy, backX, backBottomY)
     .lineTo(mouthX, cy + hw)
-    .stroke({ color: COLORS.goalPost, width: 1.7, cap: 'round', join: 'round' });
+    .stroke({ color: '#dc2626', width: 2, cap: 'round', join: 'round' });
 
   g.moveTo(mouthX, cy - hw)
     .lineTo(mouthX, cy + hw)
-    .stroke({ color: COLORS.goalPost, width: 2.2 });
+    .stroke({ color: '#ef4444', width: 2.6 });
 
   for (const y of [cy - hw, cy + hw]) {
-    g.circle(mouthX, y, 1.65).fill(COLORS.goalPost);
+    g.circle(mouthX, y, 2).fill('#dc2626').stroke({ color: 0xffffff, alpha: 0.6, width: 0.7 });
   }
 
   return g;

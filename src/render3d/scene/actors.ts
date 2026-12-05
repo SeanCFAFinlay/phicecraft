@@ -131,7 +131,7 @@ export interface Actor {
    * behaving identically - see `isProgressWrap`'s doc comment for why a
    * separate boolean is needed alongside `dt` at all.
    */
-  update(pos: Point, frame: PlaybackPlayerFrame | undefined, dt: number, wrapped?: boolean): void;
+  update(pos: Point, frame: PlaybackPlayerFrame | undefined, dt: number, wrapped?: boolean, defaultHeading?: number): void;
   dispose(): void;
 }
 
@@ -178,8 +178,16 @@ interface ClipEntry {
  * mid-blend rather than snapping or continuing it - three.js has nothing
  * new to advance.
  */
+/**
+ * The models are authored 1.79 m tall from blade to helmet. A 6 ft 1 in player
+ * on skates with a helmet stands about 1.9 m, so they are shown at that height;
+ * beside the 1.07 m boards and the 1.22 m net they otherwise read as kids.
+ */
+export const ACTOR_SCALE = 1.06;
+
 export function createActor(gltf: ParsedActorModel, opts: CreateActorOptions): Actor {
   const root = gltf.scene;
+  root.scale.setScalar(ACTOR_SCALE);
   if (opts.quality === 'high') {
     root.traverse(child => {
       if ((child as THREE.Mesh).isMesh) {
@@ -279,20 +287,26 @@ export function createActor(gltf: ParsedActorModel, opts: CreateActorOptions): A
 
   return {
     root,
-    update(pos, frame, dt, wrapped = false) {
+    update(pos, frame, dt, wrapped = false, defaultHeading = 0) {
       const world = rinkToWorld(pos);
       root.position.set(world.x, world.y, world.z);
       root.rotation.order = 'YXZ';
-      root.rotation.y = headingToYaw(frame?.heading ?? 0);
+      root.rotation.y = headingToYaw(frame?.heading ?? defaultHeading);
 
-      // Kinetic banking into turns and forward athletic posture
+      // Kinetic banking INTO turns (positive rotation.z leans toward local -X,
+      // which is the skater's right on a clockwise/right turn) and athletic posture.
       if (opts.kind === 'skater' && frame) {
         const speedFactor = Math.min((frame.speed ?? 0) / REFERENCE_SKATE_SPEED, 1.5);
-        const bankAngle = clamp(-(frame.angularVelocity ?? 0) * speedFactor * 0.16, -0.32, 0.32);
+        // Dot velocity with facing direction: negative means skating backward.
+        const movingBackward =
+          (frame.speed ?? 0) > SKATE_FREEZE_SPEED &&
+          frame.velocity.x * Math.cos(frame.heading) + frame.velocity.y * Math.sin(frame.heading) < 0;
+        const backwardSign = movingBackward ? -1 : 1;
+        const bankAngle = clamp((frame.angularVelocity ?? 0) * speedFactor * 0.16 * backwardSign, -0.32, 0.32);
         root.rotation.z = bankAngle;
 
         const forwardPitch = (frame.speed ?? 0) > SKATE_FREEZE_SPEED
-          ? clamp(((frame.speed ?? 0) / REFERENCE_SKATE_SPEED) * 0.08, 0, 0.12)
+          ? clamp(((frame.speed ?? 0) / REFERENCE_SKATE_SPEED) * 0.08 * backwardSign, -0.1, 0.12)
           : 0;
         root.rotation.x = forwardPitch;
       } else {
@@ -475,8 +489,9 @@ export function createCoachMarker(): MarkerActor {
 // view). Either way, this module only ever receives a resolved rink point.
 // ----------------------------------------------------------------------------
 
-const PUCK_RADIUS = 0.114;
-const PUCK_HEIGHT = 0.03;
+// Regulation: 3 in across, 1 in thick.
+const PUCK_RADIUS = 0.0381;
+const PUCK_HEIGHT = 0.0254;
 const PUCK_COLOR = '#111418';
 
 export function createPuck(): MarkerActor {

@@ -230,12 +230,20 @@ function updateCarrierAndPuck(
   options: PlayerVisualOptions,
   heading: number
 ): void {
-  const isCarrying = options.isPuckHolder || options.showInitialPuck;
-  redraw(token.carrierRing, isCarrying ? 'on' : 'off', g => {
-    if (isCarrying) g.circle(0, 0, PLAYER_RADIUS + 5).stroke({ color: 0xffd60a, alpha: 1, width: 2.4 });
+  const isLiveCarrier = options.trackedPuck?.carrierId === player.id;
+  const isStaticCarrier = options.isPuckHolder || options.showInitialPuck;
+  const ringKey = isLiveCarrier ? 'live' : isStaticCarrier ? 'static' : 'off';
+  redraw(token.carrierRing, ringKey, g => {
+    if (isLiveCarrier) {
+      g.circle(0, 0, PLAYER_RADIUS + 6)
+        .fill({ color: 0x00e5ff, alpha: 0.14 })
+        .stroke({ color: 0x00e5ff, alpha: 0.95, width: 2.8 });
+    } else if (isStaticCarrier) {
+      g.circle(0, 0, PLAYER_RADIUS + 5).stroke({ color: 0xffd60a, alpha: 1, width: 2.4 });
+    }
   });
-  token.puck.visible = isCarrying;
-  if (!isCarrying) return;
+  token.puck.visible = isStaticCarrier;
+  if (!isStaticCarrier) return;
 
   const blade = { x: frame.bladePosition.x - player.x, y: frame.bladePosition.y - player.y };
   token.puck.position.set(blade.x, blade.y);
@@ -303,59 +311,176 @@ function drawVectorBody(
   });
 
   // The blade moves with stickhandling; a tenth of a unit is below a pixel.
-  const bladeKey = `${r}|${Math.round(blade.x * 10)}|${Math.round(blade.y * 10)}`;
-  redraw(token.stick, bladeKey, stick => drawStick(stick, r, blade));
+  const bladeKey = `${r}|${isGoalie}|${Math.round(blade.x * 10)}|${Math.round(blade.y * 10)}`;
+  redraw(token.stick, bladeKey, stick => (isGoalie ? drawGoalieStick(stick, r, blade, palette) : drawStick(stick, r, blade)));
 
-  const bodyKey = `${bodyR}|${isGoalie}|${palette.jersey}|${palette.jerseyDark}|${palette.helmet}`;
+  const bodyKey = `${bodyR}|${isGoalie}|${palette.jersey}|${palette.jerseyDark}|${palette.jerseyLight}|${palette.helmet}`;
   redraw(token.vectorBody, bodyKey, body => drawBody(body, bodyR, isGoalie, palette));
 }
 
 function bodyRadius(r: number, isGoalie: boolean): number {
-  return isGoalie ? r * 1.15 : r * 0.95;
+  return isGoalie ? r * 1.15 : r * 0.96;
 }
 
 /**
- * A two-tone composite stick: a dark edge under a light shaft reads on white
- * ice and on a team colour alike, gloves where the hands hold it, and a taped
- * blade turned across the puck so the puck sits on its face.
+ * Wide-paddle goalie stick held in the blocker hand, sweeping across the crease.
+ */
+function drawGoalieStick(g: Graphics, r: number, blade: { x: number; y: number }, palette: SkaterPalette): void {
+  const accent = shadeToNumber(palette.jersey);
+  const butt = { x: r * 0.05, y: r * 0.65 };
+  const paddleTop = { x: r * 0.55, y: r * 0.55 };
+  const heel = { x: Math.max(r * 0.92, blade.x * 0.72), y: r * 0.25 };
+  const toe = { x: heel.x + r * 0.06, y: -r * 0.55 };
+
+  // Soft stick shadow on ice
+  g.moveTo(paddleTop.x + 1, paddleTop.y + 2)
+    .lineTo(heel.x + 1, heel.y + 2)
+    .lineTo(toe.x + 1, toe.y + 2)
+    .stroke({ color: 0x05101c, alpha: 0.18, width: 5, cap: 'round', join: 'round' });
+
+  // Shaft + wide paddle
+  g.moveTo(butt.x, butt.y).lineTo(paddleTop.x, paddleTop.y).stroke({ color: 0x111827, width: 3.2, cap: 'round' });
+  g.moveTo(paddleTop.x, paddleTop.y).lineTo(heel.x, heel.y).stroke({ color: 0x0f172a, width: 5.4, cap: 'round' });
+  g.moveTo(paddleTop.x, paddleTop.y).lineTo(heel.x, heel.y).stroke({ color: 0xf1f5f9, width: 3.6, cap: 'round' });
+  g.moveTo(paddleTop.x, paddleTop.y).lineTo(heel.x, heel.y).stroke({ color: accent, alpha: 0.85, width: 1.4, cap: 'round' });
+
+  // Goalie blade
+  g.moveTo(heel.x, heel.y).lineTo(toe.x, toe.y).stroke({ color: 0x0f172a, width: 4.8, cap: 'round', join: 'round' });
+  g.moveTo(heel.x, heel.y).lineTo(toe.x, toe.y).stroke({ color: 0xe2e8f0, alpha: 0.9, width: 2.2, cap: 'round', join: 'round' });
+}
+
+/**
+ * A two-tone composite stick: a subtle ice shadow, carbon shaft with light
+ * top highlight, pro gloves where the hands grip, and a taped blade.
  */
 function drawStick(g: Graphics, r: number, blade: { x: number; y: number }): void {
-  const butt = { x: -r * 0.05, y: blade.y * 0.18 };
-  const heel = { x: blade.x - r * 0.16, y: blade.y * 0.94 };
+  const butt = { x: -r * 0.04, y: blade.y * 0.16 };
+  const heel = { x: blade.x - r * 0.16, y: blade.y * 0.92 };
   const side = blade.y >= 0 ? 1 : -1;
-  // The blade runs from the heel across the front of the puck.
-  const toe = { x: blade.x + r * 0.08, y: blade.y + side * r * 0.2 };
-  g.moveTo(butt.x, butt.y).lineTo(heel.x, heel.y).stroke({ color: 0x0b141c, alpha: 0.75, width: 3.6, cap: 'round' });
-  g.moveTo(butt.x, butt.y).lineTo(heel.x, heel.y).stroke({ color: 0xe9edf2, width: 2, cap: 'round' });
-  g.moveTo(heel.x, heel.y).lineTo(toe.x, toe.y).stroke({ color: 0x0b141c, width: 3.6, cap: 'round', join: 'round' });
-  // Gloves: top hand near the body, bottom hand halfway down the shaft.
-  for (const t of [0.12, 0.5]) {
+  const toe = { x: blade.x + r * 0.08, y: blade.y + side * r * 0.22 };
+
+  // Ice contact shadow
+  g.moveTo(butt.x + 1, butt.y + 2)
+    .lineTo(heel.x + 1, heel.y + 2)
+    .lineTo(toe.x + 1, toe.y + 2)
+    .stroke({ color: 0x05101c, alpha: 0.16, width: 4, cap: 'round', join: 'round' });
+
+  // Carbon composite shaft
+  g.moveTo(butt.x, butt.y).lineTo(heel.x, heel.y).stroke({ color: 0x0b141c, alpha: 0.85, width: 3.4, cap: 'round' });
+  g.moveTo(butt.x, butt.y).lineTo(heel.x, heel.y).stroke({ color: 0xdbe5f0, width: 1.6, cap: 'round' });
+
+  // Taped blade
+  g.moveTo(heel.x, heel.y).lineTo(toe.x, toe.y).stroke({ color: 0x0b141c, width: 3.8, cap: 'round', join: 'round' });
+  g.moveTo(heel.x, heel.y).lineTo(toe.x, toe.y).stroke({ color: 0xf8fafc, alpha: 0.72, width: 1.2, cap: 'round' });
+
+  // Gloves
+  for (const t of [0.14, 0.48]) {
     const x = butt.x + (heel.x - butt.x) * t;
     const y = butt.y + (heel.y - butt.y) * t;
-    g.circle(x, y, r * 0.15).fill(0x161d26).stroke({ color: 0xffffff, alpha: 0.35, width: 0.8 });
+    g.circle(x, y, r * 0.14).fill(0x111827).stroke({ color: 0xffffff, alpha: 0.42, width: 0.85 });
   }
 }
 
 /**
- * Top-down skater: shoulders wider than deep, a white keyline that holds on
- * white ice, a lighter yoke across the shoulders and a helmet at the front
- * edge with a visor facing the way the player looks. The number sits behind
- * the helmet (see `updatePlayerToken`) so the two never overlap.
+ * Broadcast-grade overhead hockey silhouettes:
+ * - Skater: contoured shoulder pads, crisp broadcast white keyline, jersey
+ *   shoulder yoke + sleeve trim, depth shading, and pro helmet with visor.
+ * - Goalie: wide butterfly leg pads, catching glove + blocker, broad chest
+ *   protector, and caged goalie mask — immediately unmistakable from skaters.
  */
 function drawBody(g: Graphics, bodyR: number, isGoalie: boolean, palette: SkaterPalette): void {
   const jersey = shadeToNumber(palette.jersey);
   const dark = shadeToNumber(palette.jerseyDark);
-  const depth = isGoalie ? 0.84 : 0.74;
-  const width = isGoalie ? 0.98 : 0.9;
-  g.ellipse(0, 0, bodyR * (depth + 0.07), bodyR * (width + 0.07)).fill({ color: 0xffffff, alpha: 0.96 });
-  g.ellipse(0, 0, bodyR * depth, bodyR * width).fill(jersey).stroke({ color: dark, width: 1.2 });
-  // Shoulder yoke: a thin lighter band across the front of the jersey.
-  g.ellipse(bodyR * 0.2, 0, bodyR * 0.3, bodyR * width * 0.86).fill({ color: 0xffffff, alpha: 0.1 });
-  const helmetX = bodyR * (isGoalie ? 0.66 : 0.58);
-  const helmetR = bodyR * 0.3;
-  g.circle(helmetX, 0, helmetR).fill(shadeToNumber(palette.helmet)).stroke({ color: 0x07111a, width: 1.2 });
-  g.circle(helmetX - helmetR * 0.3, -helmetR * 0.3, helmetR * 0.32).fill({ color: 0xffffff, alpha: 0.28 });
-  g.arc(helmetX, 0, helmetR * 0.78, -0.75, 0.75).stroke({ color: 0x7fd6ff, alpha: 0.9, width: 1.4, cap: 'round' });
+  const light = shadeToNumber(palette.jerseyLight);
+
+  if (isGoalie) {
+    // 1. Wide butterfly leg pads angled forward out of the crease stance
+    const padColor = 0xf8fafc;
+    const padBorder = 0x1e293b;
+    // Left pad (top in local -Y)
+    g.roundRect(bodyR * 0.08, -bodyR * 1.08, bodyR * 0.72, bodyR * 0.44, bodyR * 0.18)
+      .fill(padColor)
+      .stroke({ color: padBorder, width: 1.5 });
+    g.roundRect(bodyR * 0.22, -bodyR * 0.98, bodyR * 0.44, bodyR * 0.16, bodyR * 0.07)
+      .fill({ color: jersey, alpha: 0.92 });
+    // Right pad (bottom in local +Y)
+    g.roundRect(bodyR * 0.08, bodyR * 0.64, bodyR * 0.72, bodyR * 0.44, bodyR * 0.18)
+      .fill(padColor)
+      .stroke({ color: padBorder, width: 1.5 });
+    g.roundRect(bodyR * 0.22, bodyR * 0.82, bodyR * 0.44, bodyR * 0.16, bodyR * 0.07)
+      .fill({ color: jersey, alpha: 0.92 });
+
+    // 2. Catching glove (left / -Y) and rectangular blocker (right / +Y)
+    g.circle(bodyR * 0.54, -bodyR * 0.72, bodyR * 0.28)
+      .fill(padColor)
+      .stroke({ color: padBorder, width: 1.4 });
+    g.circle(bodyR * 0.58, -bodyR * 0.72, bodyR * 0.14).fill({ color: jersey, alpha: 0.85 });
+
+    g.roundRect(bodyR * 0.34, bodyR * 0.48, bodyR * 0.42, bodyR * 0.34, bodyR * 0.09)
+      .fill(padColor)
+      .stroke({ color: padBorder, width: 1.4 });
+    g.roundRect(bodyR * 0.44, bodyR * 0.56, bodyR * 0.22, bodyR * 0.18, bodyR * 0.04).fill({ color: jersey, alpha: 0.85 });
+
+    // 3. Broad goalie jersey torso + shoulder protector with white broadcast keyline
+    g.ellipse(-bodyR * 0.04, 0, bodyR * 0.76, bodyR * 0.98)
+      .fill({ color: 0xffffff, alpha: 0.96 })
+      .stroke({ color: 0x0b1623, alpha: 0.45, width: 1 });
+    g.ellipse(-bodyR * 0.04, 0, bodyR * 0.68, bodyR * 0.9)
+      .fill(jersey)
+      .stroke({ color: dark, width: 1.4 });
+    // Shoulder yoke highlight
+    g.ellipse(bodyR * 0.12, 0, bodyR * 0.34, bodyR * 0.78).fill({ color: light, alpha: 0.22 });
+    // Collar accent
+    g.ellipse(bodyR * 0.28, 0, bodyR * 0.16, bodyR * 0.32).fill({ color: 0xffffff, alpha: 0.85 });
+
+    // 4. White pro goalie mask with steel cage bars
+    const maskX = bodyR * 0.48;
+    const maskR = bodyR * 0.31;
+    g.ellipse(maskX, 0, maskR * 1.08, maskR * 0.92)
+      .fill(0xf8fafc)
+      .stroke({ color: 0x0f172a, width: 1.4 });
+    // Mask accent stripe
+    g.ellipse(maskX - maskR * 0.25, 0, maskR * 0.45, maskR * 0.22).fill({ color: jersey, alpha: 0.9 });
+    // Steel cage grille at front of mask
+    g.arc(maskX + maskR * 0.18, 0, maskR * 0.76, -0.78, 0.78)
+      .stroke({ color: 0x94a3b8, width: 2.1, cap: 'round' });
+    return;
+  }
+
+  // --- ATHLETIC OVERHEAD SKATER ---
+  const depth = 0.72;
+  const width = 0.94;
+
+  // Crisp broadcast outer halo + dark micro-outline for instant pop on white ice
+  g.ellipse(0, 0, bodyR * (depth + 0.1), bodyR * (width + 0.1))
+    .fill({ color: 0xffffff, alpha: 0.97 })
+    .stroke({ color: 0x091522, alpha: 0.38, width: 1.1 });
+
+  // Main jersey torso
+  g.ellipse(0, 0, bodyR * depth, bodyR * width)
+    .fill(jersey)
+    .stroke({ color: dark, width: 1.4 });
+
+  // Contoured shoulder pad caps (top & bottom in local space)
+  g.ellipse(bodyR * 0.04, -bodyR * 0.56, bodyR * 0.44, bodyR * 0.34).fill({ color: light, alpha: 0.24 });
+  g.ellipse(bodyR * 0.04, bodyR * 0.56, bodyR * 0.44, bodyR * 0.34).fill({ color: light, alpha: 0.24 });
+
+  // Classic hockey jersey sleeve trim stripes
+  g.roundRect(-bodyR * 0.26, -bodyR * 0.88, bodyR * 0.52, bodyR * 0.13, bodyR * 0.06).fill({ color: 0xffffff, alpha: 0.78 });
+  g.roundRect(-bodyR * 0.26, bodyR * 0.75, bodyR * 0.52, bodyR * 0.13, bodyR * 0.06).fill({ color: 0xffffff, alpha: 0.78 });
+
+  // Back-hem depth shade (gives 3D overhead volume)
+  g.ellipse(-bodyR * 0.32, 0, bodyR * 0.3, bodyR * 0.72).fill({ color: dark, alpha: 0.38 });
+
+  // Pro helmet with specular sheen and crisp tinted visor
+  const helmetX = bodyR * 0.48;
+  const helmetR = bodyR * 0.31;
+  g.circle(helmetX, 0, helmetR)
+    .fill(shadeToNumber(palette.helmet))
+    .stroke({ color: 0x07111a, width: 1.3 });
+  g.circle(helmetX - helmetR * 0.28, -helmetR * 0.28, helmetR * 0.3).fill({ color: 0xffffff, alpha: 0.34 });
+  g.arc(helmetX + helmetR * 0.08, 0, helmetR * 0.82, -0.78, 0.78)
+    .stroke({ color: 0x7dd3fc, alpha: 0.95, width: 1.6, cap: 'round' });
 }
 
 /** Most of a stride's sway, in radians, at full skating speed. */
@@ -400,6 +525,11 @@ export function updatePlayerToken(token: PlayerToken, { player, options, quality
   token.container.position.set(player.x, player.y);
   token.bodyGroup.rotation = heading;
   token.bodyGroup.scale.set(iconScale);
+  token.ringSelected.scale.set(iconScale);
+  token.ringHighlight.scale.set(iconScale);
+  token.ringMoving.scale.set(iconScale);
+  token.goalieRing.scale.set(iconScale);
+  token.carrierRing.scale.set(iconScale);
 
   updateRings(token, player, options);
   updateGoalieRing(token, player);

@@ -38,7 +38,7 @@
 // ============================================================================
 
 import { BlurFilter, Container, Graphics, Text } from 'pixi.js';
-import type { DrillEvent, Player } from '@/core/types';
+import type { DrillEvent, ID, Player } from '@/core/types';
 import { jerseyColor } from '@/core/types';
 import type { DynamicLayerInput } from '@/components/canvas/renderDynamic';
 import { RINK } from '@/core/constants';
@@ -49,10 +49,12 @@ import { getPlayerHeadingAtProgress } from '@/engine/playback';
 import { createPlayerToken, updatePlayerToken, type PlayerToken, type PlayerVisualOptions } from './gameScenePlayers';
 import { GraphicsKeyedPool, TokenPool } from './gameScenePool';
 import {
+  createAnnotationToken,
   createCoachToken,
   createEventToken,
   createSkatePathCache,
   updateAnimatedPuck,
+  updateAnnotations,
   updatePuckTrail,
   createEquipmentToken,
   updateCoaches,
@@ -68,6 +70,7 @@ import {
   updatePassFromHighlight,
   updateSkatePaths,
   updateTransientRoute,
+  type AnnotationToken,
   type CoachToken,
   type EquipmentToken,
   type EventToken,
@@ -87,6 +90,7 @@ interface InternalGameScene extends GameScene {
   coachesPool: TokenPool<CoachToken>;
   equipmentContainer: Container;
   equipmentPool: TokenPool<EquipmentToken>;
+  annotationsPool: TokenPool<AnnotationToken>;
   ghostTrailsContainer: Container;
   ghostTrailsPool: GraphicsKeyedPool;
   skatePathsContainer: Container;
@@ -168,6 +172,7 @@ export function buildGameScene(): GameScene {
     coachesPool: new TokenPool(coachesContainer, createCoachToken),
     equipmentContainer,
     equipmentPool: new TokenPool(equipmentContainer, createEquipmentToken),
+    annotationsPool: new TokenPool(equipmentContainer, createAnnotationToken),
     ghostTrailsContainer,
     ghostTrailsPool: new GraphicsKeyedPool(ghostTrailsContainer),
     skatePathsContainer,
@@ -239,8 +244,23 @@ export function updateGameScene(scene: GameScene, input: DynamicLayerInput): voi
     ? equipment.map(e => (e.id === input.draggedEquipment!.id ? { ...e, position: input.draggedEquipment!.point } : e))
     : equipment;
   updateEquipment(s.equipmentPool, activeEquipment, input.selectedEquipmentId);
+  updateAnnotations(s.annotationsPool, drill.annotations ?? []);
   updateGhostTrails(s.ghostTrailsPool, input, players);
-  updateSkatePaths(s.skatePathsPool, s.skatePathCache, drill.skatePaths, input.quality);
+  const jerseys = { home: jerseyColor('home', drill.settings), away: jerseyColor('away', drill.settings) };
+  const renderedPaths = input.draggedRouteHandle
+    ? drill.skatePaths.map(path =>
+        path.id === input.draggedRouteHandle!.pathId || input.selectedPlayerId === path.ownerId
+          ? {
+              ...path,
+              points: path.points.map((p, idx) =>
+                idx === input.draggedRouteHandle!.index ? input.draggedRouteHandle!.point : p
+              ),
+              legs: undefined,
+            }
+          : path
+      )
+    : drill.skatePaths;
+  updateSkatePaths(s.skatePathsPool, s.skatePathCache, renderedPaths, input.quality, jerseys);
   updateTransientRoute(s.transientRoute, input.transientRoute, drill.players);
 
   const compiled = compiledFor(s, drill);
@@ -248,13 +268,38 @@ export function updateGameScene(scene: GameScene, input: DynamicLayerInput): voi
     const endpoints = getCompiledEventEndpoints(compiled, compiledEvent);
     let from = endpoints.from;
     let to = endpoints.to;
+    let waypoints = compiledEvent.source.waypoints;
     if (input.draggedEventHandle && input.draggedEventHandle.eventId === compiledEvent.source.id) {
       if (input.draggedEventHandle.part === 'end') to = input.draggedEventHandle.point;
       if (input.draggedEventHandle.part === 'start') from = input.draggedEventHandle.point;
+      if (input.draggedEventHandle.part === 'waypoint' && waypoints) {
+        waypoints = waypoints.map((w, idx) =>
+          idx === input.draggedEventHandle!.index ? input.draggedEventHandle!.point : w
+        );
+      }
     }
-    return { ...compiledEvent.source, fromPoint: from, toPoint: to };
+    return { ...compiledEvent.source, fromPoint: from, toPoint: to, waypoints };
   });
-  updateEvents(s.eventsPool, renderedEvents, input.selectedEventId);
+
+  // Highlight active & completed events during playback or scrubbing so the drill is effortless to follow.
+  const playbackActive = input.isPlaying || scrubbing;
+  let activeEventId: ID | null = null;
+  const completedEventIds = new Set<ID>();
+  if (playbackActive) {
+    const tSec = input.progress * compiled.durationSeconds;
+    for (const ev of compiled.events) {
+      if (tSec >= ev.departureSeconds - 0.15 && tSec <= ev.arrivalSeconds + 0.2) {
+        activeEventId = ev.source.id;
+      } else if (tSec > ev.arrivalSeconds + 0.2) {
+        completedEventIds.add(ev.source.id);
+      }
+    }
+  }
+  updateEvents(s.eventsPool, renderedEvents, input.selectedEventId, {
+    isPlaybackActive: playbackActive,
+    activeEventId,
+    completedEventIds,
+  });
 
   updateDragPreview(s.dragPreview, s.dragPreviewLabel, input.dragPreview);
 
@@ -272,7 +317,6 @@ export function updateGameScene(scene: GameScene, input: DynamicLayerInput): voi
     );
   }
 
-  const jerseys = { home: jerseyColor('home', drill.settings), away: jerseyColor('away', drill.settings) };
   const currentHolder = getCurrentPuckHolder(drill.players, drill.events);
 
   s.playersPool.begin();
@@ -317,7 +361,7 @@ export function updateGameScene(scene: GameScene, input: DynamicLayerInput): voi
   updateAnimatedPuck(s.animatedPuck, input.puck);
   updateDiagnostics(s.diagnostics, players, input.playerFrames, input.puck, input.showDiagnostics);
 
-  const high = input.quality === 'high';
+  const high = input.quality === 'high' && !input.reducedEffects;
   s.glowContainer.visible = high;
   if (high) {
     s.glowContainer.filters = [s.glowFilter];

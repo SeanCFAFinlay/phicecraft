@@ -35,17 +35,24 @@ export function createPostFx(renderer: THREE.WebGLRenderer, scene: THREE.Scene, 
   const composer = new EffectComposer(renderer, target);
   composer.addPass(new RenderPass(scene, camera));
 
-  const ao = new GTAOPass(scene, camera, Math.max(1, size.x), Math.max(1, size.y));
-  ao.updateGtaoMaterial({ radius: 0.45, distanceExponent: 1.6, thickness: 1.2, scale: 1.1, samples: 12 });
-  ao.updatePdMaterial({ radius: 6, rings: 2, samples: 12 });
-  ao.blendIntensity = 0.85;
-  // Glass, netting, shadows pools and overlays must not occlude anything:
-  // hide every transparent mesh and sprite from the normal/depth prepass.
+  const aoWidth = Math.max(1, Math.floor(size.x * 0.5));
+  const aoHeight = Math.max(1, Math.floor(size.y * 0.5));
+  const ao = new GTAOPass(scene, camera, aoWidth, aoHeight);
+  ao.updateGtaoMaterial({ radius: 0.45, distanceExponent: 1.6, thickness: 1.2, scale: 1.1, samples: 8 });
+  ao.updatePdMaterial({ radius: 5, rings: 1, samples: 8 });
+  ao.blendIntensity = 0.78;
+  // Glass, netting, shadows pools, overlays, and the 15k-seat instanced bowl
+  // must not slow down or pollute the normal/depth prepass.
   const hidden: THREE.Object3D[] = [];
   const passInternals = ao as unknown as { _overrideVisibility: () => void; _restoreVisibility: () => void };
   passInternals._overrideVisibility = () => {
     scene.traverse(object => {
       if (!object.visible) return;
+      if (object.name === 'seats') {
+        object.visible = false;
+        hidden.push(object);
+        return;
+      }
       const material = (object as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
       const transparent = Array.isArray(material) ? material.some(m => m.transparent) : material?.transparent;
       if ((object as THREE.Points).isPoints || (object as THREE.Line).isLine || (object as THREE.Sprite).isSprite || transparent) {
@@ -60,7 +67,7 @@ export function createPostFx(renderer: THREE.WebGLRenderer, scene: THREE.Scene, 
   };
   composer.addPass(ao);
 
-  const bloom = new UnrealBloomPass(new THREE.Vector2(size.x, size.y), 0.28, 0.5, 1.6);
+  const bloom = new UnrealBloomPass(new THREE.Vector2(Math.max(1, Math.floor(size.x * 0.5)), Math.max(1, Math.floor(size.y * 0.5))), 0.24, 0.45, 2.2);
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
 
@@ -72,6 +79,9 @@ export function createPostFx(renderer: THREE.WebGLRenderer, scene: THREE.Scene, 
       const pr = renderer.getPixelRatio();
       composer.setPixelRatio(pr);
       composer.setSize(width, height);
+      const bw = Math.max(1, Math.floor(width * pr * 0.5));
+      const bh = Math.max(1, Math.floor(height * pr * 0.5));
+      ao.setSize(bw, bh);
     },
     dispose() {
       composer.dispose();

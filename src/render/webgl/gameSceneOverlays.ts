@@ -15,7 +15,7 @@
 
 import { Container, FillGradient, Graphics, Text, type TextStyleOptions } from 'pixi.js';
 import { redraw } from './redraw';
-import type { AnimatedPuck, CoachMarker, DrillEvent, EquipmentItem, ID, Player, PlaybackPlayerFrame, Point, SkatePath } from '@/core/types';
+import type { AnimatedPuck, CoachMarker, DrillAnnotation, DrillEvent, EquipmentItem, ID, Player, PlaybackPlayerFrame, Point, SkatePath } from '@/core/types';
 import type { DragPreview, DynamicLayerInput } from '@/components/canvas/renderDynamic';
 import type { PassCandidateView } from '@/canvas/PassOverlay';
 import type { CatchQuality } from '@/editor/passing/passTargetService';
@@ -51,25 +51,35 @@ function strokeDashedLine(g: Graphics, points: Point[], pattern: DashPattern, co
   }
 }
 
-function drawArrowHead(g: Graphics, from: Point, to: Point, color: number, alpha: number, size = 11): void {
+function drawArrowHead(g: Graphics, from: Point, to: Point, color: number, alpha: number, size = 12): void {
   const angle = Math.atan2(to.y - from.y, to.x - from.x);
-  const p1 = { x: to.x - size * Math.cos(angle - 0.38), y: to.y - size * Math.sin(angle - 0.38) };
-  const p2 = { x: to.x - size * Math.cos(angle + 0.38), y: to.y - size * Math.sin(angle + 0.38) };
-  g.moveTo(to.x, to.y).lineTo(p1.x, p1.y).lineTo(p2.x, p2.y).closePath().fill({ color, alpha });
+  const p1 = { x: to.x - size * Math.cos(angle - 0.36), y: to.y - size * Math.sin(angle - 0.36) };
+  const notch = { x: to.x - size * 0.72 * Math.cos(angle), y: to.y - size * 0.72 * Math.sin(angle) };
+  const p2 = { x: to.x - size * Math.cos(angle + 0.36), y: to.y - size * Math.sin(angle + 0.36) };
+  g.moveTo(to.x, to.y)
+    .lineTo(p1.x, p1.y)
+    .lineTo(notch.x, notch.y)
+    .lineTo(p2.x, p2.y)
+    .closePath()
+    .fill({ color, alpha })
+    .stroke({ color: 0x07101c, alpha: 0.35 * alpha, width: 1 });
 }
 
 const BADGE_STYLE: TextStyleOptions = {
-  fontSize: 10,
-  fontWeight: '700',
-  fontFamily: 'Arial, sans-serif',
-  fill: '#ffffff',
+  fontSize: 10.5,
+  fontWeight: '800',
+  fontFamily: '"Plus Jakarta Sans", system-ui, -apple-system, Arial, sans-serif',
+  fill: '#f8fafc',
 };
 
 function drawBadge(g: Graphics, label: Text, x: number, y: number, text: string, color: number): void {
-  g.circle(x, y, 10).fill({ color: 0x040a12, alpha: 0.92 }).stroke({ color, width: 1.5 });
+  // Broadcast obsidian-glass medallion with luminous colored ring
+  g.circle(x, y + 1.4, 11.2).fill({ color: 0x030812, alpha: 0.34 });
+  g.circle(x, y, 10.5).fill({ color: 0x07101c, alpha: 0.96 }).stroke({ color, width: 2.2 });
+  g.circle(x, y, 8.6).stroke({ color: 0xffffff, alpha: 0.14, width: 0.8 });
   label.text = text;
-  label.position.set(x, y + 0.5);
-  label.style.fill = color;
+  label.position.set(x, y + 0.4);
+  label.style.fill = '#f8fafc';
 }
 
 /** `'low'` sheds glow/shadow effects entirely (the audit's effect-shedding tier). */
@@ -126,23 +136,35 @@ function drawCoachBody(g: Graphics): void {
   const r = COACH_RADIUS;
   g.clear();
 
+  // Ice contact shadow
+  g.ellipse(1.5, 3, r * 1.04, r * 0.96).fill({ color: 0x030c18, alpha: 0.3 });
+
   const jacket = new FillGradient({
     end: { x: 0, y: 1 },
     colorStops: [
-      { offset: 0, color: '#33475f' },
-      { offset: 1, color: '#141d28' },
+      { offset: 0, color: '#273a52' },
+      { offset: 1, color: '#0e1726' },
     ],
   });
-  g.circle(0, 0, r).fill(jacket);
+  // Broadcast white keyline around coach jacket
+  g.circle(0, 0, r).fill(jacket).stroke({ color: 0xffffff, alpha: 0.9, width: 1.8 });
+  // Subtle shoulder collar seam
+  g.arc(0, 0, r * 0.84, Math.PI * 1.15, Math.PI * 1.85).stroke({ color: 0x38bdf8, alpha: 0.45, width: 1.4 });
 
   // Toque band across the top of the head.
-  g.roundRect(-r * 0.62, -r * 0.62, r * 1.24, r * 0.5, r * 0.22).fill('#b5313b');
+  g.roundRect(-r * 0.58, -r * 0.62, r * 1.16, r * 0.46, r * 0.22)
+    .fill('#c81e3a')
+    .stroke({ color: 0x0f172a, alpha: 0.45, width: 0.9 });
   // Face.
-  g.ellipse(0, r * 0.06, r * 0.52, r * 0.5).fill('#e7b48c');
+  g.ellipse(0, r * 0.06, r * 0.48, r * 0.46).fill('#e7b48c');
   // Beard covering the lower face.
-  g.ellipse(0, r * 0.28, r * 0.5, r * 0.32).fill('#6f4a2c');
-  // Clipboard tucked to the side.
-  g.roundRect(r * 0.5, -r * 0.2, r * 0.5, r * 0.66, 2).fill('#d9c38a').stroke({ color: '#141d28', width: 1 });
+  g.ellipse(0, r * 0.28, r * 0.46, r * 0.28).fill('#5e3d24');
+  // Clipboard tucked to the side with miniature rink markings.
+  g.roundRect(r * 0.48, -r * 0.24, r * 0.54, r * 0.72, 2.2)
+    .fill('#f1f5f9')
+    .stroke({ color: '#0f172a', width: 1.2 });
+  g.rect(r * 0.62, -r * 0.28, r * 0.26, r * 0.14).fill('#475569');
+  g.moveTo(r * 0.56, r * 0.12).lineTo(r * 0.94, r * 0.12).stroke({ color: '#dc2626', width: 0.9 });
 }
 
 export function updateCoaches(
@@ -325,6 +347,69 @@ export function updateEquipment(
 }
 
 // ----------------------------------------------------------------------------
+// Whiteboard Annotations (shaded danger/coverage zones & broadcast callouts)
+// ----------------------------------------------------------------------------
+
+export interface AnnotationToken {
+  container: Container;
+  shape: Graphics;
+  label: Text;
+}
+
+const ANNOTATION_STYLE: TextStyleOptions = {
+  fontSize: 10.5,
+  fontWeight: '800',
+  fontFamily: '"Plus Jakarta Sans", system-ui, -apple-system, Arial, sans-serif',
+  fill: '#f8fafc',
+};
+
+export function createAnnotationToken(): AnnotationToken {
+  const container = new Container({ label: 'annotation' });
+  const shape = new Graphics();
+  const label = new Text({ text: '', resolution: 2, style: ANNOTATION_STYLE });
+  label.anchor.set(0.5);
+  container.addChild(shape, label);
+  return { container, shape, label };
+}
+
+export function updateAnnotations(
+  pool: TokenPool<AnnotationToken>,
+  annotations: DrillAnnotation[]
+): void {
+  pool.begin();
+  for (const item of annotations) {
+    const token = pool.get(item.id);
+    const accent = parseHexColor(item.color ?? '#38bdf8', 0x38bdf8);
+    const key = `${item.kind}|${item.x}|${item.y}|${item.width ?? ''}|${item.height ?? ''}|${item.label}|${accent}`;
+    token.container.position.set(item.x, item.y);
+    token.label.text = item.label;
+    redraw(token.shape, key, g => {
+      if (item.kind === 'zone') {
+        const w = item.width ?? 140;
+        const h = item.height ?? 96;
+        g.roundRect(-w / 2, -h / 2, w, h, 14)
+          .fill({ color: accent, alpha: 0.14 })
+          .stroke({ color: accent, alpha: 0.72, width: 2 });
+        const pillW = Math.min(w - 12, Math.max(64, item.label.length * 6.8 + 16));
+        g.roundRect(-pillW / 2, -h / 2 - 10, pillW, 18, 9)
+          .fill({ color: 0x07101c, alpha: 0.94 })
+          .stroke({ color: accent, alpha: 0.8, width: 1.3 });
+        token.label.position.set(0, -h / 2 - 1);
+      } else {
+        const pillW = Math.max(62, item.label.length * 7 + 20);
+        const pillH = 22;
+        g.roundRect(-pillW / 2, -pillH / 2 + 1.5, pillW, pillH, 11).fill({ color: 0x030812, alpha: 0.35 });
+        g.roundRect(-pillW / 2, -pillH / 2, pillW, pillH, 11)
+          .fill({ color: 0x07101c, alpha: 0.95 })
+          .stroke({ color: accent, alpha: 0.85, width: 1.6 });
+        token.label.position.set(0, 0.5);
+      }
+    });
+  }
+  pool.end();
+}
+
+// ----------------------------------------------------------------------------
 // Ghost trails — one polyline per player, no per-segment allocation.
 // ----------------------------------------------------------------------------
 
@@ -347,54 +432,117 @@ export function updateGhostTrails(pool: GraphicsKeyedPool, input: DynamicLayerIn
 }
 
 // ----------------------------------------------------------------------------
-// Skate paths + transient route — dashed, reusing `expandCurve`.
+// Skate paths + transient route — standard hockey diagram conventions:
+//   - forward skate: solid line + directional chevrons + arrowhead
+//   - backward skate: dashed line + directional chevrons
+//   - glide: fine dotted/short-dash line
+//   - finish === 'stop': crisp perpendicular hockey-stop T-bar
 // ----------------------------------------------------------------------------
 
-const SKATE_DASH: DashPattern = { dash: 9, gap: 6 };
+const SKATE_BACKWARD_DASH: DashPattern = { dash: 10, gap: 6 };
+const SKATE_GLIDE_DASH: DashPattern = { dash: 4, gap: 5 };
+const PASS_DASH: DashPattern = { dash: 9, gap: 6 };
+const DUMP_DASH: DashPattern = { dash: 8, gap: 5 };
 
-function drawSkateLine(g: Graphics, line: Point[], color: number, quality: RenderQuality): void {
+function parseHexColor(hex: string, fallback: number): number {
+  const clean = hex.replace('#', '').trim();
+  const parsed = Number.parseInt(clean, 16);
+  return Number.isFinite(parsed) ? parsed : fallback;
+}
+
+function drawDirectionalChevron(g: Graphics, pt: Point, angle: number, color: number, alpha: number, size = 7): void {
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  const x0 = pt.x + (-size * 0.7) * cos - (-size * 0.6) * sin;
+  const y0 = pt.y + (-size * 0.7) * sin + (-size * 0.6) * cos;
+  const x1 = pt.x + (size * 0.35) * cos;
+  const y1 = pt.y + (size * 0.35) * sin;
+  const x2 = pt.x + (-size * 0.7) * cos - (size * 0.6) * sin;
+  const y2 = pt.y + (-size * 0.7) * sin + (size * 0.6) * cos;
+  g.moveTo(x0, y0)
+    .lineTo(x1, y1)
+    .lineTo(x2, y2)
+    .stroke({ color, alpha, width: 2.1, cap: 'round', join: 'round' });
+}
+
+function drawStopBar(g: Graphics, prev: Point, end: Point, color: number, alpha: number, halfWidth = 8.5): void {
+  const angle = Math.atan2(end.y - prev.y, end.x - prev.x) + Math.PI / 2;
+  const dx = Math.cos(angle) * halfWidth;
+  const dy = Math.sin(angle) * halfWidth;
+  g.moveTo(end.x - dx, end.y - dy)
+    .lineTo(end.x + dx, end.y + dy)
+    .stroke({ color, alpha, width: 3, cap: 'round' });
+}
+
+function drawSkateSegment(
+  g: Graphics,
+  line: Point[],
+  color: number,
+  mode: SkatePath['mode'],
+  finish: SkatePath['finish'],
+  quality: RenderQuality,
+  drawEndArrow: boolean
+): void {
   if (line.length < 2) return;
   if (effectsEnabled(quality)) {
     strokeSolidLine(g, line, color, 0.07, 13);
+    // Soft white separation halo so routes stay razor-sharp when crossing red/blue rink lines
+    strokeSolidLine(g, line, 0xf8fbff, 0.55, 5.6);
+    // Subtle dark ice drop-shadow for depth on white ice
+    const shadow = line.map(p => ({ x: p.x, y: p.y + 1.8 }));
+    strokeSolidLine(g, shadow, 0x001830, 0.14, 3.2);
   }
-  strokeDashedLine(g, line, SKATE_DASH, color, 0.82, 2.6);
-  drawArrowHead(g, line[line.length - 2], line[line.length - 1], color, 0.82, 12);
+  if (mode === 'backward') {
+    strokeDashedLine(g, line, SKATE_BACKWARD_DASH, color, 0.88, 2.8);
+  } else if (mode === 'glide') {
+    strokeDashedLine(g, line, SKATE_GLIDE_DASH, color, 0.8, 2.3);
+  } else {
+    strokeSolidLine(g, line, color, 0.88, 2.8);
+  }
+
   for (const t of [0.25, 0.5, 0.75]) {
+    const p0 = pointAtParameter(line, Math.max(0, t - 0.02));
+    const p1 = pointAtParameter(line, Math.min(1, t + 0.02));
     const pt = pointAtParameter(line, t);
-    const r = 4;
-    g.moveTo(pt.x, pt.y - r)
-      .lineTo(pt.x + r, pt.y)
-      .lineTo(pt.x, pt.y + r)
-      .lineTo(pt.x - r, pt.y)
-      .closePath()
-      .fill({ color, alpha: 0.42 });
+    const angle = Math.atan2(p1.y - p0.y, p1.x - p0.x);
+    drawDirectionalChevron(g, pt, angle, color, 0.82, 7.2);
+  }
+
+  const prev = line[line.length - 2];
+  const end = line[line.length - 1];
+  if (drawEndArrow) {
+    drawArrowHead(g, prev, end, color, 0.9, 12);
+  }
+  if (finish === 'stop') {
+    drawStopBar(g, prev, end, color, 0.9);
   }
 }
 
-/**
- * What `updateSkatePaths` last drew a path's Graphics FROM. A route's
- * `points` array is a plain reference in this app's immutable-update
- * architecture (same assumption `gameScene.ts`'s own `compiledFor` cache and
- * `renderDynamic.ts`'s `compiledFor` already make): it only changes identity
- * when an author edits that specific route, never on an unrelated re-render
- * (camera pan, playback tick, dragging a different player, ...). Comparing
- * by reference - not deep-equality - is what makes this cache nearly free to
- * check.
- */
+function drawSkateLine(g: Graphics, path: SkatePath, color: number, quality: RenderQuality): void {
+  const shape = path.shape ?? 'spline';
+  if (path.legs && path.legs.length > 0) {
+    path.legs.forEach((leg, idx) => {
+      if (!leg.points || leg.points.length < 2) return;
+      const line = expandCurve(leg.points, shape);
+      const isLast = idx === path.legs!.length - 1;
+      drawSkateSegment(g, line, color, leg.mode ?? path.mode, leg.finish ?? path.finish, quality, isLast);
+    });
+    return;
+  }
+  const line = expandCurve(path.points, shape);
+  drawSkateSegment(g, line, color, path.mode, path.finish, quality, true);
+}
+
 interface SkatePathCacheEntry {
   points: SkatePath['points'];
+  legs: SkatePath['legs'];
   shape: SkatePath['shape'];
+  mode: SkatePath['mode'];
+  finish: SkatePath['finish'];
   quality: RenderQuality;
   color: number;
 }
 
-/**
- * Per-scene state for `updateSkatePaths`'s dirty-check (see below) - owned
- * by `gameScene.ts`, opaque to it. One `createSkatePathCache()` per
- * `GameScene` instance; sharing one across scenes (e.g. a module-level map)
- * would leak stale cache hits between them (concretely: between tests, or a
- * disposed-and-rebuilt renderer).
- */
 export interface SkatePathCache {
   readonly entries: Map<string, SkatePathCacheEntry>;
 }
@@ -403,47 +551,48 @@ export function createSkatePathCache(): SkatePathCache {
   return { entries: new Map() };
 }
 
-/**
- * Skate paths only change on an author edit, yet this used to fully
- * re-tessellate (`expandCurve` -> dash tessellation -> ~200 fresh Point
- * allocations -> a full Graphics clear+redraw) on EVERY frame this group
- * runs, including every playback tick and every camera pan where the path
- * itself never changed. The cache below makes an unchanged path's cost a
- * single Map lookup plus a `pool.touch()` (mark-visible only, no redraw) -
- * see the perf note on `dashedLine.ts`'s tessellation for why this group was
- * worth the dedicated cache rather than a cheaper micro-optimization.
- */
 export function updateSkatePaths(
   pool: GraphicsKeyedPool,
   cache: SkatePathCache,
   paths: SkatePath[],
-  quality: RenderQuality
+  quality: RenderQuality,
+  jerseys?: { home: string; away: string }
 ): void {
   pool.begin();
   const present = new Set<string>();
+  const homeColor = jerseys ? parseHexColor(jerseys.home, rgb(215, 48, 58)) : rgb(215, 48, 58);
+  const awayColor = jerseys ? parseHexColor(jerseys.away, rgb(48, 128, 255)) : rgb(48, 128, 255);
 
   for (const path of paths) {
     present.add(path.id);
-    const color = path.team === 'home' ? rgb(215, 48, 58) : rgb(48, 128, 255);
+    const color = path.team === 'home' ? homeColor : awayColor;
     const shape = path.shape ?? 'spline';
     const cached = cache.entries.get(path.id);
     const unchanged =
       !!cached &&
       cached.points === path.points &&
+      cached.legs === path.legs &&
       cached.shape === shape &&
+      cached.mode === path.mode &&
+      cached.finish === path.finish &&
       cached.quality === quality &&
       cached.color === color;
 
     if (unchanged && pool.touch(path.id)) continue;
 
     const g = pool.get(path.id);
-    drawSkateLine(g, expandCurve(path.points, shape), color, quality);
-    cache.entries.set(path.id, { points: path.points, shape, quality, color });
+    drawSkateLine(g, path, color, quality);
+    cache.entries.set(path.id, {
+      points: path.points,
+      legs: path.legs,
+      shape,
+      mode: path.mode,
+      finish: path.finish,
+      quality,
+      color,
+    });
   }
 
-  // Drop cache entries for paths no longer authored, so a deleted route's
-  // entry cannot linger indefinitely (ids are never reused, but an
-  // unbounded map over a very long session is still worth avoiding).
   for (const key of cache.entries.keys()) {
     if (!present.has(key)) cache.entries.delete(key);
   }
@@ -456,8 +605,8 @@ export function updateTransientRoute(g: Graphics, route: { ownerId: ID; points: 
   if (!route || route.points.length < 2) return;
   const owner = players.find(p => p.id === route.ownerId);
   const color = (owner?.team ?? 'home') === 'home' ? rgb(215, 48, 58) : rgb(48, 128, 255);
-  strokeDashedLine(g, route.points, SKATE_DASH, color, 0.28, 2);
-  drawArrowHead(g, route.points[route.points.length - 2], route.points[route.points.length - 1], color, 0.28, 12);
+  strokeDashedLine(g, route.points, SKATE_BACKWARD_DASH, color, 0.45, 2.4);
+  drawArrowHead(g, route.points[route.points.length - 2], route.points[route.points.length - 1], color, 0.5, 12);
 }
 
 // ----------------------------------------------------------------------------
@@ -470,6 +619,12 @@ export interface EventToken {
   badge: Text;
 }
 
+export interface EventPlaybackHighlight {
+  isPlaybackActive: boolean;
+  activeEventId: ID | null;
+  completedEventIds: ReadonlySet<ID>;
+}
+
 export function createEventToken(): EventToken {
   const container = new Container();
   const line = new Graphics();
@@ -479,43 +634,132 @@ export function createEventToken(): EventToken {
   return { container, line, badge };
 }
 
-function drawPassOrShotLine(g: Graphics, badge: Text, event: DrillEvent, eventNumber: number, color: number, width: number): void {
+function drawPassOrShotLine(
+  g: Graphics,
+  badge: Text,
+  event: DrillEvent,
+  eventNumber: number,
+  color: number,
+  width: number,
+  dashed: DashPattern | null,
+  alpha: number,
+  isActive: boolean
+): void {
   const line = eventFlightLine(event);
   if (line.length < 2) return;
-  strokeSolidLine(g, line, color, 0.95, width);
-  drawArrowHead(g, line[line.length - 2], line[line.length - 1], color, 0.95, 12);
+
+  // Contrast dark shadow so bright yellow/orange lines pop against white ice
+  const shadow = line.map(p => ({ x: p.x, y: p.y + 1.6 }));
+  if (dashed) {
+    strokeDashedLine(g, shadow, dashed, 0x051828, 0.24 * alpha, width + 1.4);
+  } else {
+    strokeSolidLine(g, shadow, 0x051828, 0.22 * alpha, width + 1.6);
+  }
+
+  if (isActive) {
+    strokeSolidLine(g, line, color, 0.3, width + 7);
+  } else if (event.type === 'shot') {
+    strokeSolidLine(g, line, color, 0.14 * alpha, width + 6);
+  }
+
+  if (dashed) {
+    strokeDashedLine(g, line, dashed, color, alpha, isActive ? width + 0.8 : width);
+  } else {
+    strokeSolidLine(g, line, color, alpha, isActive ? width + 0.8 : width);
+  }
+  drawArrowHead(g, line[line.length - 2], line[line.length - 1], color, alpha, isActive ? 14 : 12);
+
   const mid = line[Math.floor(line.length / 2)];
   const dx = event.toPoint.x - event.fromPoint.x;
   const dy = event.toPoint.y - event.fromPoint.y;
   const len = Math.hypot(dx, dy) || 1;
-  drawBadge(g, badge, mid.x - (dy / len) * 14, mid.y + (dx / len) * 14, String(eventNumber), color);
+  const bx = mid.x - (dy / len) * 15;
+  const by = mid.y + (dx / len) * 15;
+  if (isActive) {
+    g.circle(bx, by, 14).fill({ color: 0xffffff, alpha: 0.22 }).stroke({ color, width: 2.2 });
+  }
+  drawBadge(g, badge, bx, by, String(eventNumber), color);
+  badge.alpha = Math.max(0.55, alpha);
 }
 
-function drawEventBody(token: EventToken, event: DrillEvent, eventNumber: number): void {
+function drawEventBody(
+  token: EventToken,
+  event: DrillEvent,
+  eventNumber: number,
+  alpha: number,
+  isActive: boolean
+): void {
   const g = token.line.clear();
   if (event.type === 'pass') {
-    const color = event.team === 'home' ? rgb(255, 210, 10) : rgb(110, 215, 255);
-    drawPassOrShotLine(g, token.badge, event, eventNumber, color, 2.8);
-    g.circle(event.fromPoint.x, event.fromPoint.y, 5).fill(color).stroke({ color: 0x000000, alpha: 0.28, width: 1 });
-    g.circle(event.toPoint.x, event.toPoint.y, 5).fill(color).stroke({ color: 0x000000, alpha: 0.28, width: 1 });
-  } else if (event.type === 'shot' || event.type === 'dump') {
-    const color = rgb(255, 107, 15);
-    drawPassOrShotLine(g, token.badge, event, eventNumber, color, 3);
-    g.circle(event.toPoint.x, event.toPoint.y, 20).stroke({ color, alpha: 0.32, width: 2 });
+    const color =
+      event.passStyle === 'saucer'
+        ? rgb(56, 189, 248)
+        : event.passStyle === 'rim'
+          ? rgb(251, 146, 60)
+          : event.team === 'home'
+            ? rgb(245, 196, 10)
+            : rgb(56, 189, 248);
+    const dashPattern = event.passStyle === 'saucer' ? { dash: 4, gap: 6 } : PASS_DASH;
+    drawPassOrShotLine(g, token.badge, event, eventNumber, color, 2.8, dashPattern, alpha, isActive);
+    g.circle(event.fromPoint.x, event.fromPoint.y, 4.8)
+      .fill({ color, alpha })
+      .stroke({ color: 0xffffff, alpha: 0.9 * alpha, width: 1.4 });
+    g.circle(event.toPoint.x, event.toPoint.y, 4.8)
+      .fill({ color, alpha })
+      .stroke({ color: 0xffffff, alpha: 0.9 * alpha, width: 1.4 });
+  } else if (event.type === 'shot') {
+    const color = event.shotStyle === 'one-timer' ? rgb(249, 115, 22) : rgb(255, 107, 15);
+    const width = event.shotStyle === 'one-timer' ? 4.2 : 3.4;
+    drawPassOrShotLine(g, token.badge, event, eventNumber, color, width, null, alpha, isActive);
+    // Concentric shot bullseye target (matches Canvas2D PathRenderer)
+    g.circle(event.toPoint.x, event.toPoint.y, 20).stroke({ color, alpha: 0.35 * alpha, width: 1.8 });
+    g.circle(event.toPoint.x, event.toPoint.y, 9).stroke({ color, alpha: 0.65 * alpha, width: 1.8 });
+    g.circle(event.toPoint.x, event.toPoint.y, 2.8).fill({ color, alpha });
+    if (event.shotStyle === 'one-timer') {
+      g.circle(event.fromPoint.x, event.fromPoint.y, 11).stroke({ color: 0xfbbf24, alpha: 0.85 * alpha, width: 2 });
+    } else if (event.shotStyle === 'screen-tip') {
+      const mx = (event.fromPoint.x + event.toPoint.x) * 0.62;
+      const my = (event.fromPoint.y + event.toPoint.y) * 0.62;
+      g.poly([mx, my - 7, mx + 7, my, mx, my + 7, mx - 7, my])
+        .fill({ color: 0x38bdf8, alpha: 0.85 * alpha })
+        .stroke({ color: 0xffffff, alpha: 0.9 * alpha, width: 1.2 });
+    }
+  } else if (event.type === 'dump') {
+    const color = rgb(245, 158, 11);
+    drawPassOrShotLine(g, token.badge, event, eventNumber, color, 2.8, DUMP_DASH, alpha, isActive);
+    // Loose-puck landing zone ring (distinct from shot bullseye)
+    g.circle(event.toPoint.x, event.toPoint.y, 14)
+      .fill({ color, alpha: 0.1 * alpha })
+      .stroke({ color, alpha: 0.55 * alpha, width: 1.8 });
   } else if (event.type === 'pickup') {
-    g.circle(event.toPoint.x, event.toPoint.y, 15).fill({ color: 0x00e676, alpha: 0.16 }).stroke({ color: 0x00e676, width: 2.5 });
+    if (isActive) {
+      g.circle(event.toPoint.x, event.toPoint.y, 20).stroke({ color: 0x00e676, alpha: 0.45, width: 3 });
+    }
+    g.circle(event.toPoint.x, event.toPoint.y, 15)
+      .fill({ color: 0x00e676, alpha: 0.16 * alpha })
+      .stroke({ color: 0x00e676, alpha, width: 2.5 });
     drawBadge(g, token.badge, event.toPoint.x, event.toPoint.y - 23, String(eventNumber), 0x00e676);
+    token.badge.alpha = Math.max(0.55, alpha);
   }
 }
 
-export function updateEvents(pool: TokenPool<EventToken>, events: DrillEvent[], selectedEventId: ID | null): void {
+export function updateEvents(
+  pool: TokenPool<EventToken>,
+  events: DrillEvent[],
+  selectedEventId: ID | null,
+  highlight?: EventPlaybackHighlight
+): void {
   pool.begin();
+  const playbackActive = Boolean(highlight?.isPlaybackActive);
   events.forEach((event, index) => {
     const token = pool.get(event.id);
     const selected = event.id === selectedEventId;
-    // An arrow only changes when the event does; during playback it never does.
-    redraw(token.line, `${index}|${selected}|${JSON.stringify(event)}`, () => {
-      drawEventBody(token, event, index + 1);
+    const isActive = playbackActive && highlight?.activeEventId === event.id;
+    const isCompleted = playbackActive && Boolean(highlight?.completedEventIds.has(event.id));
+    const alpha = !playbackActive ? 0.96 : isActive ? 1 : isCompleted ? 0.42 : 0.68;
+    const stateTag = isActive ? 'act' : isCompleted ? 'done' : playbackActive ? 'fut' : 'rest';
+    redraw(token.line, `${index}|${selected}|${stateTag}|${JSON.stringify(event)}`, () => {
+      drawEventBody(token, event, index + 1, alpha, isActive);
       if (selected) {
         for (const point of [event.fromPoint, event.toPoint]) {
           token.line.circle(point.x, point.y, 11).stroke({ color: 0xffffff, width: 2 });
@@ -646,11 +890,15 @@ export function updateEditHandles(pool: GraphicsKeyedPool, input: DynamicLayerIn
   if (active && input.selectedPlayerId) {
     const route = input.drill.skatePaths.find(path => path.ownerId === input.selectedPlayerId);
     if (route && route.points.length >= 2) {
-      for (const { index, point } of controlMidpoints(route.points)) {
+      const pts =
+        input.draggedRouteHandle && (input.draggedRouteHandle.pathId === route.id || input.selectedPlayerId === route.ownerId)
+          ? route.points.map((p, idx) => (idx === input.draggedRouteHandle!.index ? input.draggedRouteHandle!.point : p))
+          : route.points;
+      for (const { index, point } of controlMidpoints(pts)) {
         drawAddHandle(pool.get(`route-add-${index}`), point, 0x00c8f0);
       }
-      for (let i = 1; i < route.points.length; i++) {
-        drawControlHandle(pool.get(`route-ctl-${i}`), route.points[i], 0x00c8f0);
+      for (let i = 1; i < pts.length; i++) {
+        drawControlHandle(pool.get(`route-ctl-${i}`), pts[i], 0x00c8f0);
       }
     }
   }
@@ -675,7 +923,7 @@ export function updateEditHandles(pool: GraphicsKeyedPool, input: DynamicLayerIn
       for (const { index, point } of controlMidpoints(controls)) {
         drawAddHandle(pool.get(`event-add-${index}`), point, 0xffd60a);
       }
-      (event.waypoints ?? []).forEach((waypoint, index) => {
+      (ev.waypoints ?? []).forEach((waypoint, index) => {
         const g = pool.get(`event-wp-${index}`);
         const d = 9;
         g.moveTo(waypoint.x, waypoint.y - d)
@@ -794,15 +1042,16 @@ export function updateGlow(
     g.circle(input.puck.x, input.puck.y, 10).fill({ color, alpha: 0.35 });
   }
 
-  const holder = getCurrentPuckHolder(input.drill.players, input.drill.events);
-  // Gated the same way gameScene.ts gates the solid ring (`isPuckHolder`,
-  // see its `!input.puck && isPuckHolder` there): while the puck is animated
-  // in flight/shot/loose, `getCurrentPuckHolder` still names the player who
-  // last had it, but nobody currently does - drawing the glow anyway blooms a
-  // player who visibly doesn't have the puck for the whole of playback.
-  if (!input.puck && holder) {
-    const carrier = players.find(p => p.id === holder.id);
-    if (carrier) g.circle(carrier.x, carrier.y, PLAYER_RADIUS + 5).stroke({ color: 0xffd60a, alpha: 0.5, width: 6 });
+  const liveCarrierId = input.puck?.carrierId;
+  if (liveCarrierId) {
+    const carrier = players.find(p => p.id === liveCarrierId);
+    if (carrier) g.circle(carrier.x, carrier.y, PLAYER_RADIUS + 6).stroke({ color: 0x00e5ff, alpha: 0.55, width: 6 });
+  } else {
+    const holder = getCurrentPuckHolder(input.drill.players, input.drill.events);
+    if (!input.puck && holder) {
+      const carrier = players.find(p => p.id === holder.id);
+      if (carrier) g.circle(carrier.x, carrier.y, PLAYER_RADIUS + 5).stroke({ color: 0xffd60a, alpha: 0.5, width: 6 });
+    }
   }
 
   if (passCandidates) {

@@ -26,7 +26,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
-import { useAppState, useAppServices, useCommands } from '@/hooks/useAppState';
+import { useAppState, useCommands } from '@/hooks/useAppState';
 import { useEditorRuntime } from '@/hooks/useEditorRuntime';
 import type { RenderQuality } from '@/render/quality';
 import type { CoachMarker, Drill, ID, Point, Player } from '@/core/types';
@@ -34,6 +34,7 @@ import { jerseyColor } from '@/core/types';
 import { RINK } from '@/core/constants';
 import { orbitFromCamera, ORBIT_FOV_DEGREES } from './orbit';
 import { RINK_SCALE, rinkToWorld, worldToRink } from './worldMap';
+import { worldToScreen } from '@/utils/geometry';
 import { createArena, ARENA_BACKGROUND } from './arena/arena';
 import { createPostFx, type PostFx } from './arena/postfx';
 import { excludeFromReflection, NO_REFLECT_LAYER } from './arena/iceReflection';
@@ -71,18 +72,30 @@ const CAMERA_NEAR = 0.1;
 const CAMERA_FAR = 500;
 /** Every non-goalie skater's accent trim - white, matching the 2D palette's `trim` colour for both teams (`skaterPalette.ts`). */
 const ACCENT_COLOR = '#ffffff';
-/**
- * How far in front of the holder (world metres, along their heading) the
- * carried puck renders when no `frame.puck` position exists yet - matches
- * the 2D convention (`PlayerRenderer.ts`: `bladeX + bodyR * 0.35`) so the
- * puck sits outside the actor's silhouette instead of inside/occluded by it.
- */
-const CARRIED_PUCK_OFFSET_METERS = 0.45;
 /** Contact-shadow radii (world metres) under each kind of figure on the ice. */
 const SKATER_SHADOW_RADIUS = 0.62;
 const GOALIE_SHADOW_RADIUS = 0.9;
 const COACH_SHADOW_RADIUS = 0.58;
-const PUCK_SHADOW_RADIUS = 0.16;
+const PUCK_SHADOW_RADIUS = 0.07;
+
+/**
+ * The puck is modelled at its real size (7.6 cm across), which is right up
+ * close and a speck from the press box. Past this distance (metres) it grows
+ * with the camera distance, up to PUCK_MAX_SCREEN_BOOST times, so a coach can
+ * still follow it from the wide views.
+ */
+const PUCK_TRUE_SIZE_DISTANCE = 14;
+const PUCK_MAX_SCREEN_BOOST = 3;
+const PUCK_HALF_HEIGHT = 0.0127;
+
+function keepPuckVisible(puck: THREE.Object3D | null, camera: THREE.Camera, baseY = PUCK_HALF_HEIGHT): void {
+  if (!puck) return;
+  const distance = camera.position.distanceTo(puck.position);
+  const boost = Math.min(PUCK_MAX_SCREEN_BOOST, Math.max(1, distance / PUCK_TRUE_SIZE_DISTANCE));
+  const scaleY = 1 + (boost - 1) * 0.5;
+  puck.scale.set(boost, scaleY, boost);
+  puck.position.y = Math.max(baseY, PUCK_HALF_HEIGHT * scaleY);
+}
 /** A flying puck's streak: this many seconds of travel, never longer than the cap (metres). */
 const PUCK_TRAIL_SECONDS = 0.085;
 const PUCK_TRAIL_MAX_METERS = 2.6;
@@ -103,15 +116,19 @@ export default function Board3D({ quality: requestedQuality = 'high' }: Board3DP
   // A CPU-drawn WebGL (no usable GPU) always gets the light tier: the full
   // arena would take tens of seconds to draw its first frame there.
   const quality: RenderQuality = isSoftwareRenderer() ? 'low' : requestedQuality;
-  const { camera: cameraStore, playback } = useEditorRuntime();
+  const { camera: cameraStore, playback, quality: qualityStore } = useEditorRuntime();
   const { state } = useAppState();
   const commands = useCommands();
-  const { announcer } = useAppServices();
+  const commandsRef = useRef(commands);
+  commandsRef.current = commands;
   const containerRef = useRef<HTMLDivElement>(null);
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
+  /** The puck, so each render can keep it readable from a distance (see `keepPuckVisible`). */
+  const puckRootRef = useRef<THREE.Object3D | null>(null);
+  const puckBaseYRef = useRef(PUCK_HALF_HEIGHT);
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
-  const draggingPlayerRef = useRef<{ id: ID; hasMoved: boolean } | null>(null);
-  const draggingCoachRef = useRef<{ id: ID; hasMoved: boolean } | null>(null);
+  const draggingPlayerRef = useRef<{ id: ID; hasMoved: boolean; startX: number; startY: number } | null>(null);
+  const draggingCoachRef = useRef<{ id: ID; hasMoved: boolean; startX: number; startY: number } | null>(null);
   const icePlaneRef = useRef(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0));
   const raycasterRef = useRef(new THREE.Raycaster());
   const mouseVecRef = useRef(new THREE.Vector2());
@@ -132,8 +149,9 @@ export default function Board3D({ quality: requestedQuality = 'high' }: Board3DP
   const sceneRef = useRef<THREE.Scene | null>(null);
   const routesRef = useRef<THREE.Group | null>(null);
   const routesVisibleRef = useRef(true);
-  routesVisibleRef.current = state.ui.mode === 'build';
+  routesVisibleRef.current = true;
   const renderRef = useRef<() => void>(() => {});
+  const renderFrameRef = useRef<() => void>(() => {});
   /** Lights the goal light behind a net; set by the renderer effect, called per frame. */
   const goalLightRef = useRef<(side: 'left' | 'right' | null) => void>(() => {});
   // Bumped every time the renderer effect below (re)creates the
@@ -180,6 +198,11 @@ export default function Board3D({ quality: requestedQuality = 'high' }: Board3DP
     // flat 2D pair, there is exactly one of these and it is the only canvas
     // mounted while the 3D view is active.
     renderer.domElement.setAttribute('data-board3d', '');
+    // `setSize(..., false)` below sizes only the drawing buffer (CSS px x
+    // pixel ratio). Without a CSS size the canvas showed at that buffer size,
+    // so on any screen with display scaling (every phone, retina laptops,
+    // Windows at 125-150%) the view was cropped to its top-left corner.
+    Object.assign(renderer.domElement.style, { display: 'block', width: '100%', height: '100%' });
     rendererRef.current = renderer;
     container.appendChild(renderer.domElement);
 
@@ -191,8 +214,8 @@ export default function Board3D({ quality: requestedQuality = 'high' }: Board3DP
     // A new team logo re-bakes the sheet; the arena re-uploads it.
     const unsubscribeLogo = arena.onLogoChange(() => renderRef.current());
     goalLightRef.current = side => arena.setGoalLight(side);
-    // The building reflects in the ice, glass and helmets: bake it once.
-    const removeEnvironment = arena.captureEnvironment(renderer, scene);
+    // The building reflects in the ice, glass and helmets: bake it once (and again on context restore).
+    let removeEnvironment = arena.captureEnvironment(renderer, scene);
     sceneRef.current = scene;
     setSceneEpoch(epoch => epoch + 1);
 
@@ -214,37 +237,47 @@ export default function Board3D({ quality: requestedQuality = 'high' }: Board3DP
       }
     }
 
+    let lastPovPlayerId: ID | null = null;
+
     /** Positions the three.js camera from the current camera-store snapshot. */
     const applyOrbit = () => {
       const snapshot = cameraStore.getSnapshot();
       const tilt = snapshot.camera.tilt ?? 0;
 
       // Low-angle Player POV chase mode (tilt >= 1.2):
-      // Dynamically tracks behind active puck carrier or skater at eye level
+      // Smoothly tracks behind the puck carrier (or receiver during passes)
+      // while staying clamped inside the rink boards.
       if (tilt >= 1.2) {
         const frame = playback.getFrame();
         const drill = drillRef.current;
-        const carrierId = frame.puck?.carrierId ?? (frame.progress === 0 ? drill.players.find(p => p.hasPuck)?.id : undefined);
-        const targetPlayerId = carrierId ?? drill.players[0]?.id;
+        const carrierId =
+          frame.puck?.carrierId ??
+          frame.puck?.intendedReceiverId ??
+          (frame.progress === 0 ? drill.players.find(p => p.hasPuck)?.id : undefined);
+        const targetPlayerId = carrierId ?? lastPovPlayerId ?? drill.players.find(p => p.role !== 'G')?.id ?? drill.players[0]?.id;
         const targetPlayer = targetPlayerId ? drill.players.find(p => p.id === targetPlayerId) : null;
 
         if (targetPlayer) {
+          lastPovPlayerId = targetPlayer.id;
           const targetPos = frame.positions[targetPlayer.id] ?? { x: targetPlayer.x, y: targetPlayer.y };
           const worldPos = rinkToWorld(targetPos);
           const playerFrame = frame.playerFrames[targetPlayer.id];
-          const heading = playerFrame?.heading ?? 0;
+          const heading = playerFrame?.heading ?? (targetPlayer.team === 'home' ? 0 : Math.PI);
 
           const eyeHeight = 1.75;
           const chaseDistance = 3.4;
           const lookAhead = 8.5;
+          const maxX = (RINK.width * RINK_SCALE) / 2 - 0.9;
+          const maxZ = (RINK.height * RINK_SCALE) / 2 - 0.9;
 
-          const camX = worldPos.x - Math.cos(heading) * chaseDistance;
+          const camX = Math.max(-maxX, Math.min(maxX, worldPos.x - Math.cos(heading) * chaseDistance));
           const camY = eyeHeight;
-          const camZ = worldPos.z - Math.sin(heading) * chaseDistance;
+          const camZ = Math.max(-maxZ, Math.min(maxZ, worldPos.z - Math.sin(heading) * chaseDistance));
 
-          const lookX = worldPos.x + Math.cos(heading) * lookAhead;
-          const lookY = eyeHeight * 0.65;
-          const lookZ = worldPos.z + Math.sin(heading) * lookAhead;
+          const puckWorld = frame.puck?.visible ? rinkToWorld(frame.puck) : null;
+          const lookX = puckWorld && !frame.puck?.carrierId ? puckWorld.x : worldPos.x + Math.cos(heading) * lookAhead;
+          const lookY = eyeHeight * 0.6;
+          const lookZ = puckWorld && !frame.puck?.carrierId ? puckWorld.z : worldPos.z + Math.sin(heading) * lookAhead;
 
           perspectiveCamera.position.set(camX, camY, camZ);
           perspectiveCamera.lookAt(lookX, lookY, lookZ);
@@ -270,13 +303,18 @@ export default function Board3D({ quality: requestedQuality = 'high' }: Board3DP
       if (!cameraOnly) renderer.shadowMap.needsUpdate = true;
       applyOrbit();
       perspectiveCamera.updateMatrixWorld();
-      arena.update(perspectiveCamera);
-      arena.renderReflection(renderer, scene, perspectiveCamera);
+      keepPuckVisible(puckRootRef.current, perspectiveCamera, puckBaseYRef.current);
       const start = performance.now();
       renderer.info.reset();
+      arena.update(perspectiveCamera);
+      arena.renderReflection(renderer, scene, perspectiveCamera);
       if (postFx) postFx.render();
       else renderer.render(scene, perspectiveCamera);
-      recordBoard3DFrame(performance.now() - start, renderer.info.render.calls, renderer.info.render.triangles);
+      const now = performance.now();
+      recordBoard3DFrame(now - start, renderer.info.render.calls, renderer.info.render.triangles);
+      if (playback.isPlaying) {
+        qualityStore.reportFrameTimestamp(now, now - start);
+      }
     };
     renderRef.current = render;
 
@@ -284,6 +322,7 @@ export default function Board3D({ quality: requestedQuality = 'high' }: Board3DP
       const width = container.clientWidth;
       const height = container.clientHeight;
       if (width === 0 || height === 0) return;
+      cameraStore.setViewport(width, height);
       renderer.setSize(width, height, false);
       postFx?.setSize(width, height);
       const buffer = renderer.getDrawingBufferSize(new THREE.Vector2());
@@ -303,14 +342,17 @@ export default function Board3D({ quality: requestedQuality = 'high' }: Board3DP
     const unsubscribe = cameraStore.subscribe(() => render(true));
     render();
 
-    // A lost-then-restored WebGL context (a mobile GPU reclaiming memory
-    // from a backgrounded tab, a driver reset) leaves every buffer/texture
-    // three.js uploaded gone, but fires no render of its own - without this,
-    // the canvas stays blank until SOME other event happens to trigger a
-    // camera change or playback frame. `render` re-issues the same draw
-    // calls three.js already re-uploads resources for on `contextrestored`
-    // internally, so nothing else needs to be rebuilt here.
-    const onContextRestored = () => render();
+    // Cancel webglcontextlost so the browser is allowed to restore the context,
+    // and re-bake the PMREM environment map once the GPU context returns.
+    const onContextLost = (event: Event) => {
+      event.preventDefault();
+    };
+    const onContextRestored = () => {
+      removeEnvironment();
+      removeEnvironment = arena.captureEnvironment(renderer, scene);
+      render();
+    };
+    renderer.domElement.addEventListener('webglcontextlost', onContextLost);
     renderer.domElement.addEventListener('webglcontextrestored', onContextRestored);
 
     if (typeof window !== 'undefined') {
@@ -319,23 +361,20 @@ export default function Board3D({ quality: requestedQuality = 'high' }: Board3DP
         scene,
         renderer,
         drillRef,
+        renderNow: render,
       };
     }
 
     return () => {
       unsubscribe();
       resizeObserver.disconnect();
+      renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
       renderer.domElement.removeEventListener('webglcontextrestored', onContextRestored);
+      if (typeof window !== 'undefined') {
+        delete (window as unknown as { __BOARD3D__?: unknown }).__BOARD3D__;
+      }
       container.removeChild(renderer.domElement);
       renderer.dispose();
-      // `dispose()` frees GPU resources but does NOT release the WebGL
-      // context itself - repeatedly toggling 2D<->3D (or a quality change,
-      // which tears down and rebuilds this same effect) would otherwise
-      // accumulate live contexts until the browser's per-page limit is hit
-      // and new ones silently fail to acquire one. `forceContextLoss` can
-      // throw if the context is already lost (e.g. the tab backgrounded it
-      // first) - harmless, since the goal (no live context left behind) is
-      // already met in that case.
       try {
         renderer.forceContextLoss();
       } catch {
@@ -352,7 +391,7 @@ export default function Board3D({ quality: requestedQuality = 'high' }: Board3DP
       rendererRef.current = null;
       renderRef.current = () => {};
     };
-  }, [cameraStore, quality, playback]);
+  }, [cameraStore, quality, playback, qualityStore]);
 
   // --------------------------------------------------------------------------
   // Actors - rebuilt when identities or appearance change; repainted synchronously on every playback frame.
@@ -375,12 +414,14 @@ export default function Board3D({ quality: requestedQuality = 'high' }: Board3DP
     const puckActor = createPuck();
     puckActor.root.visible = false;
     actorGroup.add(puckActor.root);
+    puckRootRef.current = puckActor.root;
     const possessionHalo = new THREE.Group();
     possessionHalo.name = 'possession-halo';
     possessionHalo.visible = false;
 
     // Multi-tier possession beacon for prominent 3D puck carrier tracking
-    const haloGeometry = new THREE.RingGeometry(0.66, 0.85, 48);
+    // About a stick's reach round the carrier: marks the puck, not a crater.
+    const haloGeometry = new THREE.RingGeometry(0.5, 0.6, 48);
     const haloMaterial = new THREE.MeshBasicMaterial({
       color: '#f59e0b',
       side: THREE.DoubleSide,
@@ -391,12 +432,12 @@ export default function Board3D({ quality: requestedQuality = 'high' }: Board3DP
     outerRing.rotation.x = -Math.PI / 2;
     possessionHalo.add(outerRing);
 
-    const discGeometry = new THREE.CircleGeometry(0.64, 36);
+    const discGeometry = new THREE.CircleGeometry(0.5, 36);
     const discMaterial = new THREE.MeshBasicMaterial({
       color: '#fef08a',
       side: THREE.DoubleSide,
       transparent: true,
-      opacity: 0.28,
+      opacity: 0.12,
     });
     const innerDisc = new THREE.Mesh(discGeometry, discMaterial);
     innerDisc.rotation.x = -Math.PI / 2;
@@ -405,8 +446,8 @@ export default function Board3D({ quality: requestedQuality = 'high' }: Board3DP
 
     actorGroup.add(possessionHalo);
 
-    const selectHaloGeometry = new THREE.RingGeometry(0.72, 0.84, 40);
-    const selectHaloMaterial = new THREE.MeshBasicMaterial({ color: '#00e5ff', side: THREE.DoubleSide, transparent: true, opacity: 0.9 });
+    const selectHaloGeometry = new THREE.RingGeometry(0.62, 0.72, 48);
+    const selectHaloMaterial = new THREE.MeshBasicMaterial({ color: '#38bdf8', side: THREE.DoubleSide, transparent: true, opacity: 0.92 });
     const selectionHalo = new THREE.Mesh(selectHaloGeometry, selectHaloMaterial);
     selectionHalo.rotation.x = -Math.PI / 2;
     selectionHalo.name = 'selection-halo';
@@ -443,48 +484,62 @@ export default function Board3D({ quality: requestedQuality = 'high' }: Board3DP
       coachMarkers.clear();
     };
 
-    /** The puck's rink position, or null while no puck action has fired and no player is carrying one either. */
-    const resolvePuckPosition = (): Point | null => {
+    /** The puck's rink position + vertical height in metres, or null when absent. */
+    const resolvePuckState = (): { point: Point; y: number } | null => {
       const frame = playback.getFrame();
-      if (frame.puck) return { x: frame.puck.x, y: frame.puck.y };
+      const drill = drillRef.current;
 
-      // `frame.puck` is null here because the live frame is `EMPTY_FRAME`
-      // (playback.setDrill -> reset(), PlaybackStore.ts) - i.e. right after
-      // tilting in or after a drill/edit swap, before the first real seek -
-      // NOT "before the drill's first puck action" as this comment used to
-      // claim: `samplePuck` (sampleFrame.ts) seeds possession from
-      // `hasPuck` immediately, so `frame.puck` is non-null in every real
-      // seeked frame, including frame 0.
-      //
-      // The holder's own actor is not necessarily rendered yet either in
-      // this state (`frame.playerFrames` is `{}`), so there is no heading to
-      // read - default to 0, the same fallback `Actor.update` itself uses
-      // for a missing frame. Offset forward of the holder along that
-      // heading so the puck renders outside the actor's silhouette instead
-      // of inside/occluded by it, mirroring the 2D convention
-      // (`PlayerRenderer.ts`: `bladeX + bodyR * 0.35`).
-      const holder = drillRef.current.players.find(player => player.hasPuck);
-      if (!holder) return null;
-      const holderFrame = frame.playerFrames[holder.id];
-      const pos = holderFrame?.bladePosition ?? { x: holder.x, y: holder.y };
-      const heading = holderFrame?.heading ?? 0;
-      const offset = holderFrame?.bladePosition ? 0 : CARRIED_PUCK_OFFSET_METERS / RINK_SCALE;
-      return { x: pos.x + Math.cos(heading) * offset, y: pos.y + Math.sin(heading) * offset };
+      if (frame.puck) {
+        if (!frame.puck.visible) return null;
+        // When carried in 3D, place the puck right in front of the 3D skater's
+        // stick reach (~0.74m) rather than 2D's enlarged token bladePosition (~1.6m).
+        if (frame.puck.state === 'possessed' && frame.puck.carrierId) {
+          const carrierPos = frame.positions[frame.puck.carrierId];
+          const carrierFrame = frame.playerFrames[frame.puck.carrierId];
+          if (carrierPos && carrierFrame) {
+            const stickReachRink = 0.74 / RINK_SCALE;
+            const lateralRink = 0.16 / RINK_SCALE;
+            const h = carrierFrame.heading;
+            return {
+              point: {
+                x: carrierPos.x + Math.cos(h) * stickReachRink - Math.sin(h) * lateralRink,
+                y: carrierPos.y + Math.sin(h) * stickReachRink + Math.cos(h) * lateralRink,
+              },
+              y: PUCK_HALF_HEIGHT,
+            };
+          }
+        }
+        // Subtle realistic height arc for shots in flight so they visibly rise toward the net/pads
+        let y = PUCK_HALF_HEIGHT;
+        if (frame.puck.state === 'shot') {
+          y = 0.28;
+        }
+        return { point: { x: frame.puck.x, y: frame.puck.y }, y };
+      }
+
+      // EMPTY_FRAME: place on the starting carrier's stick or at `drill.initialPuck`.
+      const holder = drill.players.find(player => player.hasPuck);
+      if (holder) {
+        const heading = holder.role === 'G'
+          ? (holder.x < RINK.centerX ? 0 : Math.PI)
+          : (holder.team === 'home' ? 0 : Math.PI);
+        const reach = 0.74 / RINK_SCALE;
+        return {
+          point: { x: holder.x + Math.cos(heading) * reach, y: holder.y + Math.sin(heading) * reach },
+          y: PUCK_HALF_HEIGHT,
+        };
+      }
+      if (drill.initialPuck) {
+        return { point: { ...drill.initialPuck }, y: PUCK_HALF_HEIGHT };
+      }
+      return null;
     };
 
-    /**
-     * Repositions every existing actor from the CURRENT playback frame, then
-     * repaints synchronously - the frame listener's job, but also what a
-     * freshly-built actor needs immediately, once, before its first frame
-     * tick: without this, a just-created actor sits at its `Object3D`
-     * default of world (0, 0, 0) (dead centre ice) until the next frame
-     * fires, which never happens on its own for a drill that is not
-     * currently playing or being scrubbed.
-     */
     const renderFrame = () => {
       positionFrame();
       renderRef.current();
     };
+    renderFrameRef.current = renderFrame;
 
     /** Places every actor, shadow, spray and the puck for the current frame, without drawing. */
     const positionFrame = () => {
@@ -508,7 +563,7 @@ export default function Board3D({ quality: requestedQuality = 'high' }: Board3DP
         const timeSeconds = frame.progress * frame.durationSeconds;
         const pulse = 1.0 + 0.06 * Math.sin(timeSeconds * 5.5);
         possessionHalo.scale.set(pulse, 1, pulse);
-        outerRing.rotation.z += 0.015;
+        outerRing.rotation.z = timeSeconds * 0.9;
       }
 
       const selectedId = selectedPlayerIdRef.current;
@@ -525,7 +580,11 @@ export default function Board3D({ quality: requestedQuality = 'high' }: Board3DP
         if (!actor) return;
         const pos = frame.positions[player.id] ?? { x: player.x, y: player.y };
         const playerFrame = frame.playerFrames[player.id];
-        actor.update(pos, playerFrame, dt, wrapped);
+        const defaultHeading =
+          player.role === 'G'
+            ? (player.x < RINK.centerX ? 0 : Math.PI)
+            : (player.team === 'home' ? 0 : Math.PI);
+        actor.update(pos, playerFrame, dt, wrapped, defaultHeading);
         const world = actor.root.position;
         contactShadows.place(world.x, world.z, player.role === 'G' ? GOALIE_SHADOW_RADIUS : SKATER_SHADOW_RADIUS);
         if (playerFrame?.action === 'stop' && player.role !== 'G') {
@@ -555,11 +614,13 @@ export default function Board3D({ quality: requestedQuality = 'high' }: Board3DP
       const scored = frame.puck?.state === 'dead' && frame.puck.result === 'goal';
       goalLightRef.current(scored && frame.puck ? (frame.puck.x < RINK.centerX ? 'left' : 'right') : null);
 
-      const puckPosition = resolvePuckPosition();
-      puckActor.root.visible = puckPosition !== null;
+      const puckState = resolvePuckState();
+      puckActor.root.visible = puckState !== null;
       puckTrail.hide();
-      if (puckPosition) {
-        puckActor.setPosition(puckPosition);
+      if (puckState) {
+        puckBaseYRef.current = puckState.y;
+        puckActor.setPosition(puckState.point);
+        puckActor.root.position.y = puckState.y;
         contactShadows.place(puckActor.root.position.x, puckActor.root.position.z, PUCK_SHADOW_RADIUS);
         const puck = frame.puck;
         const velocity = puck?.velocity;
@@ -592,7 +653,9 @@ export default function Board3D({ quality: requestedQuality = 'high' }: Board3DP
         // static arena visible rather than pretending nothing happened.
         if (!cancelled) {
           console.warn('phicecraft: Board3D actor models failed to load', error);
-          announcer.announce('3D players unavailable; the rink stays visible');
+          // Visible as well as announced: an empty arena with no explanation
+          // looks like the drill has vanished.
+          commandsRef.current.guide('The 3D players could not load. Switch back to 2D to keep working.');
         }
         return;
       }
@@ -669,6 +732,8 @@ export default function Board3D({ quality: requestedQuality = 'high' }: Board3DP
 
     return () => {
       cancelled = true;
+      renderFrameRef.current = () => {};
+      puckRootRef.current = null;
       unsubscribeFrames();
       disposeActors();
       puckActor.dispose();
@@ -683,7 +748,12 @@ export default function Board3D({ quality: requestedQuality = 'high' }: Board3DP
       selectHaloMaterial.dispose();
       scene.remove(actorGroup);
     };
-  }, [playback, rosterSignature, sceneEpoch, announcer, quality]);
+  }, [playback, rosterSignature, sceneEpoch, quality]);
+
+  // Repaint selection halo immediately whenever selection changes while paused.
+  useEffect(() => {
+    renderFrameRef.current();
+  }, [state.selection.selectedPlayerId, state.selection.selectedCoachId]);
 
   // Editing a route or a coaching note must never clone every animated model.
   useEffect(() => {
@@ -696,12 +766,60 @@ export default function Board3D({ quality: requestedQuality = 'high' }: Board3DP
     scene.add(routes.root);
     renderRef.current();
     return () => { routesRef.current = null; scene.remove(routes.root); routes.dispose(); };
-  }, [state.drill.skatePaths, state.drill.events, state.drill.settings?.jerseys, sceneEpoch]);
+  }, [state.drill.skatePaths, state.drill.events, state.drill.annotations, state.drill.settings?.jerseys, sceneEpoch]);
+
+  // Direct 3D pass-target candidate rings when Pass mode is armed in 3D.
+  useEffect(() => {
+    const scene = sceneRef.current;
+    if (!scene || state.pendingAction.kind !== 'pass') return;
+    const passerId = state.pendingAction.playerId;
+    const passer = drillRef.current.players.find(p => p.id === passerId);
+    if (!passer) return;
+
+    const group = new THREE.Group();
+    group.name = 'pass-targets-3d';
+    const ringGeo = new THREE.RingGeometry(0.68, 0.86, 36);
+    ringGeo.rotateX(-Math.PI / 2);
+    const receiverMat = new THREE.MeshBasicMaterial({
+      color: '#34d399',
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 0.9,
+      depthWrite: false,
+    });
+    const passerMat = new THREE.MeshBasicMaterial({
+      color: '#fbbf24',
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 0.92,
+      depthWrite: false,
+    });
+
+    for (const player of drillRef.current.players) {
+      if (player.team !== passer.team) continue;
+      const world = rinkToWorld({ x: player.x, y: player.y });
+      const mesh = new THREE.Mesh(ringGeo, player.id === passer.id ? passerMat : receiverMat);
+      mesh.position.set(world.x, 0.025, world.z);
+      mesh.layers.set(NO_REFLECT_LAYER);
+      group.add(mesh);
+    }
+
+    excludeFromReflection(group);
+    scene.add(group);
+    renderRef.current();
+    return () => {
+      scene.remove(group);
+      ringGeo.dispose();
+      receiverMat.dispose();
+      passerMat.dispose();
+      renderRef.current();
+    };
+  }, [state.pendingAction, state.drill.players, sceneEpoch]);
 
   useEffect(() => {
-    if (routesRef.current) routesRef.current.visible = state.ui.mode === 'build';
+    if (routesRef.current) routesRef.current.visible = true;
     renderRef.current();
-  }, [state.ui.mode, state.playback.isPlaying]);
+  }, [state.ui.mode]);
 
   useEffect(() => {
     const scene = sceneRef.current;
@@ -794,6 +912,21 @@ export default function Board3D({ quality: requestedQuality = 'high' }: Board3DP
     };
   }, [cameraStore]);
 
+  /**
+   * Zoom toward a rink point (the ice under the cursor), or the centre of the
+   * screen when there is none. Setting `zoom` alone scaled the 2D view about
+   * its corner, so the point the 3D camera orbits slid off the ice as a coach
+   * zoomed in, ending with the camera inside the boards looking at nothing.
+   * Anchoring the 2D zoom at the focus point's screen position moves the orbit
+   * point toward it by the zoom ratio, the way a map zooms toward the cursor.
+   */
+  const zoomAboutCentre = useCallback((zoom: number, focus?: Point | null) => {
+    const { camera, viewport } = cameraStore.getSnapshot();
+    if (camera.zoom <= 0) return;
+    const anchor = focus ? worldToScreen(focus.x, focus.y, camera) : { x: viewport.width / 2, y: viewport.height / 2 };
+    cameraStore.zoomAt(zoom / camera.zoom, anchor);
+  }, [cameraStore]);
+
   const getIceIntersection = useCallback((clientX: number, clientY: number): THREE.Vector3 | null => {
     const container = containerRef.current;
     const camera = cameraRef.current;
@@ -808,12 +941,14 @@ export default function Board3D({ quality: requestedQuality = 'high' }: Board3DP
     return raycasterRef.current.ray.intersectPlane(icePlaneRef.current, target);
   }, []);
 
-  const findPlayerNear = useCallback((icePoint: THREE.Vector3, thresholdMeters = 3.5): Player | null => {
+  const findPlayerNear = useCallback((icePoint: THREE.Vector3, thresholdMeters = 1.45): Player | null => {
     const drill = drillRef.current;
+    const frame = playback.getFrame();
     let closest: Player | null = null;
     let closestDistSq = thresholdMeters * thresholdMeters;
     for (const p of drill.players) {
-      const world = rinkToWorld(p);
+      const livePos = frame.positions[p.id] ?? { x: p.x, y: p.y };
+      const world = rinkToWorld(livePos);
       const dx = world.x - icePoint.x;
       const dz = world.z - icePoint.z;
       const distSq = dx * dx + dz * dz;
@@ -823,9 +958,9 @@ export default function Board3D({ quality: requestedQuality = 'high' }: Board3DP
       }
     }
     return closest;
-  }, []);
+  }, [playback]);
 
-  const findCoachNear = useCallback((icePoint: THREE.Vector3, thresholdMeters = 3.5): CoachMarker | null => {
+  const findCoachNear = useCallback((icePoint: THREE.Vector3, thresholdMeters = 1.45): CoachMarker | null => {
     const drill = drillRef.current;
     let closest: CoachMarker | null = null;
     let closestDistSq = thresholdMeters * thresholdMeters;
@@ -853,7 +988,7 @@ export default function Board3D({ quality: requestedQuality = 'high' }: Board3DP
 
       if (pointersRef.current.size >= 2) {
         draggingPlayerRef.current = null;
-      draggingCoachRef.current = null;
+        draggingCoachRef.current = null;
         if (drawingRouteRef.current) {
           drawingRouteRef.current = null;
           clearTransientRoute();
@@ -863,26 +998,30 @@ export default function Board3D({ quality: requestedQuality = 'high' }: Board3DP
       }
 
       pinchRef.current = null;
+      draggingPlayerRef.current = null;
+      draggingCoachRef.current = null;
 
-      // 3D Raycasting against ice & players
-      const iceHit = getIceIntersection(event.clientX, event.clientY);
+      // 3D Raycasting against ice & players (editing only allowed in Build mode while paused)
+      const canEdit = state.ui.mode === 'build' && !state.playback.isPlaying;
+      const iceHit = canEdit ? getIceIntersection(event.clientX, event.clientY) : null;
       const tool = state.ui.currentTool;
       const pending = state.pendingAction;
       const selectedPlayerId = state.selection.selectedPlayerId;
 
-      if (iceHit) {
+      if (iceHit && canEdit) {
         const rinkPt = worldToRink({ x: iceHit.x, z: iceHit.z });
 
-        // If in 'draw-route' mode, start authoring a route in 3D
-        if (pending.kind === 'draw-route' && !state.playback.isPlaying) {
-          drawingRouteRef.current = [rinkPt];
+        // If in 'draw-route' mode, start authoring a route in 3D pinned to the player
+        if (pending.kind === 'draw-route') {
+          const owner = drillRef.current.players.find(p => p.id === pending.playerId);
+          drawingRouteRef.current = owner ? [{ x: owner.x, y: owner.y }, rinkPt] : [rinkPt];
           dragRef.current = null;
           return;
         }
 
         // If in 'pass' mode in 3D
-        if (pending.kind === 'pass' && !state.playback.isPlaying) {
-          const hitPlayer = findPlayerNear(iceHit);
+        if (pending.kind === 'pass') {
+          const hitPlayer = findPlayerNear(iceHit, 1.85);
           const passer = drillRef.current.players.find(p => p.id === pending.playerId);
           if (hitPlayer) {
             if (hitPlayer.id === pending.playerId) return;
@@ -895,7 +1034,7 @@ export default function Board3D({ quality: requestedQuality = 'high' }: Board3DP
           } else {
             const targetNet = passer ? getTargetNet(passer.team) : null;
             const distToNet = targetNet ? Math.hypot(rinkPt.x - targetNet.x, rinkPt.y - targetNet.y) : 999;
-            if (distToNet < 25) {
+            if (distToNet < 40) {
               commands.requestShot(pending.playerId, rinkPt);
             } else {
               commands.requestDump(pending.playerId, rinkPt);
@@ -932,34 +1071,29 @@ export default function Board3D({ quality: requestedQuality = 'high' }: Board3DP
           return;
         }
 
-        // Coach selection & dragging on 3D ice
-        if (!state.playback.isPlaying) {
-          const hitCoach = findCoachNear(iceHit);
-          if (hitCoach) {
-            commands.selectCoach(hitCoach.id);
-            draggingCoachRef.current = { id: hitCoach.id, hasMoved: false };
-            dragRef.current = null;
-            return;
-          }
+        // Coach & player selection / dragging on 3D ice
+        const hitCoach = findCoachNear(iceHit);
+        if (hitCoach) {
+          commands.selectCoach(hitCoach.id);
+          draggingCoachRef.current = { id: hitCoach.id, hasMoved: false, startX: event.clientX, startY: event.clientY };
+          dragRef.current = null;
+          return;
+        }
 
-          const hitPlayer = findPlayerNear(iceHit);
-          if (hitPlayer) {
-            if (selectedPlayerId === hitPlayer.id) {
-              commands.openPlayerInspector(hitPlayer.id);
-            } else {
-              commands.selectPlayer(hitPlayer.id);
-            }
-            draggingPlayerRef.current = { id: hitPlayer.id, hasMoved: false };
-            dragRef.current = null;
-            return;
-          } else if (selectedPlayerId) {
-            commands.selectPlayer(null);
-            commands.cancelPendingAction();
+        const hitPlayer = findPlayerNear(iceHit);
+        if (hitPlayer) {
+          if (selectedPlayerId !== hitPlayer.id) {
+            commands.selectPlayer(hitPlayer.id);
           }
+          draggingPlayerRef.current = { id: hitPlayer.id, hasMoved: false, startX: event.clientX, startY: event.clientY };
+          dragRef.current = null;
+          return;
+        } else if (selectedPlayerId) {
+          commands.selectPlayer(null);
+          commands.cancelPendingAction();
         }
       }
 
-      draggingPlayerRef.current = null;
       dragRef.current = {
         pointerId: event.pointerId,
         startX: event.clientX,
@@ -972,6 +1106,7 @@ export default function Board3D({ quality: requestedQuality = 'high' }: Board3DP
       getIceIntersection,
       findPlayerNear,
       findCoachNear,
+      state.ui.mode,
       state.ui.currentTool,
       state.pendingAction,
       state.selection.selectedPlayerId,
@@ -989,13 +1124,12 @@ export default function Board3D({ quality: requestedQuality = 'high' }: Board3DP
       const pinch = pinchRef.current;
       if (pinch && pointersRef.current.size >= 2) {
         const [a, b] = [...pointersRef.current.values()];
-        const zoom = zoomFromPinch(pinch.startZoom, pinch.startDistance, pointerDistance(a, b));
-        cameraStore.setCamera({ ...cameraStore.camera, zoom });
+        zoomAboutCentre(zoomFromPinch(pinch.startZoom, pinch.startDistance, pointerDistance(a, b)));
         return;
       }
 
       // If drawing a route in 3D
-      if (drawingRouteRef.current && !state.playback.isPlaying) {
+      if (drawingRouteRef.current && state.ui.mode === 'build' && !state.playback.isPlaying) {
         const iceHit = getIceIntersection(event.clientX, event.clientY);
         if (iceHit) {
           const rinkPt = worldToRink({ x: iceHit.x, z: iceHit.z });
@@ -1008,8 +1142,10 @@ export default function Board3D({ quality: requestedQuality = 'high' }: Board3DP
         }
       }
 
-      // If dragging a player in 3D
-      if (draggingCoachRef.current && !state.playback.isPlaying) {
+      // If dragging a coach in 3D (require 6px threshold so taps don't jitter)
+      if (draggingCoachRef.current && state.ui.mode === 'build' && !state.playback.isPlaying) {
+        const d = Math.hypot(event.clientX - draggingCoachRef.current.startX, event.clientY - draggingCoachRef.current.startY);
+        if (d < 6 && !draggingCoachRef.current.hasMoved) return;
         const iceHit = getIceIntersection(event.clientX, event.clientY);
         if (iceHit) {
           const rinkPt = worldToRink({ x: iceHit.x, z: iceHit.z });
@@ -1019,7 +1155,9 @@ export default function Board3D({ quality: requestedQuality = 'high' }: Board3DP
         }
       }
 
-      if (draggingPlayerRef.current && !state.playback.isPlaying) {
+      if (draggingPlayerRef.current && state.ui.mode === 'build' && !state.playback.isPlaying) {
+        const d = Math.hypot(event.clientX - draggingPlayerRef.current.startX, event.clientY - draggingPlayerRef.current.startY);
+        if (d < 6 && !draggingPlayerRef.current.hasMoved) return;
         const iceHit = getIceIntersection(event.clientX, event.clientY);
         if (iceHit) {
           const rinkPt = worldToRink({ x: iceHit.x, z: iceHit.z });
@@ -1039,8 +1177,10 @@ export default function Board3D({ quality: requestedQuality = 'high' }: Board3DP
       cameraStore,
       getIceIntersection,
       commands,
+      state.ui.mode,
       state.playback.isPlaying,
       updateTransientRoute,
+      zoomAboutCentre,
     ]
   );
 
@@ -1067,6 +1207,7 @@ export default function Board3D({ quality: requestedQuality = 'high' }: Board3DP
       }
 
       draggingPlayerRef.current = null;
+      draggingCoachRef.current = null;
 
       if (pointersRef.current.size >= 2) {
         beginPinchFromCurrentPointers();
@@ -1091,13 +1232,16 @@ export default function Board3D({ quality: requestedQuality = 'high' }: Board3DP
 
     const onWheel = (event: WheelEvent) => {
       event.preventDefault();
-      const zoom = zoomFromWheel(cameraStore.camera.zoom, event.deltaY);
-      cameraStore.setCamera({ ...cameraStore.camera, zoom });
+      // Only ice counts: a cursor over the stands zooms about the centre.
+      const hit = getIceIntersection(event.clientX, event.clientY);
+      const focus = hit ? worldToRink(hit) : null;
+      const onIce = focus && focus.x >= 0 && focus.x <= RINK.width && focus.y >= 0 && focus.y <= RINK.height;
+      zoomAboutCentre(zoomFromWheel(cameraStore.camera.zoom, event.deltaY), onIce ? focus : null);
     };
 
     container.addEventListener('wheel', onWheel, { passive: false });
     return () => container.removeEventListener('wheel', onWheel);
-  }, [cameraStore]);
+  }, [cameraStore, zoomAboutCentre, getIceIntersection]);
 
   return (
     <div

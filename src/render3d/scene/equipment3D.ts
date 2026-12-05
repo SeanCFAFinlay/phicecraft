@@ -378,16 +378,26 @@ export function createEquipmentOverlay3D(drill: Drill, quality: RenderQuality = 
       case 'queue-marker':
         obj = create3DMarkerDisc(0xf59e0b, disposablesGeo, disposablesMat);
         break;
-      case 'zone':
-        obj = create3DMarkerDisc(0x06b6d4, disposablesGeo, disposablesMat);
+      case 'zone': {
+        const radius = Math.max(0.4, ((item.size?.width ?? 60) * RINK_SCALE) / 2);
+        const geo = new THREE.RingGeometry(Math.max(0.1, radius - 0.14), radius, 32);
+        geo.rotateX(-Math.PI / 2);
+        const mat = new THREE.MeshBasicMaterial({ color: 0x06b6d4, transparent: true, opacity: 0.55, side: THREE.DoubleSide });
+        disposablesGeo.push(geo);
+        disposablesMat.push(mat);
+        const ring = new THREE.Mesh(geo, mat);
+        ring.position.y = 0.015;
+        obj = ring;
         break;
+      }
     }
 
     if (obj) {
       const world = rinkToWorld(item.position);
       obj.position.set(world.x, 0, world.z);
       if (item.rotation) {
-        obj.rotation.y = item.rotation;
+        // 2D rink angles increase clockwise; Three.js Y-rotation is counter-clockwise.
+        obj.rotation.y = -item.rotation;
       }
       root.add(obj);
     }

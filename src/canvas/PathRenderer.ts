@@ -163,20 +163,32 @@ function drawChevron(
   ctx.restore();
 }
 
-/**
- * Draw a skate path
- */
-export function drawSkatePath(
-  ctx: CanvasRenderingContext2D,
-  path: SkatePath
-): void {
-  const color = path.team === 'home'
-    ? 'rgba(215, 48, 58, 0.82)'
-    : 'rgba(48, 128, 255, 0.82)';
+function drawStopBar(ctx: CanvasRenderingContext2D, prev: Point, end: Point, color: string): void {
+  const angle = Math.atan2(end.y - prev.y, end.x - prev.x) + Math.PI / 2;
+  const half = 8.5;
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 3;
+  ctx.lineCap = 'round';
+  ctx.setLineDash([]);
+  ctx.beginPath();
+  ctx.moveTo(end.x - Math.cos(angle) * half, end.y - Math.sin(angle) * half);
+  ctx.lineTo(end.x + Math.cos(angle) * half, end.y + Math.sin(angle) * half);
+  ctx.stroke();
+  ctx.restore();
+}
 
-  // `path.points` is the control polygon; this is the line the skater
-  // actually follows, expanded exactly as the simulation expands it.
-  const line = expandCurve(path.points, path.shape ?? 'spline');
+function drawSkateSegment(
+  ctx: CanvasRenderingContext2D,
+  line: Point[],
+  color: string,
+  glowColor: string,
+  chevronColor: string,
+  mode: SkatePath['mode'],
+  finish: SkatePath['finish'],
+  drawEndArrow: boolean
+): void {
+  if (line.length < 2) return;
 
   // Ice contact drop shadow
   ctx.save();
@@ -195,7 +207,7 @@ export function drawSkatePath(
 
   // Glow effect
   ctx.save();
-  ctx.strokeStyle = color.replace('0.82', '0.08');
+  ctx.strokeStyle = glowColor;
   ctx.lineWidth = 14;
   ctx.lineCap = 'round';
   ctx.setLineDash([]);
@@ -207,9 +219,30 @@ export function drawSkatePath(
   ctx.stroke();
   ctx.restore();
 
-  // Main line: backward skating is dashed; forward skate is solid per coaching conventions
-  const isDashed = path.mode === 'backward';
-  drawExpandedLine(ctx, line, color, isDashed, 2.6);
+  // Main line: forward skate is solid, backward is dashed, glide is dotted
+  if (mode === 'glide') {
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2.3;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.setLineDash([4, 5]);
+    ctx.beginPath();
+    line.forEach((p, i) => {
+      if (i === 0) ctx.moveTo(p.x, p.y);
+      else ctx.lineTo(p.x, p.y);
+    });
+    ctx.stroke();
+    ctx.restore();
+    if (drawEndArrow) {
+      const prev = line[line.length - 2];
+      const end = line[line.length - 1];
+      drawArrowHead(ctx, prev.x, prev.y, end.x, end.y, color, 12);
+    }
+  } else {
+    const isDashed = mode === 'backward';
+    drawExpandedLine(ctx, line, color, isDashed, 2.8);
+  }
 
   // Directional flow chevrons at 25%, 50%, 75% of route
   [0.25, 0.5, 0.75].forEach(t => {
@@ -219,8 +252,44 @@ export function drawSkatePath(
     const p1 = pointAtParameter(line, t1);
     const angle = Math.atan2(p1.y - p0.y, p1.x - p0.x);
     const pt = pointAtParameter(line, t);
-    drawChevron(ctx, pt, angle, color.replace('0.82', '0.78'), 7.5);
+    drawChevron(ctx, pt, angle, chevronColor, 7.5);
   });
+
+  if (finish === 'stop') {
+    drawStopBar(ctx, line[line.length - 2], line[line.length - 1], color);
+  }
+}
+
+/**
+ * Draw a skate path
+ */
+export function drawSkatePath(
+  ctx: CanvasRenderingContext2D,
+  path: SkatePath,
+  jerseys?: { home: string; away: string }
+): void {
+  const customHex = jerseys ? (path.team === 'home' ? jerseys.home : jerseys.away) : null;
+  const color = customHex
+    ? customHex
+    : path.team === 'home'
+      ? 'rgba(215, 48, 58, 0.86)'
+      : 'rgba(48, 128, 255, 0.86)';
+  const glowColor = path.team === 'home' ? 'rgba(215, 48, 58, 0.08)' : 'rgba(48, 128, 255, 0.08)';
+  const chevronColor = customHex ? customHex : color.replace('0.86', '0.82');
+
+  const shape = path.shape ?? 'spline';
+  if (path.legs && path.legs.length > 0) {
+    path.legs.forEach((leg, idx) => {
+      if (!leg.points || leg.points.length < 2) return;
+      const line = expandCurve(leg.points, shape);
+      const isLast = idx === path.legs!.length - 1;
+      drawSkateSegment(ctx, line, color, glowColor, chevronColor, leg.mode ?? path.mode, leg.finish ?? path.finish, isLast);
+    });
+    return;
+  }
+
+  const line = expandCurve(path.points, shape);
+  drawSkateSegment(ctx, line, color, glowColor, chevronColor, path.mode, path.finish, true);
 }
 
 /**
@@ -228,9 +297,10 @@ export function drawSkatePath(
  */
 export function drawSkatePaths(
   ctx: CanvasRenderingContext2D,
-  paths: SkatePath[]
+  paths: SkatePath[],
+  jerseys?: { home: string; away: string }
 ): void {
-  paths.forEach(path => drawSkatePath(ctx, path));
+  paths.forEach(path => drawSkatePath(ctx, path, jerseys));
 }
 
 /**
@@ -379,21 +449,88 @@ export function drawShotEvent(
   drawBadge(ctx, mp.x, mp.y - 16, String(eventNumber), color);
 }
 
+export interface CanvasEventHighlight {
+  isPlaybackActive: boolean;
+  activeEventId: ID | null;
+  completedEventIds: ReadonlySet<ID>;
+}
+
+/**
+ * Draw a dump / area-pass event (dashed amber arc + loose-puck landing zone, distinct from shot bullseye)
+ */
+function drawDumpEvent(ctx: CanvasRenderingContext2D, event: DrillEvent, eventNumber: number): void {
+  const color = '#f59e0b';
+  const arcPoints = eventFlightLine(event);
+  if (arcPoints.length < 2) return;
+
+  ctx.save();
+  ctx.strokeStyle = 'rgba(0, 24, 48, 0.2)';
+  ctx.lineWidth = 4.2;
+  ctx.setLineDash([8, 5]);
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  arcPoints.forEach((p, i) => {
+    if (i === 0) ctx.moveTo(p.x, p.y + 1.6);
+    else ctx.lineTo(p.x, p.y + 1.6);
+  });
+  ctx.stroke();
+
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 2.8;
+  ctx.beginPath();
+  arcPoints.forEach((p, i) => {
+    if (i === 0) ctx.moveTo(p.x, p.y);
+    else ctx.lineTo(p.x, p.y);
+  });
+  ctx.stroke();
+  ctx.restore();
+
+  const prev = arcPoints[arcPoints.length - 2];
+  const end = arcPoints[arcPoints.length - 1];
+  drawArrowHead(ctx, prev.x, prev.y, end.x, end.y, color, 12);
+
+  // Loose-puck landing zone ring
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.fillStyle = 'rgba(245, 158, 11, 0.12)';
+  ctx.lineWidth = 2;
+  ctx.setLineDash([5, 4]);
+  ctx.beginPath();
+  ctx.arc(event.toPoint.x, event.toPoint.y, 14, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+
+  const mp = arcPoints[Math.floor(arcPoints.length / 2)];
+  drawBadge(ctx, mp.x, mp.y - 16, String(eventNumber), color);
+}
+
 /**
  * Draw all drill events
  */
 export function drawEvents(
   ctx: CanvasRenderingContext2D,
   events: DrillEvent[],
-  selectedEventId?: ID | null
+  selectedEventId?: ID | null,
+  highlight?: CanvasEventHighlight
 ): void {
+  const playbackActive = Boolean(highlight?.isPlaybackActive);
   events.forEach((event, index) => {
     const eventNumber = index + 1;
+    const isActive = playbackActive && highlight?.activeEventId === event.id;
+    const isCompleted = playbackActive && Boolean(highlight?.completedEventIds.has(event.id));
+
+    ctx.save();
+    if (playbackActive) {
+      ctx.globalAlpha = isActive ? 1 : isCompleted ? 0.42 : 0.68;
+    }
 
     if (event.type === 'pass') {
       drawPassEvent(ctx, event, eventNumber);
-    } else if (event.type === 'shot' || event.type === 'dump') {
+    } else if (event.type === 'shot') {
       drawShotEvent(ctx, event, eventNumber);
+    } else if (event.type === 'dump') {
+      drawDumpEvent(ctx, event, eventNumber);
     } else if (event.type === 'pickup') {
       ctx.save();
       ctx.strokeStyle = '#00e676';
@@ -419,6 +556,7 @@ export function drawEvents(
       }
       ctx.restore();
     }
+    ctx.restore();
   });
 }
 

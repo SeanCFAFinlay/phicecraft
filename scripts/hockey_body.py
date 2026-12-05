@@ -216,7 +216,21 @@ class Kit:
         self.parts.append(obj)
         return obj
 
-    def loft(self, name, rings, material, weights, cap_start=True, cap_end=True):
+    def loft(self, name, rings, material, weights, cap_start=True, cap_end=True, uv_tiles=None):
+        """`uv_tiles` (around, along): texture repeats, so the runtime can lay a
+        cloth weave over the part at a constant scale. The seam column is
+        duplicated for the UVs and welded back, so normals stay smooth."""
+        if uv_tiles is not None:
+            tiles_u, tiles_v = uv_tiles
+            rows = [list(r) + [r[0]] for r in rings]
+            cols = len(rows[0])
+            verts = [p for r in rows for p in r]
+            uvs = [(tiles_u * i / (cols - 1), tiles_v * k / max(1, len(rows) - 1)) for k in range(len(rows)) for i in range(cols)]
+            faces = []
+            for r in range(len(rows) - 1):
+                for i in range(cols - 1):
+                    faces.append((r * cols + i, r * cols + i + 1, (r + 1) * cols + i + 1, (r + 1) * cols + i))
+            return self.add(name, verts, faces, material, weights, uvs=uvs, weld=True, recalc=True)
         seg = len(rings[0])
         verts = [p for r in rings for p in r]
         faces = []
@@ -317,10 +331,23 @@ GOALIE_TORSO = [
 TORSO_N = 2.35
 
 
+def sweater_fold(z, angle):
+    """Cloth that hangs: soft vertical drapes below the chest that deepen
+    toward the loose hem, a few horizontal creases where the sweater bunches
+    over the belt, and gentle pull lines across the chest from the pads."""
+    drape = smoothstep(1.20, 0.94, z)
+    fold = drape * (0.0085 * math.sin(angle * 7 + 0.6) + 0.0045 * math.sin(angle * 13 + 2.1) + 0.002 * math.sin(angle * 19 + 4.0))
+    side = abs(math.cos(angle)) ** 3
+    bunch = 0.0048 * side * (gauss(z - 1.075, 0.012) + 0.7 * gauss(z - 1.115, 0.010) - 0.6 * gauss(z - 1.095, 0.010))
+    chest = 0.0026 * gauss(z - 1.30, 0.06) * math.sin(angle * 5 + 1.3)
+    return fold + bunch + chest
+
+
 def torso_point(profile, z, angle, lift=0.0):
     a, b, cy = lerp_profile(profile, z)
     cu, sv = superellipse(angle, TORSO_N)
-    return Vector((cu * (a + lift), cy + sv * (b + lift), z))
+    f = sweater_fold(z, angle)
+    return Vector((cu * (a + lift + f), cy + sv * (b + lift + f), z))
 
 
 # Sleeve along X: (|x|, radius across y, radius up z).
@@ -336,9 +363,19 @@ GOALIE_SLEEVE = [
 ]
 
 
+def sleeve_wrinkle(x, angle):
+    """Rings of slack bunched at the inside of the elbow and above the cuff."""
+    inside = 0.5 + 0.5 * math.sin(angle + math.pi)   # strongest under the arm (rest pose)
+    elbow = smoothstep(0.40, 0.45, x) * smoothstep(0.585, 0.54, x)
+    cuff = smoothstep(0.56, 0.59, x) * smoothstep(0.632, 0.61, x)
+    ripple = math.sin(x * TAU / 0.034 + angle * 0.8)
+    return (0.0058 * elbow * (0.45 + 0.55 * inside) + 0.0035 * cuff) * ripple
+
+
 def sleeve_point(profile, sign, x, angle, lift=0.0):
     ry, rz = lerp_profile(profile, x)
-    return Vector((sign * x, math.cos(angle) * (ry + lift), 1.44 + math.sin(angle) * (rz + lift)))
+    w = sleeve_wrinkle(x, angle)
+    return Vector((sign * x, math.cos(angle) * (ry + lift + w), 1.44 + math.sin(angle) * (rz + lift + w)))
 
 
 # Sock over the shin guard: (z, half-width, half-depth, centre y). The knee cap
@@ -362,8 +399,8 @@ SKATER_BREEZER = [
 ]
 GOALIE_BREEZER = [
     (0.950, 0.090, 0.130, 0.006), (0.905, 0.130, 0.160, 0.003), (0.860, 0.146, 0.168, 0.000),
-    (0.780, 0.150, 0.162, -0.006), (0.660, 0.142, 0.150, -0.010),
-    (0.580, 0.140, 0.146, -0.010),
+    (0.780, 0.146, 0.160, -0.006), (0.660, 0.130, 0.146, -0.010),
+    (0.580, 0.122, 0.138, -0.010),   # drawn in at the knee: the hem flared out
 ]
 
 
@@ -378,7 +415,7 @@ def head_surface(d):
     """Unit direction -> offset from HEAD_CENTRE: a sculpted head, not an egg."""
     x, y, z = d.x, d.y, d.z
     front = max(0.0, -y)
-    rx, ry, rz = 0.073, 0.094, 0.114
+    rx, ry, rz = 0.073, 0.094, 0.107   # shorter than an egg: the face read long
     if z < 0:
         rx *= 1 - 0.2 * (-z) ** 1.6          # jaw narrows toward the chin
         ry *= 1 - 0.08 * (-z) ** 2
@@ -573,12 +610,13 @@ def build_torso(kit, goalie):
     profile = GOALIE_TORSO if goalie else SKATER_TORSO
     zs = [r[0] for r in profile]
     rings = []
-    seg = 40
-    # Resample the profile so the sweater curves rather than facets.
-    z_values = [zs[0] + (zs[-1] - zs[0]) * k / 22 for k in range(23)]
+    seg = 72
+    # Resample the profile finely enough to carry the folds and creases.
+    z_values = [zs[0] + (zs[-1] - zs[0]) * k / 44 for k in range(45)]
     for z in z_values:
         rings.append([torso_point(profile, z, TAU * i / seg) for i in range(seg)])
-    kit.loft('Sweater', rings, 'jersey', torso_weights, cap_start=False, cap_end=False)
+    # About one weave tile every 6 cm around and up.
+    kit.loft('Sweater', rings, 'jersey', torso_weights, cap_start=False, cap_end=False, uv_tiles=(24, 10))
 
     def band(z0, z1, material, lift, steps=4):
         rings_b = []
@@ -586,6 +624,15 @@ def build_torso(kit, goalie):
             z = z0 + (z1 - z0) * k / steps
             rings_b.append([torso_point(profile, z, TAU * i / seg, lift) for i in range(seg)])
         kit.loft('Sweater band', rings_b, material, torso_weights, False, False)
+
+    # Turned hem: the cloth folds back under itself, so the bottom edge has
+    # thickness instead of showing as a single paper-thin rim.
+    z_hem = zs[0]
+    hem = [
+        [torso_point(profile, z, TAU * i / seg, lift) for i in range(seg)]
+        for z, lift in ((z_hem + 0.014, 0.0035), (z_hem + 0.002, 0.0035), (z_hem - 0.0015, 0.0), (z_hem + 0.002, -0.0035), (z_hem + 0.02, -0.0045))
+    ]
+    kit.loft('Sweater hem', hem, 'jersey', torso_weights, False, False)
 
     # Hem stripes: white / accent / white.
     band(0.935, 0.948, 'white', 0.0065)
@@ -629,14 +676,28 @@ def build_torso(kit, goalie):
 
 def build_arm(kit, sign, goalie):
     profile = GOALIE_SLEEVE if goalie else SKATER_SLEEVE
-    seg = 22
-    xs = [0.15 + (0.632 - 0.15) * k / 20 for k in range(21)]
+    seg = 30
+    xs = [0.15 + (0.632 - 0.15) * k / 48 for k in range(49)]
     rings = [[sleeve_point(profile, sign, x, TAU * i / seg) for i in range(seg)] for x in xs]
-    kit.loft('Sleeve', rings, 'jersey', arm_weights, cap_start=False, cap_end=False)
+    kit.loft('Sleeve', rings, 'jersey', arm_weights, cap_start=False, cap_end=False, uv_tiles=(10, 8))
 
     def band(x0, x1, material, lift):
         rr = [[sleeve_point(profile, sign, x, TAU * i / seg, lift) for i in range(seg)] for x in (x0, (x0 + x1) / 2, x1)]
         kit.loft('Sleeve band', rr, material, arm_weights, False, False)
+
+    if not goalie:
+        # Sleeve number on the outside of the upper arm, below the yoke, the
+        # way game sweaters carry it. Printed by the runtime like the back one.
+        # u runs left to right as seen from beside the player with the arm
+        # down, v runs up toward the shoulder.
+        width = 1.05
+
+        def sleeve_number(u, v):
+            x = 0.43 - 0.082 * v
+            angle = math.pi / 2 - sign * (u - 0.5) * width
+            return sleeve_point(profile, sign, x, angle, 0.005)
+
+        kit.grid('Sleeve number', 8, 6, sleeve_number, 'number', arm_weights, uv=True)
 
     if goalie:
         for x in (0.36, 0.45, 0.55):
@@ -733,7 +794,7 @@ def build_goalie_hands(kit):
 
 def build_breezers(kit, goalie):
     profile = GOALIE_BREEZER if goalie else SKATER_BREEZER
-    seg = 32
+    seg = 64
     # Waist: under the sweater hem, shaping the seat.
     waist = []
     for z, a, b in ((0.90, 0.2, 0.148), (0.95, 0.196, 0.146), (1.0, 0.188, 0.14)):
@@ -743,15 +804,24 @@ def build_breezers(kit, goalie):
     kit.sphere('Seat', Vector((0, 0.01, 0.885)), (0.12, 0.13, 0.085), 'pants', lambda co: {'hips': 1.0}, seg=20, rings_=10)
     for sx in (-1, 1):
         x0 = sx * 0.118
-        zs = [0.95 - (0.95 - profile[-1][0]) * k / 14 for k in range(15)]
+        zs = [0.95 - (0.95 - profile[-1][0]) * k / 30 for k in range(31)]
+
+        def quilting(z, angle):
+            """Breezers are padded panels sewn together: shallow seam grooves
+            down the front and back of the thigh and one round it above the knee."""
+            seams = sum(gauss(math.atan2(math.sin(angle - a), math.cos(angle - a)), 0.045) for a in (-1.25, -1.9, 1.35, 1.95))
+            ring_seam = gauss(z - 0.76, 0.008)
+            puff = 0.003 * smoothstep(0.62, 0.7, z) * smoothstep(0.9, 0.82, z)
+            return puff - 0.006 * min(1.0, seams) * smoothstep(0.6, 0.66, z) - 0.003 * ring_seam
 
         def point(z, angle, lift=0.0):
             a, b, cy = lerp_profile(profile, z)
             cu, sv = superellipse(angle, 2.5)
-            return Vector((x0 + cu * (a + lift), cy + sv * (b + lift), z))
+            q = quilting(z, angle)
+            return Vector((x0 + cu * (a + lift + q), cy + sv * (b + lift + q), z))
 
         rings = [[point(z, TAU * i / seg) for i in range(seg)] for z in zs]
-        kit.loft('Breezer leg', rings, 'pants', leg_weights, False, False)
+        kit.loft('Breezer leg', rings, 'pants', leg_weights, False, False, uv_tiles=(10, 6))
         # Hem trim.
         for z0, z1, mat, lift in ((profile[-1][0], profile[-1][0] + 0.03, 'accent', 0.004), (profile[-1][0] + 0.034, profile[-1][0] + 0.046, 'white', 0.0045)):
             kit.loft('Breezer hem', [[point(z, TAU * i / seg, lift) for i in range(seg)] for z in (z0, (z0 + z1) / 2, z1)], mat, leg_weights, False, False)
@@ -775,7 +845,7 @@ def build_sock(kit, sx):
         return Vector((x0 + cu * (a + lift), cy + sv * (b + lift), z))
 
     rings = [[point(z, TAU * i / seg) for i in range(seg)] for z in zs]
-    kit.loft('Sock', rings, 'jersey', leg_weights, False, False)
+    kit.loft('Sock', rings, 'jersey', leg_weights, False, False, uv_tiles=(8, 8))
     for z0, z1, mat, lift in ((0.395, 0.41, 'white', 0.0042), (0.345, 0.39, 'accent', 0.004), (0.325, 0.34, 'white', 0.0042)):
         kit.loft('Sock stripe', [[point(z, TAU * i / seg, lift) for i in range(seg)] for z in (z0, (z0 + z1) / 2, z1)], mat, leg_weights, False, False)
 

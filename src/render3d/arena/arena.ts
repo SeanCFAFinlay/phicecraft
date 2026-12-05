@@ -53,17 +53,18 @@ export interface Arena {
 function buildLights(quality: RenderQuality): THREE.Group {
   const group = new THREE.Group();
   group.name = 'lights';
-  const hemisphere = new THREE.HemisphereLight(0xe8f0fa, 0x2a3038, 0.75);
+  const hemisphere = new THREE.HemisphereLight(0xeaf3ff, 0x16202e, 0.68);
   group.add(hemisphere);
 
-  const key = new THREE.DirectionalLight(0xfffaf2, 1.55);
+  const key = new THREE.DirectionalLight(0xfdfeff, 1.38);
   key.name = 'key-light';
   key.position.set(ICE_LENGTH * 0.08, 40, ICE_WIDTH * 0.12);
   key.target.position.set(0, 0, 0);
   key.castShadow = quality === 'high';
   if (key.castShadow) {
-    key.shadow.mapSize.set(4096, 2048);
-    key.shadow.bias = -0.0002;
+    // 2048x1024 matches the 2.35:1 ice sheet with 4x fewer depth texels than 4096x2048.
+    key.shadow.mapSize.set(2048, 1024);
+    key.shadow.bias = -0.00025;
     key.shadow.normalBias = 0.02;
     key.shadow.radius = 3;
     const cam = key.shadow.camera;
@@ -78,7 +79,7 @@ function buildLights(quality: RenderQuality): THREE.Group {
 
   // A second, shadowless bank from the opposite diagonal: arenas are lit from
   // many fixtures, so nothing has a fully dark side.
-  const fill = new THREE.DirectionalLight(0xe6efff, 0.45);
+  const fill = new THREE.DirectionalLight(0xdbeafe, 0.48);
   fill.name = 'fill-light';
   fill.position.set(-ICE_LENGTH * 0.2, 30, -ICE_WIDTH * 0.5);
   fill.target.position.set(0, 0, 0);
@@ -90,7 +91,7 @@ function buildFloor(): THREE.Mesh {
   const size = (Math.max(ICE_LENGTH, ICE_WIDTH) / 2 + BOWL_BACK) * 2 + 10;
   const geometry = new THREE.PlaneGeometry(size, size);
   geometry.rotateX(-Math.PI / 2);
-  const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ color: 0x14181d, roughness: 0.95 }));
+  const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ color: 0x090f17, roughness: 0.95 }));
   mesh.name = 'arena-floor';
   mesh.position.y = -0.02;
   mesh.receiveShadow = true;
@@ -155,27 +156,35 @@ export function createArena(quality: RenderQuality): Arena {
   const cameraPos = new THREE.Vector3();
   const probe = new THREE.Vector3();
   const forward = new THREE.Vector3();
+  // Pre-allocated probe targets to avoid per-frame Vector3/array allocations.
+  const probeLook = new THREE.Vector3();
+  const probeEdge = new THREE.Vector3();
+  const probeLeft = new THREE.Vector3();
+  const probeRight = new THREE.Vector3();
+  const probeTargets = [probeLook, probeEdge, probeLeft, probeRight];
+  const endNetting: THREE.Object3D[] = [];
+  rinkside.glass.traverse(node => {
+    if (node.name === 'end-netting') endNetting.push(node);
+  });
 
   /** Points on the ice whose view must stay clear: where the camera looks, and the rink edge nearest it. */
-  const probes = (camera: THREE.Camera): THREE.Vector3[] => {
+  const fillProbes = (camera: THREE.Camera): void => {
     camera.getWorldDirection(forward);
-    const points: THREE.Vector3[] = [];
-    if (forward.y < -0.01) {
-      const t = -cameraPos.y / forward.y;
-      const look = cameraPos.clone().addScaledVector(forward, t);
-      look.x = THREE.MathUtils.clamp(look.x, -ICE_LENGTH / 2, ICE_LENGTH / 2);
-      look.z = THREE.MathUtils.clamp(look.z, -ICE_WIDTH / 2, ICE_WIDTH / 2);
-      points.push(look);
-    } else {
-      points.push(new THREE.Vector3(0, 0, 0));
-    }
     const hl = ICE_LENGTH / 2;
     const hw = ICE_WIDTH / 2;
-    const edge = new THREE.Vector3(THREE.MathUtils.clamp(cameraPos.x, -hl, hl), 1.2, THREE.MathUtils.clamp(cameraPos.z, -hw, hw));
-    points.push(edge);
+    if (forward.y < -0.01) {
+      const t = -cameraPos.y / forward.y;
+      probeLook.copy(cameraPos).addScaledVector(forward, t);
+      probeLook.x = THREE.MathUtils.clamp(probeLook.x, -hl, hl);
+      probeLook.y = 0;
+      probeLook.z = THREE.MathUtils.clamp(probeLook.z, -hw, hw);
+    } else {
+      probeLook.set(0, 0, 0);
+    }
+    probeEdge.set(THREE.MathUtils.clamp(cameraPos.x, -hl, hl), 1.2, THREE.MathUtils.clamp(cameraPos.z, -hw, hw));
     // The two ends of the nearest long side, so a broadcast angle keeps both corners.
-    points.push(new THREE.Vector3(-hl * 0.7, 0.5, edge.z), new THREE.Vector3(hl * 0.7, 0.5, edge.z));
-    return points;
+    probeLeft.set(-hl * 0.7, 0.5, probeEdge.z);
+    probeRight.set(hl * 0.7, 0.5, probeEdge.z);
   };
 
   return {
@@ -184,11 +193,15 @@ export function createArena(quality: RenderQuality): Arena {
       camera.getWorldPosition(cameraPos);
       roof.roof.visible = cameraPos.y < LIGHT_GRID_Y - 1;
       roof.scoreboard.visible = cameraPos.y < SCOREBOARD_BOTTOM_Y - 0.5;
-      const targets = probes(camera);
+      // Hide end-netting when the camera looks from behind an end board so
+      // behind-the-net angles stay crisp instead of staring through black mesh.
+      const behindEnd = Math.abs(cameraPos.x) > ICE_LENGTH / 2 - 2;
+      for (const net of endNetting) net.visible = !behindEnd;
+      fillProbes(camera);
       for (const section of bowl.sections) {
         let blocks = false;
-        for (const target of targets) {
-          probe.copy(target).sub(cameraPos);
+        for (let i = 0; i < probeTargets.length; i++) {
+          probe.copy(probeTargets[i]).sub(cameraPos);
           const length = probe.length();
           ray.set(cameraPos, probe.normalize());
           if (ray.intersectBox(section.box, hit) && hit.distanceTo(cameraPos) < length) {

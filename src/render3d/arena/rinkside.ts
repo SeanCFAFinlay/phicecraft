@@ -239,14 +239,14 @@ export function createRinkside(quality: RenderQuality): Rinkside {
   const glassOffset = BOARD_THICKNESS * 0.55;
   const glassMaterial = mat(
     new THREE.MeshPhysicalMaterial({
-      color: 0xe8f6ff,
-      roughness: 0.04,
+      color: 0xe6f5ff,
+      roughness: 0.03,
       metalness: 0,
       transparent: true,
-      opacity: 0.16,
+      opacity: 0.2,
       side: THREE.DoubleSide,
       depthWrite: false,
-      envMapIntensity: 1.4,
+      envMapIntensity: 1.6,
     })
   );
   const panes = new THREE.Mesh(

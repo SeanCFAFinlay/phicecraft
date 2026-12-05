@@ -56,7 +56,7 @@ export function puckTrailPath(puck: AnimatedPuck | null, events: DrillEvent[]): 
   let line: Point[] | null = null;
   let nearest: ReturnType<typeof nearestOnLine> | null = null;
   for (const event of events) {
-    if (event.type !== 'pass' && event.type !== 'shot') continue;
+    if (event.type !== 'pass' && event.type !== 'shot' && event.type !== 'dump') continue;
     const candidate = eventFlightLine(event);
     if (candidate.length < 2) continue;
     const hit = nearestOnLine(candidate, puck);

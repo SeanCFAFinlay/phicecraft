@@ -28,6 +28,15 @@ const MAX_HEIGHT = 1.0;
 const FADE_START = 3.5;
 const FADE_END = 8;
 
+function isLightColor(hex: string): boolean {
+  const clean = hex.replace('#', '').trim();
+  if (clean.length !== 6) return false;
+  const r = Number.parseInt(clean.slice(0, 2), 16) / 255;
+  const g = Number.parseInt(clean.slice(2, 4), 16) / 255;
+  const b = Number.parseInt(clean.slice(4, 6), 16) / 255;
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.72;
+}
+
 function roundedRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {
   ctx.beginPath();
   ctx.moveTo(x + r, y);
@@ -52,7 +61,7 @@ export function createNumberSprite(
   }
 
   const h = quality === 'low' ? 64 : 128;
-  const tagW = Math.round(h * 1.45);
+  const tagW = Math.round(h * 1.62);
   const canvas = document.createElement('canvas');
   canvas.width = playerName ? h * 4 : tagW;
   canvas.height = playerName ? Math.round(h * 1.6) : h;
@@ -62,28 +71,68 @@ export function createNumberSprite(
   if (ctx) {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     const x = (canvas.width - tagW) / 2;
-    const pad = h * 0.08;
-    // Team-coloured tag with a crisp white rim.
-    roundedRect(ctx, x + pad, pad, tagW - pad * 2, h - pad * 2, h * 0.24);
-    ctx.fillStyle = palette.jersey;
+    const pad = h * 0.1;
+    const pillW = tagW - pad * 2;
+    const pillH = h - pad * 2;
+    const radius = pillH * 0.28;
+    const stripeW = Math.max(h * 0.24, pillW * 0.2);
+
+    // Broadcast obsidian-glass HUD pill with team-colour left accent bar.
+    ctx.save();
+    ctx.shadowColor = 'rgba(2, 6, 14, 0.55)';
+    ctx.shadowBlur = h * 0.12;
+    ctx.shadowOffsetY = h * 0.04;
+    roundedRect(ctx, x + pad, pad, pillW, pillH, radius);
+    const bodyGrad = ctx.createLinearGradient(x + pad, pad, x + pad, pad + pillH);
+    bodyGrad.addColorStop(0, 'rgba(13, 22, 36, 0.94)');
+    bodyGrad.addColorStop(1, 'rgba(6, 11, 20, 0.96)');
+    ctx.fillStyle = bodyGrad;
     ctx.fill();
-    ctx.lineWidth = h * 0.06;
-    ctx.strokeStyle = 'rgba(255,255,255,0.95)';
+    ctx.restore();
+
+    // Clipped team accent stripe + top glass specular highlight.
+    ctx.save();
+    roundedRect(ctx, x + pad, pad, pillW, pillH, radius);
+    ctx.clip();
+    ctx.fillStyle = palette.jersey;
+    ctx.fillRect(x + pad, pad, stripeW, pillH);
+    // Subtle inner highlight along top edge for broadcast glass polish.
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.1)';
+    ctx.fillRect(x + pad, pad, pillW, pillH * 0.34);
+    // Crisp hairline divider between team stripe and number compartment.
+    ctx.fillStyle = isLightColor(palette.jersey) ? 'rgba(15, 23, 42, 0.28)' : 'rgba(255, 255, 255, 0.22)';
+    ctx.fillRect(x + pad + stripeW - h * 0.02, pad, h * 0.025, pillH);
+    ctx.restore();
+
+    // Micro-border around the glass pill.
+    roundedRect(ctx, x + pad, pad, pillW, pillH, radius);
+    ctx.lineWidth = Math.max(1.5, h * 0.032);
+    ctx.strokeStyle = 'rgba(226, 232, 240, 0.35)';
     ctx.stroke();
-    ctx.fillStyle = '#ffffff';
-    ctx.font = `800 ${Math.round(h * 0.52)}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+
+    // Crisp luminous jersey number, optically centred in the dark compartment.
+    const textCenterX = x + pad + stripeW + (pillW - stripeW) * 0.5;
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = `800 ${Math.round(h * 0.48)}px "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(number, canvas.width / 2, h * 0.53, tagW * 0.78);
+    ctx.fillText(number, textCenterX, pad + pillH * 0.53, (pillW - stripeW) * 0.84);
+
     if (playerName) {
-      ctx.font = `700 ${Math.round(h * 0.3)}px system-ui, sans-serif`;
+      ctx.font = `700 ${Math.round(h * 0.28)}px "Plus Jakarta Sans", system-ui, sans-serif`;
       const label = playerName;
-      const width = Math.min(canvas.width * 0.96, ctx.measureText(label).width + h * 0.4);
-      roundedRect(ctx, (canvas.width - width) / 2, h * 1.02, width, h * 0.5, h * 0.14);
-      ctx.fillStyle = 'rgba(7,19,30,0.82)';
+      const width = Math.min(canvas.width * 0.94, ctx.measureText(label).width + h * 0.42);
+      const nx = (canvas.width - width) / 2;
+      const ny = h * 1.02;
+      const nh = h * 0.48;
+      roundedRect(ctx, nx, ny, width, nh, nh * 0.36);
+      ctx.fillStyle = 'rgba(6, 11, 20, 0.9)';
       ctx.fill();
-      ctx.fillStyle = '#ffffff';
-      ctx.fillText(label, canvas.width / 2, h * 1.28, canvas.width * 0.92);
+      ctx.lineWidth = Math.max(1, h * 0.022);
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.32)';
+      ctx.stroke();
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillText(label, canvas.width / 2, ny + nh * 0.52, canvas.width * 0.9);
     }
   }
 
