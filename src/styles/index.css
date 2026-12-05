@@ -41,10 +41,10 @@
     /* Sheets never grow past this share of the viewport. */
     --sheet-max-height: 72dvh;
 
-    --app-bg: #0a1118;
-    --app-surface: #111b25;
-    --app-border: rgba(255, 255, 255, 0.09);
-    --app-text: #e6edf3;
+    --app-bg: #060b12;
+    --app-surface: #0d1520;
+    --app-border: rgba(148, 163, 184, 0.14);
+    --app-text: #f1f5f9;
   }
 
   /* Compact landscape: every pixel of chrome is a pixel off the rink. */
@@ -79,9 +79,10 @@
     overflow: hidden;
     background: var(--app-bg);
     color: var(--app-text);
-    font-family: -apple-system, 'SF Pro Display', 'Helvetica Neue', system-ui, sans-serif;
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Inter', system-ui, sans-serif;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
   }
 
   #root {
@@ -166,54 +167,117 @@
     padding-right: var(--safe-right);
   }
 
+  /*
+   * One look for every sheet and page. Use these instead of hand-rolled
+   * Tailwind strings so headings, cards, buttons and labels match everywhere.
+   *
+   *   ui-title     section heading inside a sheet         (15px bold)
+   *   ui-subtitle  smaller heading inside a card          (13px semibold)
+   *   ui-label     field / group label                    (11px caps, dim)
+   *   ui-hint      helper text under a heading            (12px dim)
+   *   ui-card      a bordered group of related content
+   *   ui-btn       neutral button; add -primary / -quiet / -danger
+   *   ui-chip      small pill for tags and toggles; .is-on when selected
+   *   ui-input     text, number, select and textarea fields
+   */
+  .ui-title {
+    @apply text-[15px] font-bold tracking-tight leading-snug text-app-text;
+  }
+
+  .ui-subtitle {
+    @apply text-[13px] font-semibold tracking-tight leading-snug text-app-text;
+  }
+
+  .ui-label {
+    @apply text-[10.5px] font-bold uppercase tracking-[0.09em] text-slate-400/80;
+  }
+
+  .ui-hint {
+    @apply text-[12px] leading-relaxed text-slate-400;
+  }
+
+  .ui-card {
+    @apply rounded-2xl border border-slate-400/15 bg-gradient-to-b from-slate-800/45 to-slate-900/55 p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.05),0_8px_24px_rgba(0,0,0,0.28)];
+  }
+
+  .ui-btn {
+    @apply inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl border border-slate-400/15 bg-slate-800/60 px-3.5 text-[13px] font-semibold text-slate-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition-all duration-150 hover:border-slate-300/25 hover:bg-slate-700/70 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-40;
+  }
+
+  .ui-btn-primary {
+    @apply border-sky-300/40 bg-gradient-to-b from-sky-400 to-sky-500 text-slate-950 shadow-[inset_0_1px_0_rgba(255,255,255,0.4),0_6px_18px_rgba(56,189,248,0.28)] hover:brightness-110;
+  }
+
+  .ui-btn-quiet {
+    @apply border-transparent bg-transparent text-slate-300/80 shadow-none hover:bg-white/[0.06] hover:text-white;
+  }
+
+  .ui-btn-danger {
+    @apply border-red-500/35 bg-red-500/12 text-red-300 hover:border-red-400/50 hover:bg-red-500/20;
+  }
+
+  .ui-chip {
+    @apply inline-flex min-h-[32px] items-center justify-center gap-1.5 rounded-full border border-slate-400/15 bg-slate-800/55 px-3 text-[12px] font-semibold text-slate-200/85 transition-all duration-150 hover:border-slate-300/25 hover:bg-slate-700/65 hover:text-white;
+  }
+
+  .ui-chip.is-on,
+  .ui-chip[aria-pressed='true'],
+  .ui-chip[aria-checked='true'] {
+    @apply border-sky-400/55 bg-sky-400/15 text-sky-300 shadow-[0_0_14px_rgba(56,189,248,0.16)];
+  }
+
+  .ui-input {
+    @apply w-full rounded-xl border border-slate-400/15 bg-slate-950/70 px-3.5 py-2 text-[16px] text-slate-100 shadow-[inset_0_1px_2px_rgba(0,0,0,0.4)] placeholder:text-slate-500 focus:border-sky-400/60 focus:ring-2 focus:ring-sky-400/20 focus:outline-none sm:text-[14px];
+  }
+
+  /* Broadcast obsidian-glass chrome bar & floating pill primitives. */
+  .glass-bar {
+    background: linear-gradient(180deg, rgba(13, 21, 32, 0.96) 0%, rgba(7, 13, 22, 0.98) 100%);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  }
+
+  .glass-pill {
+    background: rgba(9, 16, 26, 0.86);
+    -webkit-backdrop-filter: blur(16px);
+    backdrop-filter: blur(16px);
+    border: 1px solid rgba(148, 163, 184, 0.18);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.08),
+      0 12px 32px rgba(0, 0, 0, 0.5);
+  }
+
   /* Every primary control is at least a comfortable finger target. */
   .touch-target {
     min-width: var(--touch-target);
     min-height: var(--touch-target);
   }
 
-  /*
-   * The coaching board: the surface a drill is DRAWN on.
-   *
-   * The editor used to sit on a full-screen photograph of an arena, with
-   * gradients, an inset shadow and a scan-line overlay. On a phone that made
-   * the rink read as a miniature object inside a picture rather than as the
-   * work surface, and it competed with the ice for attention. The rink is the
-   * tool; the atmosphere belongs to presentation.
-   */
+  /* Broadcast dark obsidian stage framing the luminous white rink sheet. */
   .board-stage {
-    background-color: #071522;
-    background-image: radial-gradient(
-      ellipse at 50% 42%,
-      rgba(18, 44, 68, 0.55) 0%,
-      rgba(6, 17, 28, 0.9) 70%
-    );
+    background-color: #050a10;
+    background-image:
+      radial-gradient(ellipse 75% 65% at 50% 48%, rgba(26, 62, 98, 0.36) 0%, rgba(6, 12, 20, 0.94) 72%),
+      linear-gradient(180deg, rgba(255, 255, 255, 0.02) 0%, transparent 18%);
   }
 
-  /*
-   * The true-3D presentation stage (Phase 4 - AppShell.tsx mounts Board3D
-   * here unconditionally once the camera tilts into tabletop range).
-   * Board3D's WebGLRenderer clears to transparent so this first-party
-   * gradient shows through behind the scene (the arena floor/boards/glass
-   * themselves are built in the 3D scene by `buildArena`), the same
-   * relationship `.board-stage` has with the flat 2D canvas.
-   */
   .board3d-stage {
-    background-color: #03080e;
+    background-color: #04080e;
     background-image: radial-gradient(
-      ellipse at 50% 38%,
-      rgba(20, 52, 78, 0.5) 0%,
-      rgba(3, 8, 14, 0.94) 78%
+      ellipse 70% 60% at 50% 42%,
+      rgba(18, 48, 76, 0.42) 0%,
+      rgba(4, 8, 14, 0.96) 76%
     );
   }
 
   /* A chip that must stay readable over the animated rink. */
   .rink-chip {
-    background: rgba(4, 14, 24, 0.92);
-    -webkit-backdrop-filter: blur(8px);
-    backdrop-filter: blur(8px);
-    border: 1px solid var(--app-border);
-    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+    background: rgba(8, 15, 24, 0.88);
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+    border: 1px solid rgba(148, 163, 184, 0.2);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.08),
+      0 10px 28px rgba(0, 0, 0, 0.5);
   }
 
   @keyframes puck-pulse {

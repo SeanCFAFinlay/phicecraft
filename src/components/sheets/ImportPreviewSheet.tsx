@@ -57,7 +57,7 @@ export function ImportPreviewSheet({
           <button
             type="button"
             onClick={onClose}
-            className="touch-target flex-1 rounded-xl border border-app-border bg-white/5 px-3 py-3 text-[14px] font-bold"
+            className="ui-btn touch-target flex-1"
           >
             Cancel
           </button>
@@ -65,7 +65,7 @@ export function ImportPreviewSheet({
             type="button"
             disabled={busy}
             onClick={() => void commit()}
-            className="touch-target flex-1 rounded-xl bg-app-cyan px-3 py-3 text-[14px] font-bold text-[#03121c] disabled:opacity-50"
+            className="ui-btn ui-btn-primary touch-target flex-1"
           >
             {replacements > 0
               ? `Import (${replacements} replacement${replacements === 1 ? '' : 's'})`
@@ -80,9 +80,9 @@ export function ImportPreviewSheet({
           return (
             <li
               key={candidate.sourceIndex}
-              className="rounded-xl border border-app-border bg-white/[0.03] p-3"
+              className="ui-card p-3"
             >
-              <div className="truncate text-[14px] font-bold text-app-text">{candidate.name}</div>
+              <div className="ui-subtitle truncate text-[14px]">{candidate.name}</div>
               <div className="mt-0.5 text-[12px] text-white/50">
                 {candidate.drill.players.length} players · {candidate.drill.skatePaths.length} routes ·{' '}
                 {candidate.drill.events.length} puck actions
@@ -107,12 +107,8 @@ export function ImportPreviewSheet({
                         onClick={() =>
                           setDecisions(current => ({ ...current, [candidate.sourceIndex]: option }))
                         }
-                        className={`touch-target flex-1 rounded-xl border px-2 py-2 text-[12px] font-bold ${
-                          mode === option
-                            ? option === 'replace'
-                              ? 'border-red-400/60 bg-red-500/15 text-red-200'
-                              : 'border-app-cyan bg-app-cyan/15 text-app-cyan'
-                            : 'border-app-border bg-white/5 text-white/60'
+                        className={`ui-chip touch-target flex-1 rounded-xl ${
+                          mode === option && option === 'replace' ? '!border-red-400/60 !bg-red-500/15 !text-red-200' : ''
                         }`}
                       >
                         {option === 'copy' ? 'Import as a copy' : 'Replace matching drill'}

@@ -70,22 +70,53 @@ export function ReplayHud() {
     </svg>
   );
 
+  const stepIndex = step ? story.steps.indexOf(step) : -1;
+  const jumpStep = (delta: number) => {
+    if (story.steps.length === 0) return;
+    const targetIdx = Math.max(0, Math.min(story.steps.length - 1, (stepIndex < 0 ? 0 : stepIndex) + delta));
+    const target = story.steps[targetIdx];
+    if (target) goToStep(target);
+  };
+
   if (!isExpanded) {
-    // Folded: just what is happening now. The play's name is in the top
-    // strip and the clock is on the timeline, so neither is repeated here.
+    // Folded: just what is happening now, plus quick prev/next step taps on desktop/tablet.
     return (
       <div
         className="pointer-events-none absolute left-2 top-2 z-20 flex max-w-[calc(100vw-110px)] items-center"
         aria-label="Drill replay display"
       >
-        <div className={`pointer-events-auto flex items-center rounded-lg border border-white/10 bg-[#08121b]/90 text-white backdrop-blur ${isCompact ? 'gap-1 py-0.5 pl-2 pr-0.5' : 'gap-2 py-0.5 pl-3 pr-0.5'}`}>
+        <div className={`glass-pill pointer-events-auto flex items-center rounded-xl text-white ${isCompact ? 'gap-1 py-0.5 pl-2.5 pr-1' : 'gap-1.5 py-1 pl-2.5 pr-1'}`}>
+          {!isCompact && story.steps.length > 1 && (
+            <button
+              type="button"
+              onClick={() => jumpStep(-1)}
+              disabled={stepIndex <= 0}
+              aria-label="Previous drill step"
+              title="Previous step"
+              className="flex h-6 w-6 items-center justify-center rounded text-[13px] font-bold text-white/70 hover:bg-white/10 hover:text-white disabled:opacity-30"
+            >
+              ‹
+            </button>
+          )}
           <span
-            className={`truncate text-[12px] font-medium text-white/80 ${isCompact ? 'max-w-[150px]' : 'max-w-[280px]'}`}
+            className={`truncate text-[12px] font-medium text-white/85 ${isCompact ? 'max-w-[150px]' : 'max-w-[260px]'}`}
             aria-live="polite"
           >
             {stepLabel}
           </span>
           <span className="sr-only">{narration.title}. {narration.detail}{step ? ` ${step.detail}` : ''}</span>
+          {!isCompact && story.steps.length > 1 && (
+            <button
+              type="button"
+              onClick={() => jumpStep(1)}
+              disabled={stepIndex >= story.steps.length - 1}
+              aria-label="Next drill step"
+              title="Next step"
+              className="flex h-6 w-6 items-center justify-center rounded text-[13px] font-bold text-white/70 hover:bg-white/10 hover:text-white disabled:opacity-30"
+            >
+              ›
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setIsExpanded(true)}
@@ -102,24 +133,24 @@ export function ReplayHud() {
 
   return (
     <div
-      className="pointer-events-none absolute left-2 sm:left-3 top-2 sm:top-3 z-20 w-80 max-w-[calc(100vw-110px)] sm:max-w-md overflow-hidden rounded-lg border border-white/10 bg-[#08121b]/95 text-white shadow-[0_12px_32px_rgba(0,0,0,0.45)] backdrop-blur"
+      className="glass-pill pointer-events-none absolute left-2 sm:left-3 top-2 sm:top-3 z-20 w-80 max-w-[calc(100vw-110px)] sm:max-w-md overflow-hidden rounded-2xl text-white"
       aria-label="Drill replay display"
     >
-      <div className="flex items-center justify-between gap-2 border-b border-white/[0.08] px-3 py-1.5">
+      <div className="flex items-center justify-between gap-2 border-b border-slate-400/15 px-3.5 py-2">
         <div className="flex min-w-0 items-center gap-2">
-          <span className="shrink-0 text-[11px] font-semibold text-white/50">
+          <span className="shrink-0 text-[11px] font-bold uppercase tracking-wider text-sky-300">
             {state.playback.isPlaying ? 'Playing' : 'Drill notes'}
           </span>
           <span className="truncate text-[12.5px] font-semibold text-white">
             {state.drill.name || 'Untitled drill'}
           </span>
         </div>
-        <div className="flex items-center gap-1">
-          <span className="text-[11px] tabular-nums text-white/55">{currentTime}s / {snapshot.durationSeconds.toFixed(1)}s</span>
+        <div className="flex items-center gap-1.5">
+          <span className="font-mono text-[11px] font-semibold tabular-nums text-slate-300">{currentTime}s / {snapshot.durationSeconds.toFixed(1)}s</span>
           <button
             type="button"
             onClick={() => setIsExpanded(false)}
-            className="pointer-events-auto touch-target flex h-6 w-6 items-center justify-center rounded-md text-white/60 transition-colors hover:bg-white/[0.08] hover:text-white"
+            className="pointer-events-auto touch-target flex h-6 w-6 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-white/[0.08] hover:text-white"
             aria-label="Collapse drill details"
           >
             {chevron(true)}

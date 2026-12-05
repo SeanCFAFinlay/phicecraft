@@ -44,10 +44,13 @@ type MenuName = 'setups' | 'flip' | 'clear' | 'export';
 type PlaceTool = Exclude<Tool, 'move'>;
 
 const BUTTON =
-  'flex h-8 min-w-0 shrink-0 items-center gap-1.5 rounded-md px-2 text-[12px] font-semibold text-white/75 transition-colors hover:bg-white/[0.07] hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-app-cyan';
+  'flex h-7 min-w-0 shrink-0 items-center gap-1.5 rounded-lg px-2 text-[12px] font-semibold text-slate-300 transition-all hover:bg-white/[0.08] hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-400';
+
+const CLUSTER =
+  'flex items-center gap-0.5 rounded-xl border border-slate-400/15 bg-slate-950/50 p-0.5 shadow-[inset_0_1px_2px_rgba(0,0,0,0.35)]';
 
 function Divider() {
-  return <div className="mx-1 h-5 w-px shrink-0 bg-white/10" aria-hidden="true" />;
+  return <div className="mx-1.5 h-4 w-px shrink-0 bg-slate-400/15" aria-hidden="true" />;
 }
 
 interface FlyoutProps {
@@ -127,7 +130,7 @@ function FlyoutMenu({ label, icon, isOpen, onToggle, onClose, children, align = 
           role="menu"
           aria-label={label}
           style={{ position: 'fixed', top: `${coords.top}px`, left: `${coords.left}px`, zIndex: 9999 }}
-          className="w-[264px] max-h-[75vh] overflow-y-auto rounded-lg border border-white/10 bg-[#0c1722] p-1 shadow-[0_12px_32px_rgba(0,0,0,0.55)]"
+          className="glass-pill w-[272px] max-h-[75vh] overflow-y-auto rounded-2xl p-1.5"
         >
           {children}
         </div>,
@@ -211,10 +214,10 @@ export function TacticalBar() {
     <div
       role="toolbar"
       aria-label="Drawing tools"
-      className="app-chrome safe-x z-20 flex h-11 flex-shrink-0 items-center justify-between gap-2 border-b border-white/[0.07] bg-[#08121b] px-2 select-none"
+      className="app-chrome safe-x z-20 flex h-11 flex-shrink-0 items-center justify-between gap-2 border-b border-slate-400/15 bg-[#08101a]/95 px-2.5 select-none"
     >
-      <div className="flex min-w-0 items-center overflow-x-auto scrollbar-hide">
-        <div className="flex items-center" role="group" aria-label="Add players">
+      <div className="flex min-w-0 items-center gap-1.5 overflow-x-auto scrollbar-hide">
+        <div className={CLUSTER} role="group" aria-label="Add players">
           <button type="button" onClick={arm('home')} aria-pressed={tool === 'home'} aria-label="Add a skater" title="Add a skater to your team, then tap the ice" className={addButton('home')}>
             <TeamDot color={jerseys.home} />
             <span className="hidden lg:inline">Skater</span>
@@ -224,39 +227,57 @@ export function TacticalBar() {
             <span className="hidden lg:inline">Opponent</span>
           </button>
           <button type="button" onClick={arm('goalie')} aria-pressed={tool === 'goalie'} aria-label="Add a goalie" title="Add a goalie, then tap near a net" className={addButton('goalie')}>
-            <GoalieIcon size={16} />
+            <GoalieIcon size={15} />
             <span className="hidden lg:inline">Goalie</span>
           </button>
           <button type="button" onClick={arm('coach')} aria-pressed={tool === 'coach'} aria-label="Add a coach" title="Add a coach, then tap the ice" className={addButton('coach')}>
-            <CoachIcon size={16} />
+            <CoachIcon size={15} />
             <span className="hidden lg:inline">Coach</span>
           </button>
         </div>
 
-        <Divider />
-
-        <div className="flex items-center" role="group" aria-label="Add equipment">
+        <div className={CLUSTER} role="group" aria-label="Add equipment">
           <button type="button" onClick={arm('cone')} aria-pressed={tool === 'cone'} aria-label="Add a cone" title="Add a cone, then tap the ice" className={addButton('cone')}>
-            <ConeIcon size={16} />
-            <span className="hidden xl:inline">Cone</span>
+            <ConeIcon size={15} />
+            <span className="hidden 2xl:inline">Cone</span>
           </button>
           <button type="button" onClick={arm('tire')} aria-pressed={tool === 'tire'} aria-label="Add a tire" title="Add a tire, then tap the ice" className={addButton('tire')}>
-            <TireIcon size={16} />
-            <span className="hidden xl:inline">Tire</span>
+            <TireIcon size={15} />
+            <span className="hidden 2xl:inline">Tire</span>
           </button>
           <button type="button" onClick={arm('mini-net')} aria-pressed={tool === 'mini-net'} aria-label="Add a mini net" title="Add a mini net, then tap the ice" className={addButton('mini-net')}>
-            <MiniNetIcon size={16} />
-            <span className="hidden xl:inline">Net</span>
+            <MiniNetIcon size={15} />
+            <span className="hidden 2xl:inline">Net</span>
           </button>
           <button type="button" onClick={arm('barrier')} aria-pressed={tool === 'barrier'} aria-label="Add a divider" title="Add a cross-ice divider, then tap the ice" className={addButton('barrier')}>
-            <BarrierIcon size={16} />
-            <span className="hidden xl:inline">Divider</span>
+            <BarrierIcon size={15} />
+            <span className="hidden 2xl:inline">Divider</span>
           </button>
         </div>
 
         <Divider />
 
+        <button
+          type="button"
+          onClick={() => {
+            closeMenu();
+            dispatch({ type: 'OPEN_SHEET', sheet: 'drill-studio' });
+          }}
+          aria-label="Open Drill Studio"
+          title="Generate a drill from text, stamp live plays, or polish timing"
+          className="flex h-8 shrink-0 items-center gap-1.5 rounded-xl border border-sky-400/35 bg-sky-400/15 px-2.5 text-[12px] font-bold text-sky-200 transition-all hover:border-sky-300/50 hover:bg-sky-400/25 hover:text-white"
+        >
+          <span aria-hidden="true">✦</span>
+          <span>Studio</span>
+        </button>
+
         <FlyoutMenu label="Setups" icon={<FormationIcon size={16} />} isOpen={openMenu === 'setups'} onToggle={() => toggleMenu('setups')} onClose={closeMenu}>
+          <MenuItem
+            label="Drill Studio…"
+            detail="Generate from prompt, stamp plays, or polish"
+            onClick={run(() => dispatch({ type: 'OPEN_SHEET', sheet: 'drill-studio' }))}
+          />
+          <MenuSeparator />
           <MenuHeading>Formations</MenuHeading>
           <MenuItem label="Centre faceoff" detail="5 on 5 with both goalies" onClick={formation('faceoff-center')} />
           <MenuItem label="Breakout" detail="5 on 5 from your own zone" onClick={formation('breakout-5v5')} />
@@ -279,7 +300,7 @@ export function TacticalBar() {
           <MenuItem label="Penalty kill box shifts" onClick={run(() => commands.generateOpposingDefense('box-shift'))} />
           <MenuItem label="Backcheck through the middle" onClick={run(() => commands.generateOpposingDefense('backcheck'))} />
           <MenuSeparator />
-          <MenuItem label="Browse the drill library…" onClick={run(() => dispatch({ type: 'OPEN_SHEET', sheet: 'library' }))} />
+          <MenuItem label="Browse the playbook…" onClick={run(() => dispatch({ type: 'OPEN_SHEET', sheet: 'library' }))} />
         </FlyoutMenu>
 
         <FlyoutMenu label="Flip" icon={<SwapIcon size={16} />} isOpen={openMenu === 'flip'} onToggle={() => toggleMenu('flip')} onClose={closeMenu}>
@@ -312,20 +333,20 @@ export function TacticalBar() {
         </FlyoutMenu>
       </div>
 
-      <div className="hidden shrink-0 items-center md:flex" role="group" aria-label="Rink view">
-        <div className="flex items-center rounded-md bg-white/[0.04] p-0.5">
+      <div className="hidden shrink-0 items-center gap-1 md:flex" role="group" aria-label="Rink view">
+        <div className={CLUSTER}>
           {([
             ['full', 'Full', 'Full sheet view'],
-            ['defensive', 'Def', 'Defensive zone view'],
+            ['defensive', 'D zone', 'Defensive zone view'],
             ['neutral', 'Neutral', 'Neutral zone view'],
-            ['offensive', 'Off', 'Offensive zone view'],
+            ['offensive', 'O zone', 'Offensive zone view'],
           ] as const).map(([zone, label, aria]) => (
             <button
               key={zone}
               type="button"
               onClick={() => zoomToZone(zone)}
               aria-label={aria}
-              className="h-7 rounded px-2 text-[12px] font-medium text-white/65 transition-colors hover:bg-white/[0.08] hover:text-white"
+              className="h-7 rounded-lg px-2.5 text-[12px] font-semibold text-slate-400 transition-all hover:bg-white/[0.08] hover:text-white"
             >
               {label}
             </button>

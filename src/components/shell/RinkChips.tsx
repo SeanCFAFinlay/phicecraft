@@ -1,9 +1,9 @@
 // ============================================================================
 // RINK CHIPS
 //
-// The one compact overlay that still sits on the rink, pinned to the top
-// edge so the centre and lower-middle of the ice - where the play actually
-// happens - stay clear while editing.
+// The pending action's instruction. It normally renders as a row in the
+// bottom tray (ContextTray) so nothing covers the ice; only a compact
+// landscape phone, with no row to spare, pins it to the top of the rink.
 //
 //   ActionChip   the pending hockey action, its next input, and Cancel
 //
@@ -37,10 +37,16 @@ const ROUTE_MODES = [
   { mode: 'glide', label: 'Glide', title: 'Gliding, no strides' },
 ] as const;
 
-export function ActionChip() {
+/**
+ * `inline` renders the instruction as a row in the bottom tray, under the
+ * rink, so it never covers the ice a coach is about to tap. The floating
+ * version is kept only for compact-landscape phones, which have no room for
+ * a row.
+ */
+export function ActionChip({ inline = false }: { inline?: boolean } = {}) {
   const { state } = useAppState();
   const commands = useCommands();
-  const { isTouch } = useResponsive();
+  const { isTouch, isPhone } = useResponsive();
 
   const pending = state.pendingAction;
   const tool = state.ui.currentTool;
@@ -67,9 +73,66 @@ export function ActionChip() {
   // to Move. Cancel backs out without placing anything.
   const cancel = () => (pending.kind === 'none' ? commands.setTool('move') : commands.cancelPendingAction());
 
+  const routeModes = pending.kind === 'draw-route' && (
+    <div className="flex shrink-0 items-center gap-0.5 rounded-xl border border-slate-400/15 bg-slate-950/60 p-0.5" role="group" aria-label="Route drawing mode">
+      {ROUTE_MODES.map(option => {
+        const active = (pending.mode ?? 'skate') === option.mode;
+        return (
+          <button
+            key={option.mode}
+            type="button"
+            aria-pressed={active}
+            onClick={() => commands.setPendingAction({ ...pending, mode: option.mode })}
+            title={option.title}
+            className={`rounded-lg ${isPhone ? 'px-2' : 'px-2.5'} py-1 text-[12px] font-semibold transition-all ${
+              active ? 'bg-sky-400/20 text-sky-200 ring-1 ring-inset ring-sky-400/35' : 'text-slate-400 hover:bg-white/[0.06] hover:text-white'
+            }`}
+          >
+            {option.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+
+  // A phone row is tight once the route-mode toggle is in it, so Cancel
+  // becomes a compact X there (still named "Cancel" for assistive tech).
+  const compactCancel = inline && isPhone;
+  const cancelButton = (
+    <button
+      type="button"
+      onClick={cancel}
+      aria-label={compactCancel ? 'Cancel' : undefined}
+      className={`ui-btn touch-target shrink-0 ${compactCancel ? 'px-0' : ''}`}
+    >
+      {compactCancel ? (
+        <svg width="14" height="14" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>
+      ) : (
+        'Cancel'
+      )}
+    </button>
+  );
+
+  if (inline) {
+    return (
+      <div
+        role="status"
+        aria-live="polite"
+        className="flex h-full w-full items-center gap-3 border-l-2 border-app-gold pl-3"
+      >
+        <div className="min-w-0 flex-1">
+          <div className="truncate text-[13px] font-semibold text-white">{instruction.label}</div>
+          <div className="truncate text-[12px] leading-snug text-white/65">{instruction.next}</div>
+        </div>
+        {routeModes}
+        {cancelButton}
+      </div>
+    );
+  }
+
   return (
-    // Pinned under the toast strip at the TOP of the rink: the centre and the
-    // lower middle are where the play happens and must stay clear.
+    // Compact landscape only: pinned under the toast strip at the TOP of the
+    // rink, because there is no row to spare under it.
     <div className={`${CHIP_LANE} justify-center`}>
       <div
         role="status"
@@ -81,35 +144,9 @@ export function ActionChip() {
             <div className="text-[13px] font-semibold text-white">{instruction.label}</div>
             <div className="text-[12px] leading-snug text-white/65">{instruction.next}</div>
           </div>
-          <button
-            type="button"
-            onClick={cancel}
-            className="touch-target shrink-0 rounded-lg border border-white/10 bg-white/[0.05] px-3 text-[12.5px] font-semibold text-white/90 hover:bg-white/[0.1]"
-          >
-            Cancel
-          </button>
+          {cancelButton}
         </div>
-        {pending.kind === 'draw-route' && (
-          <div className="flex items-center gap-0.5 self-start rounded-lg border border-white/10 bg-black/30 p-0.5" role="group" aria-label="Route drawing mode">
-            {ROUTE_MODES.map(option => {
-              const active = (pending.mode ?? 'skate') === option.mode;
-              return (
-                <button
-                  key={option.mode}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => commands.setPendingAction({ ...pending, mode: option.mode })}
-                  title={option.title}
-                  className={`rounded-md px-2.5 py-1 text-[12px] font-semibold transition-colors ${
-                    active ? 'bg-white/[0.14] text-white' : 'text-white/60 hover:bg-white/[0.06] hover:text-white'
-                  }`}
-                >
-                  {option.label}
-                </button>
-              );
-            })}
-          </div>
-        )}
+        {routeModes && <div className="self-start">{routeModes}</div>}
       </div>
     </div>
   );

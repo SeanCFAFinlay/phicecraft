@@ -12,7 +12,6 @@ import {
   CopyIcon,
   DrillIcon,
   ExportIcon,
-  FitIcon,
   HelpIcon,
   ImageIcon,
   ImportIcon,
@@ -23,14 +22,11 @@ import {
   RenameIcon,
   SaveIcon,
   SwapIcon,
-  ZoneLeftIcon,
-  ZoneRightIcon,
 } from '@/ui/icons';
 import { exportDrillImageFile } from '@/ui/exportImage';
 import { Sheet } from '../a11y/Sheet';
 import { SheetItem, SheetSection } from './QuickSheets';
 import { useAppState, useCommands } from '@/hooks/useAppState';
-import { useEditorRuntime } from '@/hooks/useEditorRuntime';
 import { JERSEY_COLORS, jerseyColor, type Team } from '@/core/types';
 
 // Moved from RinkChips.tsx along with the workflow chip it used to label.
@@ -44,7 +40,7 @@ function JerseyRow({ team }: { team: Team }) {
 
   return (
     <div className="px-3 py-2">
-      <div className="mb-1.5 text-[12px] font-bold uppercase tracking-wide text-white/50">{team}</div>
+      <div className="ui-label mb-1.5">{team}</div>
       <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={`${team} jersey colour`}>
         {JERSEY_COLORS.map(colour => {
           const active = current.toLowerCase() === colour.hex.toLowerCase();
@@ -71,7 +67,6 @@ function JerseyRow({ team }: { team: Team }) {
 export function MenuSheet() {
   const { state, dispatch } = useAppState();
   const commands = useCommands();
-  const { camera } = useEditorRuntime();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const close = () => dispatch({ type: 'CLOSE_MENU' });
@@ -87,29 +82,6 @@ export function MenuSheet() {
 
   return (
     <Sheet open={state.ui.showMenu} title="PHormation" side="left" onClose={close}>
-      <div className="mx-2 mb-3 mt-1 flex items-center gap-3.5 rounded-2xl border border-app-border bg-gradient-to-r from-white/[0.06] to-white/[0.02] p-3 shadow-md">
-        <img
-          src="/assets/ph-logo-badge.webp"
-          alt=""
-          width={48}
-          height={48}
-          decoding="async"
-          className="h-12 w-12 shrink-0 rounded-xl object-contain shadow-sm ring-1 ring-app-cyan/40"
-          draggable={false}
-        />
-        <div className="min-w-0 flex-1">
-          <div className="text-[15px] font-black tracking-wider text-white">
-            PH<span className="text-app-cyan">ORMATION</span>
-          </div>
-          <div className="text-[11px] font-bold text-white/70">
-            Hockey Practice & Plays
-          </div>
-          <div className="mt-1 inline-flex items-center gap-1 rounded-full border border-app-cyan/30 bg-app-cyan/15 px-2 py-0.5 text-[9px] font-black tracking-widest text-app-cyan uppercase">
-            Train · Play · Improve
-          </div>
-        </div>
-      </div>
-
       <SheetSection title="This play">
         <SheetItem icon={<SaveIcon />} label="Save play" onClick={() => void commands.saveDrill()} />
         <SheetItem
@@ -129,6 +101,42 @@ export function MenuSheet() {
         />
         <SheetItem icon={<RenameIcon />} label="Rename play" onClick={() => void commands.requestRename()} />
         <SheetItem icon={<NewDrillIcon />} label="New drill" onClick={() => void commands.newDrill()} />
+      </SheetSection>
+
+      <SheetSection title="Go to">
+        <SheetItem
+          icon={<NewDrillIcon />}
+          label="Drill Studio"
+          detail="Describe a drill, stamp live plays, or auto-sync timing"
+          onClick={() => {
+            dispatch({ type: 'CLOSE_MENU' });
+            dispatch({ type: 'OPEN_SHEET', sheet: 'drill-studio' });
+          }}
+        />
+        <SheetItem
+          icon={<DrillIcon />}
+          label="Browse the playbook"
+          detail="Ready-made drills by age group, rink area and length"
+          onClick={() => {
+            dispatch({ type: 'CLOSE_MENU' });
+            dispatch({ type: 'OPEN_SHEET', sheet: 'library' });
+          }}
+        />
+        <SheetItem
+          icon={<PlannerIcon />}
+          label="Practice plans"
+          detail="Put drills together into a timed practice"
+          onClick={() => {
+            dispatch({ type: 'CLOSE_MENU' });
+            dispatch({ type: 'OPEN_SHEET', sheet: 'practice' });
+          }}
+        />
+        <SheetItem
+          icon={<DrillIcon />}
+          label="Coach workspace"
+          detail="Explain the drill, rosters, and importing a sketch"
+          onClick={() => { dispatch({ type: 'CLOSE_MENU' }); dispatch({ type: 'OPEN_SHEET', sheet: 'coach' }); }}
+        />
       </SheetSection>
 
       <SheetSection title="Guide">
@@ -178,39 +186,11 @@ export function MenuSheet() {
         )}
       </SheetSection>
 
-      {/* The four bundled examples used to be the entire library. They are
-          still here as a quick way to load a known drill, but the catalogue
-          proper is its own surface. */}
-      <SheetSection title="Coaching">
-        <SheetItem icon={<DrillIcon />} label="Coach workspace" detail="Teams, import a sketch, and explain outcomes"
-          onClick={() => { dispatch({ type: 'CLOSE_MENU' }); dispatch({ type: 'OPEN_SHEET', sheet: 'coach' }); }} />
-      </SheetSection>
-      <SheetSection title="Practice System">
-        <SheetItem
-          icon={<PlannerIcon />}
-          label="Practice Session Planner"
-          detail="Combine drills into 50/60/80-min practice plans with timeline & equipment lists"
-          onClick={() => {
-            dispatch({ type: 'CLOSE_MENU' });
-            dispatch({ type: 'OPEN_SHEET', sheet: 'practice' });
-          }}
-        />
-        <SheetItem
-          icon={<DrillIcon />}
-          label="Browse the drill library"
-          detail="Search by age group, rink area and how long you have"
-          onClick={() => {
-            dispatch({ type: 'CLOSE_MENU' });
-            dispatch({ type: 'OPEN_SHEET', sheet: 'library' });
-          }}
-        />
-      </SheetSection>
-
-      <SheetSection title="Backup and files">
+      <SheetSection title="Files">
         <SheetItem
           icon={<ImageIcon />}
-          label="Export drill diagram (PNG)"
-          detail="High-resolution diagram with players and routes"
+          label="Save as a picture"
+          detail="PNG of the rink diagram"
           onClick={() => {
             exportDrillImageFile(state.drill);
             close();
@@ -218,14 +198,14 @@ export function MenuSheet() {
         />
         <SheetItem
           icon={<PrintIcon />}
-          label="Print drill sheet / PDF"
-          detail="Formatted 1-page printable coaching card"
+          label="Print…"
+          detail="Bench card or practice sheet"
           onClick={() => {
             close();
-            setTimeout(() => window.print(), 100);
+            dispatch({ type: 'OPEN_SHEET', sheet: 'print-preview' });
           }}
         />
-        <SheetItem icon={<ExportIcon />} label="Export all plays (JSON)" onClick={() => void commands.exportDrills()} />
+        <SheetItem icon={<ExportIcon />} label="Export all plays (JSON)" detail="A backup file of every saved play" onClick={() => void commands.exportDrills()} />
         <SheetItem
           icon={<ImportIcon />}
           label="Import from a file"
@@ -244,33 +224,6 @@ export function MenuSheet() {
           label="Download recovery data"
           detail="Anything that could not be read is kept here"
           onClick={() => void commands.downloadRecoveryBundle()}
-        />
-      </SheetSection>
-
-      <SheetSection title="View">
-        <SheetItem
-          icon={<FitIcon />}
-          label="Fit the whole rink"
-          onClick={() => {
-            camera.fit();
-            close();
-          }}
-        />
-        <SheetItem
-          icon={<ZoneRightIcon />}
-          label="Offensive zone"
-          onClick={() => {
-            camera.zoomToZone('offensive');
-            close();
-          }}
-        />
-        <SheetItem
-          icon={<ZoneLeftIcon />}
-          label="Defensive zone"
-          onClick={() => {
-            camera.zoomToZone('defensive');
-            close();
-          }}
         />
       </SheetSection>
 

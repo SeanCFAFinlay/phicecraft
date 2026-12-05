@@ -67,12 +67,12 @@ function DockButton({
       aria-haspopup={ariaHasPopup ? 'dialog' : undefined}
       aria-expanded={ariaHasPopup ? ariaExpanded : undefined}
       style={active && accent ? { borderColor: accent, color: accent, backgroundColor: `${accent}22` } : undefined}
-      className={`touch-target flex flex-1 flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-2 rounded-lg border px-2.5 py-1 sm:py-1.5 transition-all duration-150 disabled:opacity-35 lg:max-w-44 ${
+      className={`touch-target flex flex-1 flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-2 rounded-xl border px-3 py-1 sm:py-1.5 transition-all duration-150 active:scale-[0.98] disabled:opacity-35 lg:max-w-36 ${
         active && !accent
-          ? 'border-app-cyan/60 bg-app-cyan/15 text-white'
+          ? 'border-sky-400/55 bg-sky-400/15 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_0_16px_rgba(56,189,248,0.15)]'
           : active
             ? ''
-            : 'border-white/5 bg-white/[0.04] text-white/70 hover:border-white/15 hover:bg-white/[0.08] hover:text-white disabled:hover:bg-white/[0.04]'
+            : 'border-slate-400/15 bg-slate-800/45 text-slate-300 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] hover:border-slate-300/25 hover:bg-slate-700/60 hover:text-white disabled:hover:bg-slate-800/45'
       }`}
     >
       <span className="flex h-5 items-center justify-center leading-none">{icon}</span>
@@ -108,7 +108,7 @@ export function ToolDock({
   return (
     <nav
       aria-label="Editing tools"
-      className="app-chrome safe-bottom safe-x flex flex-shrink-0 items-stretch justify-center gap-1.5 border-t border-white/[0.07] bg-[#08121b] px-2 py-1.5"
+      className="app-chrome glass-bar safe-bottom safe-x flex flex-shrink-0 items-stretch justify-center gap-2 border-t border-slate-400/15 px-3 py-1.5"
       style={{ minHeight: 'calc(var(--tool-dock-height) + var(--safe-bottom))' }}
     >
       <DockButton
@@ -202,10 +202,10 @@ export function ToolDock({
           type="button"
           onClick={() => (isPlaying ? commands.stopPlayback() : commands.requestPlaybackStart())}
           aria-label={isPlaying ? 'Stop playback' : 'Play drill'}
-          className={`touch-target flex flex-1 flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-2 rounded-lg border px-2.5 py-1 sm:py-1.5 font-bold transition-all duration-150 lg:max-w-44 ${
+          className={`touch-target flex flex-1 flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-2 rounded-xl border px-3.5 py-1 sm:py-1.5 font-bold transition-all duration-150 active:scale-[0.98] lg:max-w-40 ${
             isPlaying
-              ? 'border-red-500 bg-red-600 text-white'
-              : 'border-transparent bg-app-cyan text-[#06131c] hover:brightness-110'
+              ? 'border-red-400/60 bg-gradient-to-b from-red-500 to-red-600 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.28),0_6px_18px_rgba(239,68,68,0.35)] hover:brightness-110'
+              : 'border-sky-300/45 bg-gradient-to-b from-sky-400 to-sky-500 text-slate-950 shadow-[inset_0_1px_0_rgba(255,255,255,0.4),0_6px_18px_rgba(56,189,248,0.28)] hover:brightness-110'
           }`}
         >
           <span className="flex h-5 items-center justify-center leading-none">

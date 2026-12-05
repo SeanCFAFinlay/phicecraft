@@ -77,19 +77,16 @@ export function FormationQuickPicker({ onClose }: FormationQuickPickerProps) {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="flex max-h-[90vh] w-full max-w-3xl flex-col rounded-2xl border border-cyan-500/30 bg-[#07131e] shadow-2xl shadow-cyan-950/40">
+      <div className="flex max-h-[90vh] w-full max-w-3xl flex-col rounded-2xl border border-app-border bg-[rgba(5,14,24,0.98)] shadow-2xl">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-white/10 px-5 py-3.5">
           <div className="flex items-center gap-2.5">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-cyan-500/20 text-[18px]">
-              ⚡
-            </span>
             <div>
-              <h2 className="text-base font-extrabold text-white">
-                Tactical Formations & Quick Placements
+              <h2 className="ui-title">
+                Setups
               </h2>
-              <p className="text-xs text-white/60">
-                Deploy canonical game setups, rushes, special teams, and faceoffs in one tap
+              <p className="ui-hint">
+                Place a game setup, rush, special-teams unit or faceoff in one tap
               </p>
             </div>
           </div>
@@ -97,9 +94,9 @@ export function FormationQuickPicker({ onClose }: FormationQuickPickerProps) {
             type="button"
             onClick={onClose}
             aria-label="Close formation picker"
-            className="flex h-8 w-8 items-center justify-center rounded-lg text-white/60 hover:bg-white/10 hover:text-white"
+            className="ui-btn touch-target"
           >
-            ✕
+            Close
           </button>
         </div>
 
@@ -112,7 +109,7 @@ export function FormationQuickPicker({ onClose }: FormationQuickPickerProps) {
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
               placeholder="Search formations (e.g. 1-3-1, 3v2, breakout, trap, pk box, faceoff)..."
-              className="w-full rounded-xl border border-white/15 bg-black/40 px-3.5 py-2 text-xs text-white placeholder-white/40 focus:border-cyan-400 focus:outline-none focus:ring-1 focus:ring-cyan-400"
+              className="ui-input"
             />
             {searchQuery && (
               <button
@@ -132,11 +129,8 @@ export function FormationQuickPicker({ onClose }: FormationQuickPickerProps) {
                 key={cat}
                 type="button"
                 onClick={() => setSelectedCategory(cat)}
-                className={`touch-target rounded-lg px-2.5 py-1 text-xs font-bold transition-all ${
-                  selectedCategory === cat
-                    ? 'bg-app-cyan text-[#041019] shadow-sm'
-                    : 'border border-white/10 bg-white/[0.04] text-white/70 hover:border-white/20 hover:text-white'
-                }`}
+                aria-pressed={selectedCategory === cat}
+                className="ui-chip touch-target"
               >
                 {cat}
               </button>
@@ -161,27 +155,27 @@ export function FormationQuickPicker({ onClose }: FormationQuickPickerProps) {
                 return (
                   <div
                     key={preset.id}
-                    className="group relative flex flex-col justify-between rounded-xl border border-white/10 bg-white/[0.03] p-3.5 transition-all hover:border-cyan-400/50 hover:bg-white/[0.06] hover:shadow-lg"
+                    className="ui-card group relative flex flex-col justify-between p-3.5"
                   >
                     <div>
                       <div className="flex items-start justify-between gap-2">
                         <span
-                          className={`rounded-md border px-2 py-0.5 text-[10px] font-black uppercase tracking-wider ${getCategoryBadgeClass(
+                          className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold ${getCategoryBadgeClass(
                             preset.category
                           )}`}
                         >
                           {preset.category}
                         </span>
                         <span className="text-[11px] font-medium text-white/40">
-                          🔵 {homeCount} · 🔴 {awayCount}
-                          {goalieCount > 0 ? ` · 🥅 ${goalieCount}` : ''}
+                          Home {homeCount} · Away {awayCount}
+                          {goalieCount > 0 ? ` · ${goalieCount} G` : ''}
                         </span>
                       </div>
 
-                      <h3 className="mt-2 text-sm font-extrabold text-white group-hover:text-cyan-300 transition-colors">
+                      <h3 className="ui-subtitle mt-2 text-[14px]">
                         {preset.title}
                       </h3>
-                      <p className="mt-0.5 text-xs text-white/60 line-clamp-2">
+                      <p className="ui-hint mt-0.5 line-clamp-2">
                         {preset.subtitle}
                       </p>
                     </div>
@@ -189,10 +183,9 @@ export function FormationQuickPicker({ onClose }: FormationQuickPickerProps) {
                     <button
                       type="button"
                       onClick={() => void handleSelect(preset.id)}
-                      className="mt-3 flex items-center justify-center gap-1.5 rounded-lg border border-cyan-400/40 bg-cyan-500/15 py-1.5 text-xs font-bold text-cyan-200 hover:bg-cyan-500/30 hover:border-cyan-400 transition-all"
+                      className="ui-btn ui-btn-primary touch-target mt-3"
                     >
-                      <span>Deploy Setup</span>
-                      <span>→</span>
+                      Use this setup
                     </button>
                   </div>
                 );
@@ -203,11 +196,11 @@ export function FormationQuickPicker({ onClose }: FormationQuickPickerProps) {
 
         {/* Footer */}
         <div className="flex items-center justify-between border-t border-white/10 bg-white/[0.02] px-5 py-3 text-xs text-white/50">
-          <span>Deploying a setup places players and sets up initial puck placement.</span>
+          <span>A setup places the players and who starts with the puck.</span>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg px-3 py-1 font-bold text-white/70 hover:bg-white/10 hover:text-white"
+            className="ui-btn ui-btn-quiet touch-target"
           >
             Cancel
           </button>

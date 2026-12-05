@@ -14,6 +14,7 @@ import { useCameraSnapshot } from '@/playback/usePlaybackSnapshot';
 import { useResponsive } from '@/ui/useResponsive';
 import { TABLETOP_DEFAULT_TILT, TABLETOP_MIN_TILT } from '@/core/constants';
 import type { Zone } from '@/camera/cameraMath';
+import type { Camera } from '@/core/types';
 import { loadBoard3D } from '@/render3d/loadBoard3D';
 
 /** Enter a straight side view unless the coach already rotated the rink. */
@@ -48,6 +49,13 @@ export const VIEW_AREAS: { zone: Zone; label: string; description: string }[] = 
  * to step on from.
  */
 const CUSTOM_AREA = { label: 'VIEW', description: 'a custom view' };
+
+/**
+ * The flat-board framing the coach had when they tilted into 3D. Module-level
+ * because the 3D toggle lives in more than one control (rink corner button,
+ * phone view sheet), and leaving 3D from either should restore it.
+ */
+let flatViewBefore3D: Camera | null = null;
 
 export function useViewActions() {
   const { camera } = useEditorRuntime();
@@ -164,9 +172,17 @@ export function useViewActions() {
 
   const toggle3D = useCallback(() => {
     if (is3D) {
-      animateTo(0, 0);
+      // Back to the flat board exactly as the coach left it, not at whatever
+      // zoom the perspective view happened to need.
+      const before = flatViewBefore3D;
+      flatViewBefore3D = null;
+      animateTo(0, 0, () => {
+        if (before) camera.setCamera({ ...before, rotation: 0, tilt: 0 });
+        else camera.fit();
+      });
       return;
     }
+    flatViewBefore3D = { ...camera.camera };
     // Already in flight: a repeat tap while the chunk loads is a no-op, not a
     // second fetch.
     if (loadingBoard3D) return;
@@ -182,7 +198,7 @@ export function useViewActions() {
         announcer.announce('3D view unavailable; staying on the flat rink');
       })
       .finally(() => setLoadingBoard3D(false));
-  }, [is3D, loadingBoard3D, animateTo, entryRotation, entryTilt, frameAction, announcer]);
+  }, [is3D, loadingBoard3D, animateTo, entryRotation, entryTilt, frameAction, announcer, camera]);
 
   const spin = useCallback(
     (delta: number) => animateTo((camera.camera.rotation ?? 0) + delta, camera.camera.tilt ?? 0),
@@ -197,14 +213,15 @@ export function useViewActions() {
   );
   const fit = useCallback(() => camera.fit(), [camera]);
 
-  // Low behind the net the play attacks, looking back up the ice at it.
+  // Behind the net the play attacks, angled so the goal frame sits cleanly
+  // in the lower-third of the viewport looking up the ice.
   const behindTheNet = useCallback(() => {
     const { zone, attackedNet } = actionFrame(drill);
     const rotation = attackedNet === 'right' ? Math.PI / 2 : -Math.PI / 2;
     const endZone = attackedNet === 'right' ? 'offensive' : 'defensive';
-    animateTo(rotation, 0.95, () => {
+    animateTo(rotation, 0.72, () => {
       camera.zoomToZone(zone === 'full' ? endZone : zone);
-      tighten(1.5);
+      tighten(1.18);
     });
   }, [animateTo, camera, drill, tighten]);
 

@@ -15,8 +15,7 @@ import { SheetSection } from '../sheets/QuickSheets';
 import { useAppState, useCommands } from '@/hooks/useAppState';
 import { useEventOutcomes } from '@/editor/useDrillValidation';
 import { getEventArrivalTime, getEventDepartureTime } from '@/engine/playback';
-import { useEditorRuntime } from '@/hooks/useEditorRuntime';
-import { usePlaybackSnapshot } from '@/playback/usePlaybackSnapshot';
+import { getMechanicsConfig } from '@/sim/config';
 import { measureFlight } from '@/sim/flightPath';
 import { RINK, FT } from '@/core/constants';
 
@@ -26,8 +25,6 @@ export function EventInspector() {
   const { state } = useAppState();
   const commands = useCommands();
   const outcomes = useEventOutcomes();
-  const { playback } = useEditorRuntime();
-  const snapshot = usePlaybackSnapshot(playback);
   const [syncWithRoute, setSyncWithRoute] = useState(true);
 
   const inspector = state.ui.inspector;
@@ -37,7 +34,8 @@ export function EventInspector() {
   const event = state.drill.events[index];
   if (!event) return null;
 
-  const totalDuration = state.drill.settings?.timeLimitSeconds ?? 12;
+  const duration = getMechanicsConfig(state.drill).durationSeconds || 1;
+  const totalDuration = duration;
   const currentAt = event.at ?? (index + 0.5) / Math.max(state.drill.events.length, 1);
   const currentSeconds = (currentAt * totalDuration).toFixed(1);
   const hasSenderRoute = state.drill.skatePaths.some(p => p.ownerId === event.fromPlayerId);
@@ -55,7 +53,6 @@ export function EventInspector() {
           ? `Recovery by #${passer?.number ?? '?'}`
           : 'Dump / area pass';
 
-  const duration = snapshot.durationSeconds || 1;
   const waypoints = event.waypoints ?? [];
   // One foot of real ice is 5 world units.
   const flightFeet =
@@ -94,13 +91,9 @@ export function EventInspector() {
                   role="radio"
                   aria-checked={(event.shape ?? 'spline') === option.shape}
                   onClick={() => commands.setEventShape(event.id, option.shape)}
-                  className={`touch-target rounded-xl border px-2 py-2 text-left ${
-                    (event.shape ?? 'spline') === option.shape
-                      ? 'border-app-gold bg-app-gold/15 text-app-gold'
-                      : 'border-app-border bg-white/5 text-white/75'
-                  }`}
+                  className="ui-chip touch-target h-auto flex-col items-start rounded-xl px-2 py-2 text-left"
                 >
-                  <span className="block text-[13px] font-bold">{option.label}</span>
+                  <span className="block text-[13px] font-semibold">{option.label}</span>
                   <span className="block text-[11px] leading-snug opacity-70">{option.hint}</span>
                 </button>
               ))}
@@ -118,7 +111,7 @@ export function EventInspector() {
               <span className="font-bold text-app-text">{Math.round(flightFeet)} ft</span>
             </div>
 
-            <p className="mt-1.5 text-[12px] leading-snug text-white/45">
+            <p className="ui-hint mt-1.5">
               Drag a gold handle on the rink to bend the line. Tap a “+” to add a bend point, or tap
               a bend point twice to remove it. Bending a line makes the puck travel further, so it
               takes longer to arrive.
@@ -128,7 +121,7 @@ export function EventInspector() {
               <button
                 type="button"
                 onClick={() => commands.removeEventWaypoint(event.id, waypoints.length - 1)}
-                className="touch-target mt-2 w-full rounded-xl border border-app-border bg-white/5 px-3 py-3 text-[13px] font-bold text-white/65"
+                className="ui-btn touch-target mt-2 w-full"
               >
                 Remove the last bend point
               </button>
@@ -139,6 +132,34 @@ export function EventInspector() {
 
       {event.type === 'pass' && (
         <>
+          <SheetSection title="Pass style">
+            <div className="px-3 pb-2">
+              <div className="grid grid-cols-3 gap-1.5" role="radiogroup" aria-label="Pass style">
+                {(
+                  [
+                    { value: 'tape' as const, label: 'Tape-to-Tape' },
+                    { value: 'rim' as const, label: 'Rim / Bank' },
+                    { value: 'saucer' as const, label: 'Saucer' },
+                  ]
+                ).map(option => (
+                  <button
+                    key={option.value}
+                    type="button"
+                    role="radio"
+                    aria-checked={(event.passStyle ?? 'tape') === option.value}
+                    onClick={() => commands.updatePassStyle(event.id, option.value)}
+                    className="ui-chip touch-target rounded-xl text-[12px]"
+                  >
+                    {option.label}
+                  </button>
+                ))}
+              </div>
+              <p className="ui-hint mt-1.5">
+                Rim / Bank bends the puck off the nearest boards automatically; Saucer marks a lofted pass over sticks.
+              </p>
+            </div>
+          </SheetSection>
+
           <SheetSection title="Outcome">
             <div className="px-3 pb-2">
               <div className="rounded-xl border border-app-border bg-white/5 px-3 py-2.5 text-[13px]">
@@ -161,11 +182,7 @@ export function EventInspector() {
                     role="radio"
                     aria-checked={event.catchResult === option.value}
                     onClick={() => commands.updatePassResult(event.id, option.value)}
-                    className={`touch-target rounded-xl border px-2 py-2 text-[12px] font-bold ${
-                      event.catchResult === option.value
-                        ? 'border-emerald-400/60 bg-emerald-400/15 text-emerald-200'
-                        : 'border-app-border bg-white/5 text-white/75'
-                    }`}
+                    className="ui-chip touch-target rounded-xl"
                   >
                     {option.label}
                   </button>
@@ -182,11 +199,7 @@ export function EventInspector() {
                   type="button"
                   aria-pressed={player.id === event.toPlayerId}
                   onClick={() => commands.retargetPass(event.id, player.id)}
-                  className={`touch-target rounded-xl border px-1 py-2 text-[12px] font-black ${
-                    player.id === event.toPlayerId
-                      ? 'border-emerald-400/60 bg-emerald-400/15 text-emerald-200'
-                      : 'border-app-border bg-white/5 text-white/75'
-                  }`}
+                  className="ui-chip touch-target rounded-xl px-1"
                 >
                   #{player.number}
                 </button>
@@ -197,10 +210,35 @@ export function EventInspector() {
       )}
 
       {event.type === 'shot' && (
-        <SheetSection title="Where Shot Is Taken From">
+        <>
+        <SheetSection title="Shot style">
+          <div className="px-3 pb-2">
+            <div className="grid grid-cols-3 gap-1.5" role="radiogroup" aria-label="Shot style">
+              {(
+                [
+                  { value: 'standard' as const, label: 'Standard' },
+                  { value: 'one-timer' as const, label: 'One-Timer' },
+                  { value: 'screen-tip' as const, label: 'Screen / Tip' },
+                ]
+              ).map(option => (
+                <button
+                  key={option.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={(event.shotStyle ?? 'standard') === option.value}
+                  onClick={() => commands.updateShotStyle(event.id, option.value)}
+                  className="ui-chip touch-target rounded-xl text-[12px]"
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </SheetSection>
+        <SheetSection title="Where the shot is taken from">
           <div className="px-3 pb-2 space-y-2">
-            <p className="text-[12px] text-white/70 leading-relaxed">
-              Drag the <span className="font-bold text-emerald-400">green origin handle</span> on the ice to adjust release spot, or tap a quick location below:
+            <p className="ui-hint">
+              Drag the <span className="font-semibold text-emerald-400">green handle</span> on the ice to move the release spot, or pick a spot below.
             </p>
             <div className="grid grid-cols-2 gap-1.5">
               <button
@@ -210,10 +248,9 @@ export function EventInspector() {
                   const x = targetNet === 'R' ? RINK.netRightX - 35 * FT : RINK.netLeftX + 35 * FT;
                   commands.setEventSource(event.id, { x, y: RINK.centerY });
                 }}
-                className="touch-target flex items-center justify-center gap-1 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-2 py-2 text-[11.5px] font-bold text-emerald-200 hover:bg-emerald-500/20 transition-all"
+                className="ui-btn touch-target"
               >
-                <span>🎯</span>
-                <span>High Slot</span>
+                High slot
               </button>
               <button
                 type="button"
@@ -222,10 +259,9 @@ export function EventInspector() {
                   const x = targetNet === 'R' ? RINK.netRightX - 20 * FT : RINK.netLeftX + 20 * FT;
                   commands.setEventSource(event.id, { x, y: RINK.centerY });
                 }}
-                className="touch-target flex items-center justify-center gap-1 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-2 py-2 text-[11.5px] font-bold text-emerald-200 hover:bg-emerald-500/20 transition-all"
+                className="ui-btn touch-target"
               >
-                <span>🏒</span>
-                <span>Low Slot</span>
+                Low slot
               </button>
               <button
                 type="button"
@@ -234,10 +270,9 @@ export function EventInspector() {
                   const x = targetNet === 'R' ? RINK.netRightX - 31 * FT : RINK.netLeftX + 31 * FT;
                   commands.setEventSource(event.id, { x, y: RINK.centerY - 22 * FT });
                 }}
-                className="touch-target flex items-center justify-center gap-1 rounded-xl border border-white/10 bg-white/5 px-2 py-2 text-[11.5px] font-bold text-white/80 hover:bg-white/10 transition-all"
+                className="ui-btn touch-target"
               >
-                <span>📍</span>
-                <span>Left Circle</span>
+                Left circle
               </button>
               <button
                 type="button"
@@ -246,10 +281,9 @@ export function EventInspector() {
                   const x = targetNet === 'R' ? RINK.netRightX - 31 * FT : RINK.netLeftX + 31 * FT;
                   commands.setEventSource(event.id, { x, y: RINK.centerY + 22 * FT });
                 }}
-                className="touch-target flex items-center justify-center gap-1 rounded-xl border border-white/10 bg-white/5 px-2 py-2 text-[11.5px] font-bold text-white/80 hover:bg-white/10 transition-all"
+                className="ui-btn touch-target"
               >
-                <span>📍</span>
-                <span>Right Circle</span>
+                Right circle
               </button>
               <button
                 type="button"
@@ -258,20 +292,20 @@ export function EventInspector() {
                   const x = targetNet === 'R' ? RINK.netRightX - 60 * FT : RINK.netLeftX + 60 * FT;
                   commands.setEventSource(event.id, { x, y: RINK.centerY });
                 }}
-                className="touch-target col-span-2 flex items-center justify-center gap-1 rounded-xl border border-white/10 bg-white/5 px-2 py-2 text-[11.5px] font-bold text-white/80 hover:bg-white/10 transition-all"
+                className="ui-btn touch-target col-span-2"
               >
-                <span>🛡️</span>
-                <span>Point (Blue Line)</span>
+                Point (blue line)
               </button>
             </div>
           </div>
         </SheetSection>
+        </>
       )}
 
       {event.type === 'shot' && (
         <SheetSection title="Result">
           <div className="px-3 pb-2">
-            <div className="rounded-xl border border-app-orange/40 bg-app-orange/10 px-3 py-2.5 text-[13px] font-bold text-app-orange">
+            <div className="rounded-xl border border-app-orange/40 bg-app-orange/10 px-3 py-2.5 text-[13px] font-semibold text-app-orange">
               {event.result ? 'Coach override' : 'Engine result'}: {event.result ?? engineOutcome ?? 'pending'}
             </div>
             <div className="mt-2 grid grid-cols-3 gap-1.5" role="radiogroup" aria-label="Shot result">
@@ -282,11 +316,7 @@ export function EventInspector() {
                   role="radio"
                   aria-checked={event.result === result}
                   onClick={() => commands.updateShotResult(event.id, result)}
-                  className={`touch-target rounded-xl border px-2 py-2 text-[12px] font-bold capitalize ${
-                    event.result === result
-                      ? 'border-app-orange/60 bg-app-orange/15 text-app-orange'
-                      : 'border-app-border bg-white/5 text-white/75'
-                  }`}
+                  className="ui-chip touch-target rounded-xl capitalize"
                 >
                   {result ?? 'auto'}
                 </button>
@@ -298,7 +328,7 @@ export function EventInspector() {
 
       {event.type === 'dump' && (
         <SheetSection title="Assign a receiver">
-          <p className="px-3 pb-1 text-[13px] leading-snug text-white/60">
+          <p className="ui-hint px-3 pb-1">
             This action currently ends on open ice. Choose the teammate who should collect it.
           </p>
           <div className="grid grid-cols-4 gap-1.5 px-3 pb-2">
@@ -307,7 +337,7 @@ export function EventInspector() {
                 key={player.id}
                 type="button"
                 onClick={() => commands.convertDumpToPass(event.id, player.id)}
-                className="touch-target rounded-xl border border-app-gold/40 bg-app-gold/10 px-1 py-2 text-[12px] font-black text-app-gold"
+                className="ui-btn touch-target px-1 border-app-gold/40 text-app-gold"
               >
                 #{player.number}
               </button>
@@ -318,11 +348,11 @@ export function EventInspector() {
 
       
       {/* Action Timing Section (When shot or pass is sent) */}
-      <SheetSection title={event.type === 'shot' ? 'When Shot Is Taken (Timing)' : 'When Pass Is Sent (Timing)'}>
+      <SheetSection title={event.type === 'shot' ? 'When the shot is taken' : 'When the pass is sent'}>
         <div className="px-3 pb-3 space-y-3">
           <div className="flex items-center justify-between rounded-xl border border-app-cyan/30 bg-app-cyan/10 px-3 py-2 text-app-cyan">
-            <span className="text-[12px] font-bold">Release Timestamp:</span>
-            <span className="font-mono text-[14px] font-black">
+            <span className="text-[12px] font-semibold">Release time</span>
+            <span className="font-mono text-[14px] font-bold">
               {currentSeconds}s
               <span className="ml-1 text-[11px] font-normal text-white/60">
                 ({Math.round(currentAt * 100)}% of drill)
@@ -359,9 +389,9 @@ export function EventInspector() {
                 const step = 0.5 / totalDuration;
                 commands.setEventTiming(event.id, Math.max(0.05, currentAt - step), syncWithRoute);
               }}
-              className="touch-target flex-1 rounded-xl border border-white/10 bg-white/5 py-1.5 text-[11.5px] font-bold text-white/80 hover:bg-white/10"
+              className="ui-btn touch-target flex-1"
             >
-              - 0.5s Earlier
+              0.5 s earlier
             </button>
             <button
               type="button"
@@ -369,52 +399,52 @@ export function EventInspector() {
                 const step = 0.5 / totalDuration;
                 commands.setEventTiming(event.id, Math.min(0.95, currentAt + step), syncWithRoute);
               }}
-              className="touch-target flex-1 rounded-xl border border-white/10 bg-white/5 py-1.5 text-[11.5px] font-bold text-white/80 hover:bg-white/10"
+              className="ui-btn touch-target flex-1"
             >
-              + 0.5s Later
+              0.5 s later
             </button>
           </div>
 
           {/* Quick presets */}
           <div>
-            <div className="text-[10px] font-black uppercase tracking-wider text-white/40 mb-1.5">
-              Quick Timing Presets
+            <div className="ui-label mb-1.5">
+              Quick timing
             </div>
             <div className="grid grid-cols-2 gap-1.5">
               <button
                 type="button"
                 onClick={() => commands.setEventTiming(event.id, 0.08, syncWithRoute)}
-                className="touch-target rounded-xl border border-white/10 bg-white/5 px-2 py-1.5 text-[11px] font-bold text-white/80 hover:bg-white/10 text-left"
+                className="ui-btn touch-target justify-start text-left"
               >
-                ⏱️ Start of Drill (0.5s)
+                Start of drill (0.5 s)
               </button>
               <button
                 type="button"
                 onClick={() => commands.setEventTiming(event.id, 0.25, syncWithRoute)}
-                className="touch-target rounded-xl border border-white/10 bg-white/5 px-2 py-1.5 text-[11px] font-bold text-white/80 hover:bg-white/10 text-left"
+                className="ui-btn touch-target justify-start text-left"
               >
-                ⏱️ Early Rush (25%)
+                Early (25%)
               </button>
               <button
                 type="button"
                 onClick={() => commands.setEventTiming(event.id, 0.50, syncWithRoute)}
-                className="touch-target rounded-xl border border-white/10 bg-white/5 px-2 py-1.5 text-[11px] font-bold text-white/80 hover:bg-white/10 text-left"
+                className="ui-btn touch-target justify-start text-left"
               >
-                ⏱️ Mid-Drill (50%)
+                Halfway (50%)
               </button>
               <button
                 type="button"
                 onClick={() => commands.setEventTiming(event.id, 0.75, syncWithRoute)}
-                className="touch-target rounded-xl border border-white/10 bg-white/5 px-2 py-1.5 text-[11px] font-bold text-white/80 hover:bg-white/10 text-left"
+                className="ui-btn touch-target justify-start text-left"
               >
-                ⏱️ Late in Zone (75%)
+                Late (75%)
               </button>
             </div>
           </div>
 
           {/* Route Sync Checkbox if sender has a route */}
           {hasSenderRoute && (
-            <label className="flex items-center gap-2 text-[11.5px] text-white/70 cursor-pointer pt-1">
+            <label className="ui-hint flex cursor-pointer items-center gap-2 pt-1">
               <input
                 type="checkbox"
                 checked={syncWithRoute}
@@ -431,7 +461,7 @@ export function EventInspector() {
         <button
           type="button"
           onClick={() => commands.removeEvent(event.id)}
-          className="touch-target w-full rounded-xl border border-red-400/40 bg-red-500/10 px-3 py-3 text-[13px] font-bold text-red-200"
+          className="ui-btn ui-btn-danger touch-target w-full"
         >
           Remove this puck action
         </button>

@@ -1,16 +1,11 @@
 // ============================================================================
 // WELCOME
 //
-// A coach's very first visit. Before this, PHormation opened straight onto a
-// rink of twelve players and a one-line hint - nothing said what the app was
-// for or where to start. This says it in three steps and offers the three
-// ways in: watch a finished play skate, pick a drill from the library, or
-// start drawing (where the step-by-step FirstRunHint takes over).
+// A coach's very first visit: clean Broadcast Dark Pro onboarding that lets
+// coaches launch straight into a live animated example, describe their own
+// drill in Drill Studio, or jump onto a blank rink.
 //
 // Shown once, ever: any choice (or Escape) writes `phicecraft.welcomeDone`.
-// Not shown to someone opening a shared play - they came to see that play -
-// nor under browser automation or unit tests, so the suites start on the rink as they
-// always have; `?welcome` forces it for a test or a demo.
 // ============================================================================
 
 import { useEffect, useRef, useState } from 'react';
@@ -18,6 +13,19 @@ import { useAppState, useCommands } from '@/hooks/useAppState';
 
 const FLAG_KEY = 'phicecraft.welcomeDone';
 const EXAMPLE_TEMPLATE = 'tpl-play-131-power-play';
+
+const QUICK_EXAMPLES = [
+  { id: 'tpl-pro-horseshoe-warmup', title: 'Horseshoe Warmup', meta: 'Full ice · Passing' },
+  { id: 'tpl-pro-d-to-d-stretch', title: 'D-to-D Stretch Breakout', meta: 'Full ice · Transition' },
+  { id: 'tpl-pro-3v3-mininet-compete', title: '3v3 Mini-Net Compete', meta: 'Half ice · ADM' },
+  { id: 'tpl-play-131-power-play', title: '1-3-1 Power Play', meta: 'Half ice · Special Teams' },
+] as const;
+
+const STEPS = [
+  { title: 'Set the players', detail: 'Drag players, or stamp a live play in 1 tap.' },
+  { title: 'Draw or describe', detail: 'Draw routes, or describe a drill in Drill Studio.' },
+  { title: 'Watch it skate', detail: 'Play in 2D or 3D, check timing, and share.' },
+];
 
 function shouldShow(): boolean {
   if (typeof window === 'undefined') return false;
@@ -40,12 +48,6 @@ function markDone(): void {
   }
 }
 
-const STEPS = [
-  { title: 'Set the players', detail: 'Drag players into place, or add your own.' },
-  { title: 'Draw the play', detail: 'Draw each skater’s route and connect passes and shots.' },
-  { title: 'Watch it skate', detail: 'Play it back, explain it to the team and share it by link.' },
-];
-
 export function WelcomeScreen() {
   const { dispatch } = useAppState();
   const commands = useCommands();
@@ -55,6 +57,12 @@ export function WelcomeScreen() {
   const close = () => {
     markDone();
     setOpen(false);
+  };
+
+  const watchTemplate = async (templateId: string) => {
+    close();
+    await commands.useTemplate(templateId);
+    commands.requestPlaybackStart();
   };
 
   useEffect(() => {
@@ -73,53 +81,74 @@ export function WelcomeScreen() {
 
   return (
     <div className="fixed inset-0 z-[200] flex items-center justify-center p-3 safe-x">
-      <div aria-hidden="true" className="absolute inset-0 bg-[#02080e]/80 backdrop-blur-sm" onClick={close} />
+      <div aria-hidden="true" className="absolute inset-0 bg-[#03070d]/80 backdrop-blur-md" onClick={close} />
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="welcome-title"
-        className="relative flex max-h-full w-full max-w-[460px] flex-col overflow-y-auto rounded-2xl border border-app-cyan/25 bg-[#071522] p-5 shadow-2xl landscape:max-w-[640px] landscape:max-h-[calc(100dvh-24px)]"
+        className="glass-pill relative flex max-h-full w-full max-w-[480px] flex-col overflow-y-auto rounded-2xl border border-slate-400/20 bg-[#08111d]/95 p-5 shadow-2xl landscape:max-w-[660px] landscape:max-h-[calc(100dvh-24px)]"
       >
         <div className="flex items-center gap-3">
-          <img src="/assets/ph-logo.webp" alt="" width={40} height={40} className="h-10 w-10 rounded-lg ring-1 ring-app-cyan/30" />
+          <img
+            src="/assets/ph-logo.webp"
+            alt=""
+            width={40}
+            height={40}
+            className="h-10 w-10 rounded-xl ring-1 ring-sky-400/30 shadow-[0_0_16px_rgba(56,189,248,0.2)]"
+          />
           <div className="min-w-0">
-            <h2 id="welcome-title" className="text-[19px] font-black leading-tight text-white">
-              Welcome to PH<span className="text-app-cyan">ORMATION</span>
+            <h2 id="welcome-title" className="ui-title text-[20px]">
+              Welcome to PH<span className="text-sky-400">ORMATION</span>
             </h2>
-            <p className="text-[13px] leading-snug text-white/60">Draw a hockey play, watch it skate, share it with your team.</p>
+            <p className="ui-hint text-[13px]">
+              Smart hockey drills that animate in 2D &amp; 3D — built for rinkside mobile and desktop.
+            </p>
           </div>
         </div>
 
-        <ol className="mt-4 grid gap-2 landscape:grid-cols-3">
+        <ol className="mt-3.5 grid gap-2 landscape:grid-cols-3">
           {STEPS.map((step, index) => (
-            <li key={step.title} className="flex gap-3 rounded-xl border border-white/10 bg-white/[0.04] p-2.5 landscape:flex-col landscape:gap-1.5">
+            <li key={step.title} className="ui-card flex gap-2.5 rounded-xl p-2.5 landscape:flex-col landscape:gap-1">
               <span
                 aria-hidden="true"
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-app-cyan/15 text-[15px] font-black text-app-cyan"
+                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-sky-400/15 font-mono text-[13px] font-bold text-sky-300"
               >
                 {index + 1}
               </span>
               <div className="min-w-0">
-                <p className="text-[13.5px] font-black text-app-text">
+                <p className="ui-subtitle text-[13px]">
                   <span className="sr-only">Step {index + 1}: </span>
                   {step.title}
                 </p>
-                <p className="text-[12px] leading-snug text-white/55">{step.detail}</p>
+                <p className="ui-hint text-[12px]">{step.detail}</p>
               </div>
             </li>
           ))}
         </ol>
 
-        <div className="mt-4 flex flex-col gap-2 landscape:flex-row">
+        <div className="mt-3.5">
+          <p className="ui-label mb-1.5">Tap an example to watch it skate</p>
+          <div className="grid grid-cols-2 gap-2">
+            {QUICK_EXAMPLES.map(example => (
+              <button
+                key={example.id}
+                type="button"
+                onClick={() => void watchTemplate(example.id)}
+                className="ui-card touch-target flex flex-col items-start gap-0.5 p-2.5 text-left transition-all hover:border-sky-400/35 hover:bg-slate-800/75"
+              >
+                <span className="text-[13px] font-bold text-white">{example.title}</span>
+                <span className="text-[11.5px] text-slate-400">{example.meta}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="mt-3.5 grid grid-cols-2 gap-2">
           <button
             ref={primary}
             type="button"
-            onClick={async () => {
-              close();
-              await commands.useTemplate(EXAMPLE_TEMPLATE);
-              commands.requestPlaybackStart();
-            }}
-            className="touch-target flex-1 rounded-xl bg-app-cyan px-4 text-[14px] font-black text-[#041019] shadow hover:bg-cyan-300"
+            onClick={() => void watchTemplate(EXAMPLE_TEMPLATE)}
+            className="ui-btn ui-btn-primary touch-target text-[13.5px]"
           >
             ▶ Watch an example
           </button>
@@ -127,25 +156,36 @@ export function WelcomeScreen() {
             type="button"
             onClick={() => {
               close();
+              dispatch({ type: 'OPEN_SHEET', sheet: 'drill-studio' });
+            }}
+            className="ui-btn touch-target text-[13.5px]"
+          >
+            ✦ Drill Studio
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              close();
               dispatch({ type: 'OPEN_SHEET', sheet: 'library' });
             }}
-            className="touch-target flex-1 rounded-xl border border-app-cyan/40 bg-app-cyan/10 px-4 text-[14px] font-bold text-app-cyan hover:bg-app-cyan/20"
+            className="ui-btn touch-target text-[13.5px]"
           >
-            Browse the drill library
+            Browse the playbook
           </button>
           <button
             type="button"
             onClick={close}
-            className="touch-target flex-1 rounded-xl border border-white/15 bg-white/5 px-4 text-[14px] font-bold text-app-text hover:bg-white/10"
+            className="ui-btn touch-target text-[13.5px]"
           >
             Start drawing
           </button>
         </div>
-        <p className="mt-3 text-center text-[11.5px] text-white/40">
+
+        <p className="mt-3 text-center text-[11.5px] text-slate-400">
           Your plays stay on this device.{' '}
-          <a href="/privacy.html" target="_blank" rel="noopener" className="underline hover:text-app-cyan">Privacy</a>
+          <a href="/privacy.html" target="_blank" rel="noopener" className="underline hover:text-sky-300">Privacy</a>
           {' · '}
-          <a href="/terms.html" target="_blank" rel="noopener" className="underline hover:text-app-cyan">Terms</a>
+          <a href="/terms.html" target="_blank" rel="noopener" className="underline hover:text-sky-300">Terms</a>
         </p>
       </div>
     </div>

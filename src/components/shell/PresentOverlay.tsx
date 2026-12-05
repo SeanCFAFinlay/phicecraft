@@ -30,15 +30,15 @@ const PRESENT_SPEEDS = [0.25, 0.5, 1];
 const CAPTION_ROOM_PX = 150;
 
 const button =
-  'flex min-h-[56px] min-w-[56px] items-center justify-center rounded-2xl border border-app-border bg-white/5 px-3 text-[15px] font-bold text-app-text hover:bg-white/10 disabled:opacity-40';
-const toggled = 'border-app-cyan bg-app-cyan/20 text-app-cyan';
+  'flex min-h-[56px] min-w-[56px] items-center justify-center rounded-2xl border border-slate-400/15 bg-slate-800/65 px-3.5 text-[15px] font-bold text-slate-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition-all hover:border-slate-300/30 hover:bg-slate-700/80 hover:text-white active:scale-[0.98] disabled:opacity-40';
+const toggled = 'border-sky-400/50 bg-sky-400/20 text-sky-200 shadow-[0_0_16px_rgba(56,189,248,0.18)]';
 
 export function PresentOverlay() {
   const { state } = useAppState();
   const commands = useCommands();
   const { camera, playback } = useEditorRuntime();
   const snapshot = usePlaybackSnapshot(playback);
-  const { story, current, timeSeconds, goToStep } = useDrillSteps();
+  const { story, current, goToStep } = useDrillSteps();
 
   const isPlaying = state.playback.isPlaying;
   const progress = snapshot.progressPercent / 100;
@@ -63,20 +63,35 @@ export function PresentOverlay() {
   // Frame the play on the way in - on an upright tablet or phone, looking up
   // the ice toward the net being attacked so the play fills the screen - and
   // give the coach's own view back on the way out.
+  // Wait for the full-screen canvas ResizeObserver to settle before framing,
+  // otherwise Build mode's smaller viewport shifts the rink off-center.
   useEffect(() => {
     const saved = camera.camera;
-    const { viewport } = camera.getSnapshot();
-    const flat = (saved.tilt ?? 0) === 0;
-    if (flat && viewport.height > viewport.width * 1.15) {
-      const rotation = actionFrame(state.drill).attackedNet === 'right' ? -Math.PI / 2 : Math.PI / 2;
-      camera.setCamera({ ...saved, rotation });
-    }
-    camera.frameRegion(actionBounds(state.drill));
-    // Leave the top of the screen for the step caption: shrink about the
-    // bottom edge so the play slides down out from under it.
-    const after = camera.getSnapshot().viewport;
-    camera.zoomAt(Math.max(0.7, (after.height - CAPTION_ROOM_PX) / after.height), { x: after.width / 2, y: after.height });
-    return () => camera.setCamera(saved);
+    const drill = state.drill;
+    let cancelled = false;
+
+    const frameNow = () => {
+      if (cancelled) return;
+      const { viewport } = camera.getSnapshot();
+      const flat = (saved.tilt ?? 0) === 0;
+      if (flat && viewport.height > viewport.width * 1.15) {
+        const rotation = actionFrame(drill).attackedNet === 'right' ? -Math.PI / 2 : Math.PI / 2;
+        camera.setCamera({ ...saved, rotation });
+      }
+      camera.frameRegion(actionBounds(drill));
+      // Leave the top of the screen for the step caption: shrink about the
+      // bottom edge so the play slides down out from under it.
+      const after = camera.getSnapshot().viewport;
+      camera.zoomAt(Math.max(0.7, (after.height - CAPTION_ROOM_PX) / after.height), { x: after.width / 2, y: after.height });
+    };
+
+    frameNow();
+    const rafId = requestAnimationFrame(frameNow);
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(rafId);
+      camera.setCamera(saved);
+    };
     // Once per visit to Present: re-framing mid-presentation would fight the coach.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -114,14 +129,22 @@ export function PresentOverlay() {
     setLoopStep(value => (value === null ? current?.number ?? null : null));
   }, [current]);
 
-  // Loop: when the looped step runs out, jump back to its start.
+  // Loop: when the looped step runs out, jump back to its start directly from
+  // the exact frame clock (not 1%-quantized React state, which can overshoot).
   const looped = steps.find(step => step.number === loopStep) ?? null;
   useEffect(() => {
     if (!looped || !isPlaying) return;
     const isLast = looped === steps.at(-1);
     const end = isLast ? story.durationSeconds * 0.97 : looped.endSeconds - 0.05;
-    if (timeSeconds >= end || timeSeconds < looped.startSeconds - 0.3) goToStep(looped);
-  }, [goToStep, isPlaying, looped, steps, story.durationSeconds, timeSeconds]);
+    const check = () => {
+      const frame = playback.getFrame();
+      const duration = frame.durationSeconds > 0 ? frame.durationSeconds : story.durationSeconds;
+      const t = frame.progress * duration;
+      if (t >= end || t < looped.startSeconds - 0.3) goToStep(looped);
+    };
+    check();
+    return playback.subscribeToFrames(check);
+  }, [goToStep, isPlaying, looped, playback, steps, story.durationSeconds]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -163,19 +186,20 @@ export function PresentOverlay() {
           className="safe-x pointer-events-none absolute inset-x-0 top-0 flex justify-center p-3"
           aria-live="polite"
         >
-          <div className="max-w-3xl rounded-2xl border border-white/15 bg-slate-950/85 px-5 py-3 text-center text-white shadow-2xl backdrop-blur">
-            <p className="text-[13px] font-black uppercase tracking-[0.2em] text-cyan-300">
+          <div className="glass-pill relative max-w-3xl overflow-hidden rounded-2xl px-6 py-3.5 text-center text-white">
+            <div className="pointer-events-none absolute inset-x-10 top-0 h-[2px] bg-gradient-to-r from-transparent via-sky-400/70 to-transparent" />
+            <p className="font-mono text-[12px] font-bold uppercase tracking-[0.2em] text-sky-300">
               Step {current.number} of {steps.length}
               {loopStep === current.number && ' · looping'}
             </p>
-            <p className="mt-0.5 text-[22px] font-black leading-tight sm:text-[28px]">{current.title}</p>
-            <p className="mt-1 text-[15px] leading-snug text-slate-200 sm:text-[18px]">{current.detail}</p>
+            <p className="mt-1 text-[22px] font-extrabold tracking-tight leading-tight text-white sm:text-[28px]">{current.title}</p>
+            <p className="mt-1 text-[15px] leading-snug text-slate-300 sm:text-[17px]">{current.detail}</p>
           </div>
         </div>
       )}
 
       <div
-        className={`app-chrome safe-bottom safe-x absolute inset-x-0 bottom-0 flex flex-col gap-2 border-t border-app-border bg-[#0c1825]/95 px-3 py-2 transition-opacity duration-300 ${
+        className={`app-chrome glass-bar safe-bottom safe-x absolute inset-x-0 bottom-0 flex flex-col gap-2.5 border-t border-slate-400/15 px-3.5 py-2.5 transition-opacity duration-300 ${
           visible ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
         }`}
         onPointerMove={event => event.stopPropagation()}
@@ -197,10 +221,10 @@ export function PresentOverlay() {
                   }}
                   aria-label={`Go to step ${step.number}: ${step.title}`}
                   aria-current={current?.number === step.number ? 'step' : undefined}
-                  className={`flex h-11 min-w-[44px] items-center justify-center rounded-xl px-3 text-[15px] font-black ${
+                  className={`flex h-11 min-w-[44px] items-center justify-center rounded-xl px-3 font-mono text-[14px] font-bold transition-all ${
                     current?.number === step.number
-                      ? 'bg-app-cyan text-[#03121c]'
-                      : 'bg-white/10 text-app-text hover:bg-white/20'
+                      ? 'bg-gradient-to-b from-sky-400 to-sky-500 text-slate-950 shadow-[0_4px_14px_rgba(56,189,248,0.3)]'
+                      : 'border border-slate-400/15 bg-slate-800/60 text-slate-200 hover:bg-slate-700/80 hover:text-white'
                   }`}
                 >
                   {step.number}
@@ -228,8 +252,10 @@ export function PresentOverlay() {
             type="button"
             onClick={togglePlay}
             aria-label={isPlaying ? 'Pause playback' : 'Start playback'}
-            className={`flex h-16 w-16 items-center justify-center rounded-full border-2 ${
-              isPlaying ? 'border-red-500 bg-red-500 text-white' : 'border-cyan-500 bg-cyan-500 text-[#03121c]'
+            className={`flex h-16 w-16 items-center justify-center rounded-full border transition-all active:scale-95 ${
+              isPlaying
+                ? 'border-red-400/50 bg-gradient-to-b from-red-500 to-red-600 text-white shadow-[0_6px_20px_rgba(239,68,68,0.35)]'
+                : 'border-sky-300/50 bg-gradient-to-b from-sky-400 to-sky-500 text-slate-950 shadow-[0_6px_20px_rgba(56,189,248,0.35)]'
             }`}
           >
             {isPlaying ? <PauseIcon size={26} /> : <PlayIcon size={26} />}

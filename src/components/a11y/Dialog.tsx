@@ -61,9 +61,9 @@ export function Dialog({
         aria-labelledby={titleId}
         aria-describedby={description ? descriptionId : undefined}
         tabIndex={-1}
-        className="sheet-enter safe-bottom max-h-[86dvh] w-full overflow-y-auto rounded-t-2xl border border-app-border bg-app-surface p-5 shadow-2xl sm:max-w-md sm:rounded-2xl"
+        className="sheet-enter safe-bottom max-h-[86dvh] w-full overflow-y-auto rounded-t-2xl border border-slate-400/20 bg-[#0a1320]/98 p-5 shadow-[0_24px_64px_rgba(0,0,0,0.75)] backdrop-blur-2xl sm:max-w-md sm:rounded-2xl"
       >
-        <h2 id={titleId} className="text-base font-black text-app-text">
+        <h2 id={titleId} className="ui-title">
           {title}
         </h2>
 

@@ -16,7 +16,7 @@
 // in localStorage - so a coach who already knows the tools never sees it again.
 // ============================================================================
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useAppState, useCommands } from '@/hooks/useAppState';
 import { useResponsive } from '@/ui/useResponsive';
 
@@ -57,7 +57,18 @@ function stageFor(drill: {
   return null;
 }
 
-export function FirstRunHint() {
+export function FirstRunHint({
+  inline = false,
+  fallback = null,
+  rowClassName = '',
+}: {
+  /** Render as a row's content (bottom tray) instead of floating over the rink. */
+  inline?: boolean;
+  /** What to show instead when there is no hint to give. */
+  fallback?: ReactNode;
+  /** Extra classes for the inline row (a phone gives it its own height and border). */
+  rowClassName?: string;
+} = {}) {
   const { state, dispatch } = useAppState();
   const commands = useCommands();
   const { isCompactLandscape, isPhone } = useResponsive();
@@ -74,12 +85,12 @@ export function FirstRunHint() {
     setDone(true);
   }, [done, stage]);
 
-  if (state.ui.mode !== 'build') return null;
-  if (isCompactLandscape) return null;
-  if (state.pendingAction.kind !== 'none') return null;
-  if (state.ui.currentTool !== 'move') return null;
-  if (state.ui.activeToast !== null) return null;
-  if (stage === null) return null;
+  if (state.ui.mode !== 'build') return <>{fallback}</>;
+  if (isCompactLandscape) return <>{fallback}</>;
+  if (state.pendingAction.kind !== 'none') return <>{fallback}</>;
+  if (state.ui.currentTool !== 'move') return <>{fallback}</>;
+  if (!inline && state.ui.activeToast !== null) return <>{fallback}</>;
+  if (stage === null) return <>{fallback}</>;
 
   const dismiss = () => {
     writeDone();
@@ -87,14 +98,16 @@ export function FirstRunHint() {
   };
 
   return (
-    <div className={`pointer-events-none absolute left-1/2 -translate-x-1/2 z-30 ${
-      // On a phone the top of the rink is where the zone's players stand.
-      isPhone ? 'bottom-14' : 'top-14 xl:top-2'
-    } flex w-full max-w-[min(580px,94vw)] justify-center px-2`}>
+    <div className={inline
+      // In the bottom tray, under the rink: the hint never covers the ice.
+      ? `flex w-full items-center ${rowClassName || 'h-full'}`
+      : `pointer-events-none absolute left-1/2 -translate-x-1/2 z-30 ${
+          isPhone ? 'bottom-14' : 'top-14 xl:top-2'
+        } flex w-full max-w-[min(580px,94vw)] justify-center px-2`}>
       <div
         role="status"
         aria-live="polite"
-        className="rink-chip pointer-events-auto flex w-full items-center justify-between gap-2 rounded-xl px-3 py-1.5">
+        className={`pointer-events-auto flex w-full items-center justify-between gap-2 ${inline ? '' : 'rink-chip rounded-xl px-3 py-1.5'}`}>
         <div className="min-w-0 flex-1 text-[12.5px] font-medium leading-snug text-white/85">
           {MESSAGE[stage]}
         </div>
@@ -105,7 +118,7 @@ export function FirstRunHint() {
               await commands.useTemplate('tpl-play-131-power-play');
               dismiss();
             }}
-            className="touch-target inline-flex items-center rounded-lg border border-white/10 bg-white/[0.05] px-2.5 py-0.5 text-[12px] font-semibold text-white/90 hover:bg-white/[0.1] transition-colors"
+            className="touch-target inline-flex items-center rounded-xl border border-sky-400/30 bg-sky-400/15 px-3 py-0.5 text-[12px] font-semibold text-sky-200 hover:bg-sky-400/25 hover:text-white transition-all"
           >
             See an example
           </button>
@@ -115,7 +128,7 @@ export function FirstRunHint() {
               dispatch({ type: 'OPEN_SHEET', sheet: 'library' });
               dismiss();
             }}
-            className="touch-target hidden md:inline-flex items-center rounded-lg border border-white/10 bg-white/[0.05] px-2.5 py-0.5 text-[12px] font-semibold text-white/90 hover:bg-white/[0.1] transition-colors"
+            className="touch-target hidden md:inline-flex items-center rounded-xl border border-slate-400/15 bg-slate-800/60 px-3 py-0.5 text-[12px] font-semibold text-slate-200 hover:bg-slate-700/75 hover:text-white transition-all"
           >
             Browse drills
           </button>
@@ -123,7 +136,7 @@ export function FirstRunHint() {
             type="button"
             onClick={dismiss}
             aria-label="Dismiss hint"
-            className="touch-target flex items-center justify-center rounded-lg px-2 py-0.5 text-white/60 hover:bg-white/[0.08] hover:text-white"
+            className="touch-target flex items-center justify-center rounded-xl px-2 py-0.5 text-slate-400 hover:bg-white/[0.08] hover:text-white transition-colors"
           >
             <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>
           </button>

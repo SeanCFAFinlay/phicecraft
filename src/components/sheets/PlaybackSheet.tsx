@@ -54,7 +54,7 @@ export function PlaybackSheet() {
             type="button"
             onClick={commands.resetPlayback}
             aria-label="⏮ Reset"
-            className="touch-target flex flex-1 items-center justify-center gap-1 rounded-xl border border-app-border bg-white/5 px-3 py-2 text-[13px] font-bold"
+            className="ui-btn touch-target flex-1"
           >
             <StepBackIcon size={14} />
             Reset
@@ -65,7 +65,7 @@ export function PlaybackSheet() {
               state.playback.isPlaying ? commands.stopPlayback() : commands.requestPlaybackStart()
             }
             aria-label={state.playback.isPlaying ? '❚❚ Pause' : '▶ Play'}
-            className="touch-target flex flex-1 items-center justify-center gap-1 rounded-xl border-2 border-cyan-500 bg-cyan-500 px-3 py-2 text-[13px] font-bold text-[#03121c]"
+            className="ui-btn ui-btn-primary touch-target flex-1"
           >
             {state.playback.isPlaying ? <PauseIcon size={14} /> : <PlayIcon size={14} />}
             {state.playback.isPlaying ? 'Pause' : 'Play'}
@@ -74,7 +74,7 @@ export function PlaybackSheet() {
             type="button"
             onClick={commands.stepPlayback}
             aria-label="⏭ Step"
-            className="touch-target flex flex-1 items-center justify-center gap-1 rounded-xl border border-app-border bg-white/5 px-3 py-2 text-[13px] font-bold"
+            className="ui-btn touch-target flex-1"
           >
             <StepForwardIcon size={14} />
             Step
@@ -107,7 +107,7 @@ export function PlaybackSheet() {
           {issues.slice(0, 8).map((issue, index) => (
             <SheetItem
               key={`${issue.message}-${index}`}
-              icon={issue.severity === 'error' ? '⛔' : '⚠️'}
+              icon={<span className="font-bold" aria-hidden="true">!</span>}
               label={issue.message}
               tone={issue.severity === 'error' ? 'danger' : 'default'}
               onClick={() => {

@@ -208,7 +208,25 @@ export function drawDynamicLayer(ctx: CanvasRenderingContext2D, input: DynamicLa
     drawGhostTrails(ctx, input.ghostTrails, players);
   }
 
-  drawSkatePaths(ctx, drill.skatePaths);
+  const jerseys = {
+    home: jerseyColor('home', drill.settings),
+    away: jerseyColor('away', drill.settings),
+  };
+
+  const renderedPaths = input.draggedRouteHandle
+    ? drill.skatePaths.map(path =>
+        path.id === input.draggedRouteHandle!.pathId || input.selectedPlayerId === path.ownerId
+          ? {
+              ...path,
+              points: path.points.map((p, idx) =>
+                idx === input.draggedRouteHandle!.index ? input.draggedRouteHandle!.point : p
+              ),
+              legs: undefined,
+            }
+          : path
+      )
+    : drill.skatePaths;
+  drawSkatePaths(ctx, renderedPaths, jerseys);
 
   if (input.transientRoute && input.transientRoute.points.length >= 2) {
     const owner = drill.players.find(player => player.id === input.transientRoute!.ownerId);
@@ -220,13 +238,37 @@ export function drawDynamicLayer(ctx: CanvasRenderingContext2D, input: DynamicLa
     const endpoints = getCompiledEventEndpoints(compiled, compiledEvent);
     let from = endpoints.from;
     let to = endpoints.to;
+    let waypoints = compiledEvent.source.waypoints;
     if (input.draggedEventHandle && input.draggedEventHandle.eventId === compiledEvent.source.id) {
       if (input.draggedEventHandle.part === 'end') to = input.draggedEventHandle.point;
       if (input.draggedEventHandle.part === 'start') from = input.draggedEventHandle.point;
+      if (input.draggedEventHandle.part === 'waypoint' && waypoints) {
+        waypoints = waypoints.map((w, idx) =>
+          idx === input.draggedEventHandle!.index ? input.draggedEventHandle!.point : w
+        );
+      }
     }
-    return { ...compiledEvent.source, fromPoint: from, toPoint: to };
+    return { ...compiledEvent.source, fromPoint: from, toPoint: to, waypoints };
   });
-  drawEvents(ctx, renderedEvents, input.selectedEventId);
+
+  const playbackActive = input.isPlaying || scrubbing;
+  let activeEventId: ID | null = null;
+  const completedEventIds = new Set<ID>();
+  if (playbackActive) {
+    const tSec = input.progress * compiled.durationSeconds;
+    for (const ev of compiled.events) {
+      if (tSec >= ev.departureSeconds - 0.15 && tSec <= ev.arrivalSeconds + 0.2) {
+        activeEventId = ev.source.id;
+      } else if (tSec > ev.arrivalSeconds + 0.2) {
+        completedEventIds.add(ev.source.id);
+      }
+    }
+  }
+  drawEvents(ctx, renderedEvents, input.selectedEventId, {
+    isPlaybackActive: playbackActive,
+    activeEventId,
+    completedEventIds,
+  });
 
   if (input.dragPreview) {
     drawDragPreview(

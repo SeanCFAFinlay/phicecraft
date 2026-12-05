@@ -32,7 +32,7 @@ describe('WelcomeScreen', () => {
     expect(dialog).toBeInTheDocument();
     expect(screen.getAllByRole('listitem')).toHaveLength(3);
     expect(screen.getByRole('button', { name: /watch an example/i })).toHaveFocus();
-    expect(screen.getByRole('button', { name: /browse the drill library/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /browse the playbook/i })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /start drawing/i }));
     expect(screen.queryByRole('dialog', { name: /welcome to/i })).toBeNull();

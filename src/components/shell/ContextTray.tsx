@@ -28,6 +28,8 @@ import { PuckActionButtons } from './PuckActions';
 import { usePuckActions } from '@/hooks/usePuckActions';
 import { ToolDock } from './ToolDock';
 import { PuckIcon } from '@/ui/icons';
+import { ActionChip } from './RinkChips';
+import { FirstRunHint } from './FirstRunHint';
 
 export function ContextTray() {
   const { state } = useAppState();
@@ -35,6 +37,7 @@ export function ContextTray() {
   const hold = useHoldProgress();
   const { isPhone, isCompactLandscape, isTouch } = useResponsive();
   const { carrier } = usePuckActions();
+  const actionPending = state.pendingAction.kind !== 'none' || state.ui.currentTool !== 'move';
 
   const playerId = state.selection.selectedPlayerId;
   const eventId = state.selection.selectedEventId;
@@ -66,6 +69,9 @@ export function ContextTray() {
   // (below); everywhere else it is the stacked row this component is named
   // for.
   const showSelection = hasSelection && !isCompactLandscape;
+  // The armed action's instruction (Pass from #11 ..., Cancel) takes the same
+  // row, so it sits under the rink instead of over the ice being tapped.
+  const showAction = actionPending && !isCompactLandscape && state.ui.mode === 'build';
   // On tablets and desktops the row is always there, showing a short hint
   // when nothing is selected. Adding and removing it resized the rink, and
   // the camera re-fit the ice under the cursor on every click. Phones keep
@@ -76,22 +82,37 @@ export function ContextTray() {
 
   return (
     <div className="shrink-0">
-      {keepRow && !showSelection && (
-        <div
-          className="flex h-[var(--tool-dock-height)] items-center gap-2 overflow-hidden border-t border-app-border bg-[#0c1825] px-3 text-[12.5px] text-white/50"
-        >
-          <span className="truncate">
-            {state.pendingAction.kind !== 'none' || state.ui.currentTool !== 'move'
-              ? 'Follow the instruction at the top of the rink, or press Esc to cancel.'
-              : `${pointerVerb} a player to select it. Drag a player to draw where they skate. Drag the puck carrier to a teammate to pass.`}
-          </span>
+      {showAction && (
+        <div className="flex h-[var(--tool-dock-height)] items-center overflow-hidden border-t border-slate-400/15 bg-[#09111c] px-3">
+          <ActionChip inline />
         </div>
       )}
-      {showSelection && (
+      {!showAction && keepRow && !showSelection && (
+        <div className="flex h-10 items-center gap-2 overflow-hidden border-t border-slate-400/15 bg-[#09111c]/95 px-3">
+          <FirstRunHint
+            inline
+            fallback={
+              <span className="truncate text-[12px] font-medium text-slate-400">
+                {`${pointerVerb} a player to select it. Drag a player to draw where they skate. Drag the puck carrier to a teammate to pass.`}
+              </span>
+            }
+          />
+        </div>
+      )}
+      {/* A phone keeps no idle row, except while the first-run hint has
+          something to say: then it gets its own row rather than covering a
+          goalie at either end of the ice. */}
+      {!showAction && !keepRow && !hasSelection && !isCompactLandscape && state.ui.mode === 'build' && (
+        <FirstRunHint
+          inline
+          rowClassName="h-[var(--tool-dock-height)] border-t border-slate-400/15 bg-[#09111c] px-3"
+        />
+      )}
+      {!showAction && showSelection && (
         <div
           role="group"
           aria-label="Selection"
-          className="flex h-[var(--tool-dock-height)] items-center gap-2 overflow-x-auto scrollbar-hide border-t border-app-border bg-[#0c1825] px-2.5"
+          className="flex h-[var(--tool-dock-height)] items-center gap-2 overflow-x-auto scrollbar-hide border-t border-slate-400/15 bg-[#0a1320] px-3"
         >
           <span className="truncate pr-1 text-[13px] font-semibold text-white">
             {player

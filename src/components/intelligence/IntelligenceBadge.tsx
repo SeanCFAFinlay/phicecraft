@@ -2,7 +2,7 @@
 // INTELLIGENCE BADGE
 //
 // Floating actionable badge on the ice canvas indicating tactical health.
-// Clicking toggles the Coaching Intelligence drawer.
+// Clicking toggles the Play check drawer.
 // ============================================================================
 
 import { useState, useEffect } from 'react';
@@ -29,13 +29,9 @@ export function IntelligenceBadge({
 
     const runValidation = async () => {
       try {
-        const [{ migrateV2ToV3 }, { validateDrillIntelligence }] = await Promise.all([
-          import('@/domain/v3/migrateV2ToV3'),
-          import('@/domain/validation/coachIntelligence'),
-        ]);
+        const { getCachedDrillIntelligence } = await import('./intelligenceCache');
         if (cancelled) return;
-        const v3 = migrateV2ToV3(state.drill);
-        const rep = validateDrillIntelligence(v3);
+        const { report: rep } = getCachedDrillIntelligence(state.drill, state.documentRevision);
         if (!cancelled) {
           setReport(rep);
         }
@@ -71,8 +67,9 @@ export function IntelligenceBadge({
         clearTimeout(timer);
       };
     }
-  }, [state.drill]);
+  }, [state.drill, state.documentRevision]);
 
+  const hasErrors = report !== null && report.errorCount > 0;
   const hasIssues = report !== null && report.issues.length > 0;
   const issueCount = report ? report.issues.length : 0;
 
@@ -80,19 +77,24 @@ export function IntelligenceBadge({
     <button
       type="button"
       onClick={onToggle}
-      aria-label="Toggle coaching intelligence"
+      aria-label="Toggle play check"
       aria-expanded={isOpen}
-      className={`touch-target absolute right-2.5 bottom-2.5 sm:right-3 sm:bottom-3 z-20 flex h-9 sm:h-8 items-center gap-1.5 rounded-full border ${isCompact ? 'px-2.5' : 'px-3'} py-1 text-[12px] font-semibold shadow-md transition-colors ${
+      className={`glass-pill touch-target absolute right-3 bottom-3 z-20 flex h-9 sm:h-8 items-center gap-2 rounded-full ${isCompact ? 'px-2.5' : 'px-3.5'} py-1 text-[12px] font-semibold transition-all hover:brightness-110 active:scale-95 ${
         isOpen
-          ? 'border-white/30 bg-[#13222f] text-white'
-          : hasIssues
-            ? 'border-amber-400/40 bg-[#0d1924]/95 text-amber-200 hover:bg-[#13222f]'
-            : 'border-white/10 bg-[#0d1924]/90 text-white/70 hover:bg-[#13222f] hover:text-white'
+          ? 'border-sky-400/50 text-white'
+          : hasErrors
+            ? 'border-red-400/50 text-red-200'
+            : hasIssues
+              ? 'border-amber-400/45 text-amber-200'
+              : 'text-slate-200/90 hover:text-white'
       }`}
     >
-      <span className={`h-2 w-2 shrink-0 rounded-full ${hasIssues ? 'bg-amber-400' : 'bg-emerald-400'} ${hasIssues && !prefersReducedMotion ? 'animate-pulse' : ''}`} aria-hidden="true" />
+      <span
+        className={`h-2 w-2 shrink-0 rounded-full ${hasErrors ? 'bg-red-400' : hasIssues ? 'bg-amber-400' : 'bg-emerald-400'} ${hasIssues && !prefersReducedMotion ? 'animate-pulse' : ''}`}
+        aria-hidden="true"
+      />
       {isCompact ? (
-        <span>{hasIssues ? issueCount : 'OK'}</span>
+        <span>{hasIssues ? `Check: ${issueCount}` : 'Check: OK'}</span>
       ) : (
         <span>
           {hasIssues

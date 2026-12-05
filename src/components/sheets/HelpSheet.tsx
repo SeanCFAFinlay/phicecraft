@@ -27,22 +27,20 @@ export function HelpSheet() {
     <Sheet
       open={open}
       title="How to use PHormation"
-      description="Everything is available from Select at any time; the workflow steps are only a guide."
+      description="Everything is available from Move at any time; the workflow steps are only a guide."
       onClose={() => dispatch({ type: 'CLOSE_SHEET' })}
     >
       <ul className="selectable space-y-1 px-2 py-1">
         {entries.map(entry => (
           <li key={entry.text} className="flex items-start gap-3 rounded-xl px-2 py-2.5">
-            <span className="w-6 shrink-0 text-center text-[17px]" aria-hidden="true">
-              {entry.icon}
-            </span>
+            <span className="mt-[9px] h-1.5 w-1.5 shrink-0 rounded-full bg-app-cyan/70" aria-hidden="true" />
             <span className="text-[14px] leading-relaxed text-white/80">{entry.text}</span>
           </li>
         ))}
       </ul>
 
       <div className="selectable px-4 pb-4 pt-2">
-        <h3 className="text-[11px] font-black uppercase tracking-wider text-app-cyan/80">Keyboard</h3>
+        <h3 className="ui-label text-app-cyan/80">Keyboard</h3>
         <dl className="mt-2 space-y-1.5 text-[13px] text-white/70">
           <div className="flex gap-3">
             <dt className="w-24 shrink-0 font-bold text-white/50">Escape</dt>
@@ -68,26 +66,6 @@ export function HelpSheet() {
         </p>
       </div>
 
-      <div className="mx-4 mb-4 mt-2 flex items-center gap-3 rounded-2xl border border-app-border bg-white/[0.03] p-3 shadow-inner">
-        <img
-          src="/assets/ph-logo-badge.webp"
-          alt=""
-          width={44}
-          height={44}
-          className="h-11 w-11 shrink-0 rounded-xl object-contain ring-1 ring-app-cyan/30"
-        />
-        <div className="min-w-0 flex-1">
-          <div className="text-[13px] font-black tracking-wide text-white">
-            PHormation: Hockey Practice
-          </div>
-          <div className="text-[10.5px] font-bold text-app-cyan">
-            Train · Play · Improve
-          </div>
-          <div className="text-[10px] text-white/50">
-            Professional hockey drill and practice diagram system
-          </div>
-        </div>
-      </div>
     </Sheet>
   );
 }

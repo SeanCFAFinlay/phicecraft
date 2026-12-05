@@ -62,47 +62,32 @@ export function PrintPreviewModal({ onClose }: PrintPreviewModalProps) {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="flex max-h-[95vh] w-full max-w-4xl flex-col rounded-2xl border border-cyan-500/30 bg-[#07131e] shadow-2xl overflow-hidden">
+      <div className="flex max-h-[95vh] w-full max-w-4xl flex-col rounded-2xl border border-app-border bg-[rgba(5,14,24,0.98)] shadow-2xl overflow-hidden">
         {/* Top Control Bar (Hidden on print) */}
-        <div className="no-print flex flex-wrap items-center justify-between gap-3 border-b border-white/10 bg-[#091827] px-4 py-3 sm:px-6">
-          <div className="flex items-center gap-3">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-cyan-500/20 text-[18px]">
-              🖨️
-            </span>
-            <div>
-              <h2 className="text-sm sm:text-base font-extrabold text-white">
-                Print & Bench Card Preview
-              </h2>
-              <p className="text-[11px] text-white/60">
-                Live preview of your rink diagram, coaching cues, and setup instructions
-              </p>
-            </div>
+        <div className="no-print flex flex-wrap items-center justify-between gap-3 border-b border-app-border px-4 py-3 sm:px-6">
+          <div>
+            <h2 className="ui-title">Print preview</h2>
+            <p className="ui-hint">Rink diagram, coaching cues and setup, as it will print</p>
           </div>
 
           <div className="flex items-center gap-2">
             {/* Layout Mode Selector */}
-            <div className="flex rounded-lg border border-white/15 bg-black/30 p-0.5">
+            <div className="flex gap-1">
               <button
                 type="button"
                 onClick={() => setLayout('card')}
-                className={`rounded-md px-2.5 py-1 text-xs font-bold transition-all ${
-                  layout === 'card'
-                    ? 'bg-app-cyan text-[#041019] shadow-sm'
-                    : 'text-white/70 hover:text-white'
-                }`}
+                aria-pressed={layout === 'card'}
+                className="ui-chip"
               >
-                ✂ Bench Pocket Card
+                Bench card
               </button>
               <button
                 type="button"
                 onClick={() => setLayout('sheet')}
-                className={`rounded-md px-2.5 py-1 text-xs font-bold transition-all ${
-                  layout === 'sheet'
-                    ? 'bg-app-cyan text-[#041019] shadow-sm'
-                    : 'text-white/70 hover:text-white'
-                }`}
+                aria-pressed={layout === 'sheet'}
+                className="ui-chip"
               >
-                📋 Full Drill Sheet
+                Full sheet
               </button>
             </div>
 
@@ -111,29 +96,27 @@ export function PrintPreviewModal({ onClose }: PrintPreviewModalProps) {
               type="button"
               onClick={handlePrint}
               aria-label="Print or save as PDF"
-              className="touch-target flex items-center gap-1.5 rounded-lg bg-app-cyan px-3 py-1.5 text-xs font-black text-[#041019] hover:bg-cyan-300 shadow-md transition-all"
+              className="ui-btn ui-btn-primary touch-target"
             >
-              <span>🖨️</span>
-              <span>Print / PDF</span>
+              Print / PDF
             </button>
 
             <button
               type="button"
               onClick={handleSaveImage}
               aria-label="Download diagram PNG"
-              className="touch-target flex items-center gap-1 rounded-lg border border-white/15 bg-white/10 px-2.5 py-1.5 text-xs font-bold text-white hover:bg-white/20 transition-all"
+              className="ui-btn touch-target"
             >
-              <span>📷</span>
-              <span className="hidden sm:inline">PNG</span>
+              PNG
             </button>
 
             <button
               type="button"
               onClick={onClose}
               aria-label="Close print preview"
-              className="touch-target flex h-8 w-8 items-center justify-center rounded-lg text-white/60 hover:bg-white/10 hover:text-white transition-all ml-1"
+              className="ui-btn touch-target"
             >
-              ✕
+              Close
             </button>
           </div>
         </div>
@@ -158,7 +141,7 @@ export function PrintPreviewModal({ onClose }: PrintPreviewModalProps) {
               <div className="flex items-start justify-between border-b-2 border-cyan-600 pb-2.5 pl-3">
                 <div>
                   <h1 className="text-xl font-black text-slate-950 tracking-tight">
-                    {drill.name || 'Untitled Hockey Play'}
+                    {drill.name || 'Untitled drill'}
                   </h1>
                   <div className="mt-1 flex items-center gap-1.5">
                     <span className="rounded bg-sky-100 px-2 py-0.5 text-[10px] font-black uppercase text-sky-800">
@@ -251,7 +234,7 @@ export function PrintPreviewModal({ onClose }: PrintPreviewModalProps) {
                     PRACTICE & PLAY SHEET
                   </div>
                   <h1 className="text-2xl font-black text-slate-950 tracking-tight">
-                    {drill.name || 'Untitled Hockey Play'}
+                    {drill.name || 'Untitled drill'}
                   </h1>
                   <p className="mt-0.5 text-xs text-slate-600">
                     Roster: {homeCount} Home skaters, {awayCount} Away skaters, {goalieCount} Goalies

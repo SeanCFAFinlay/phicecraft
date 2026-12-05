@@ -17,7 +17,6 @@ import { IntelligenceBadge } from '@/components/intelligence/IntelligenceBadge';
 import type { RenderQuality } from '@/render/quality';
 import { useAppServices, useAppState } from '@/hooks/useAppState';
 import { useEditorRuntime } from '@/hooks/useEditorRuntime';
-import { useCameraSnapshot } from '@/playback/usePlaybackSnapshot';
 import { TABLETOP_MIN_TILT } from '@/core/constants';
 import { loadBoard3D } from '@/render3d/loadBoard3D';
 import { setCentreIceLogo } from '@/render/teamLogo';
@@ -29,7 +28,6 @@ import { Transport } from '@/components/shell/Transport';
 import { PreviewBar } from '@/components/shell/PreviewBar';
 import { PresentOverlay } from '@/components/shell/PresentOverlay';
 import { ActionChip } from '@/components/shell/RinkChips';
-import { FirstRunHint } from '@/components/shell/FirstRunHint';
 import { WelcomeScreen } from '@/components/shell/WelcomeScreen';
 import { useKeyboardShortcuts } from '@/components/shell/useKeyboardShortcuts';
 import { ToastHost } from '@/components/Toast';
@@ -93,6 +91,16 @@ const FormationQuickPicker = lazy(() =>
     default: module.FormationQuickPicker,
   }))
 );
+const DrillStudioSheet = lazy(() =>
+  import('@/components/sheets/DrillStudioSheet').then(module => ({
+    default: module.DrillStudioSheet,
+  }))
+);
+const PlayerViewSheet = lazy(() =>
+  import('@/features/share/PlayerViewSheet').then(module => ({
+    default: module.PlayerViewSheet,
+  }))
+);
 const PrintPreviewModal = lazy(() =>
   import('@/components/shell/PrintPreviewModal').then(module => ({
     default: module.PrintPreviewModal,
@@ -115,11 +123,10 @@ export function AppShell() {
   const { importPreviews } = useAppServices();
   const { camera, quality: qualityStore } = useEditorRuntime();
   const { isDesktop, isPhone, isCompactLandscape } = useResponsive();
-  // Same threshold ViewControls uses to label its own toggle button - see
-  // that component for why the store, not a local ref, is the source of
-  // truth for "which view is this".
-  const cameraSnapshot = useCameraSnapshot(camera);
-  const is3D = (cameraSnapshot.camera.tilt ?? 0) > TABLETOP_MIN_TILT;
+  // Subscribe only to the boolean 2D/3D transition so panning, zooming, and
+  // 3D orbiting never trigger 60fps whole-app React re-renders.
+  const getIs3D = () => (camera.getSnapshot().camera.tilt ?? 0) > TABLETOP_MIN_TILT;
+  const is3D = useSyncExternalStore(camera.subscribe, getIs3D, getIs3D);
   // The SAME auto-degrade tier the 2D canvas path computes from its own
   // frame times (qualityStore.ts) - Board3D reads it live rather than
   // hard-coding 'high', so a phone that has already degraded on the flat
@@ -162,6 +169,14 @@ export function AppShell() {
   const homeLogo = state.drill.settings?.coaching?.logos?.home;
   useEffect(() => setCentreIceLogo(homeLogo), [homeLogo]);
 
+  // Auto-open read-only Player View when visiting a shared `?player=1` link.
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if (new URLSearchParams(window.location.search).get('player') === '1') {
+      dispatch({ type: 'OPEN_SHEET', sheet: 'player-view' });
+    }
+  }, [dispatch]);
+
   const mode = state.ui.mode;
 
   return (
@@ -188,14 +203,26 @@ export function AppShell() {
           <CanvasSurface />
         )}
 
-        {mode === 'build' && <FirstRunHint />}
 
-        {mode !== 'present' && <ActionChip />}
+        {/* Everywhere else the instruction is a row in the bottom tray. */}
+        {mode === 'build' && isCompactLandscape && <ActionChip />}
         {!is3D && <SketchReference key={state.drill.id} />}
         {mode !== 'present' && <ReplayHud />}
         <UpdateBanner />
         <ToastHost />
         {mode !== 'present' && <ViewControls />}
+        {mode === 'build' && isPhone && !isCompactLandscape && (
+          <button
+            type="button"
+            onClick={() => dispatch({ type: 'OPEN_SHEET', sheet: 'drill-studio' })}
+            aria-label="Open Drill Studio"
+            aria-haspopup="dialog"
+            className="glass-pill touch-target absolute bottom-3 left-3 z-20 flex h-9 items-center gap-1.5 rounded-full border-sky-400/35 px-3 text-[12px] font-bold text-sky-200 transition-all hover:brightness-110 active:scale-95"
+          >
+            <span aria-hidden="true">✦</span>
+            <span>Studio</span>
+          </button>
+        )}
         {mode !== 'present' && isDesktop && <ValidationPanel />}
         {mode !== 'present' && (
           <IntelligenceBadge
@@ -240,6 +267,12 @@ export function AppShell() {
         {state.ui.openSheet === 'help' && <HelpSheet />}
         {state.ui.openSheet === 'formations' && (
           <FormationQuickPicker onClose={() => dispatch({ type: 'CLOSE_SHEET' })} />
+        )}
+        {state.ui.openSheet === 'drill-studio' && (
+          <DrillStudioSheet onClose={() => dispatch({ type: 'CLOSE_SHEET' })} />
+        )}
+        {state.ui.openSheet === 'player-view' && (
+          <PlayerViewSheet onClose={() => dispatch({ type: 'CLOSE_SHEET' })} />
         )}
         {state.ui.openSheet === 'print-preview' && (
           <PrintPreviewModal onClose={() => dispatch({ type: 'CLOSE_SHEET' })} />

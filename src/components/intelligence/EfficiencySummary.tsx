@@ -30,7 +30,7 @@ export function EfficiencySummary({ efficiency, compact = false }: { efficiency:
   return (
     <div className="flex flex-col gap-2" aria-label={`Activity grade ${efficiency.grade}, ${efficiency.score} out of 100`} role="group">
       <div className="flex items-center gap-2">
-        <span className={`flex h-9 w-9 items-center justify-center rounded-xl border text-[17px] font-black ${GRADE_STYLE[efficiency.grade]}`}>
+        <span className={`flex h-9 w-9 items-center justify-center rounded-xl border text-[17px] font-bold ${GRADE_STYLE[efficiency.grade]}`}>
           {efficiency.grade}
         </span>
         <p className="text-[11.5px] leading-snug text-white/60">
@@ -42,7 +42,7 @@ export function EfficiencySummary({ efficiency, compact = false }: { efficiency:
       <dl className="grid grid-cols-2 gap-1.5">
         {facts.map(([label, value]) => (
           <div key={label} className="rounded-lg bg-white/5 px-2.5 py-1.5">
-            <dt className="text-[10px] uppercase tracking-wide text-white/40">{label}</dt>
+            <dt className="ui-label text-[10px]">{label}</dt>
             <dd className="text-[12px] font-bold text-app-text">{value}</dd>
           </div>
         ))}

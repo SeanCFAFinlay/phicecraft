@@ -78,7 +78,7 @@ export function Sheet({
   return (
     <div className="fixed inset-x-0 bottom-0 z-[120]" style={{ top: 'calc(var(--top-strip-height) + var(--safe-top))' }}>
       <div
-        className="absolute inset-0 bg-black/55"
+        className="absolute inset-0 bg-slate-950/70 backdrop-blur-[2px]"
         onPointerDown={onClose}
         aria-hidden="true"
       />
@@ -91,7 +91,11 @@ export function Sheet({
         aria-describedby={description ? descriptionId : undefined}
         tabIndex={-1}
         style={dragOffset ? { transform: `translateY(${dragOffset}px)` } : undefined}
-        className={`${panelClass} safe-x flex flex-col border-app-border bg-[rgba(5,14,24,0.98)] shadow-2xl`}
+        className={`${panelClass} safe-x flex flex-col border-slate-400/15 ${
+          size === 'full'
+            ? 'bg-[#060b12]'
+            : 'bg-[#08111d]/95 backdrop-blur-2xl shadow-[0_24px_64px_rgba(0,0,0,0.72)]'
+        }`}
       >
         {asBottomSheet && (
           <div
@@ -136,25 +140,26 @@ export function Sheet({
           </div>
         )}
 
-        <div className="app-chrome flex items-center gap-2 border-b border-app-border px-4 py-3">
-          <h2 id={titleId} className="flex-1 truncate text-[15px] font-black text-app-text">
-            {title}
-          </h2>
+        <div className="app-chrome flex shrink-0 items-center justify-between gap-3 border-b border-slate-400/15 bg-[#08101a]/95 px-4 py-3">
+          <div className="min-w-0 flex-1">
+            <h2 id={titleId} className="ui-title truncate">
+              {title}
+            </h2>
+            {description && (
+              <p id={descriptionId} className="selectable mt-0.5 text-[12.5px] leading-snug text-slate-400">
+                {description}
+              </p>
+            )}
+          </div>
           <button
             ref={closeRef}
             type="button"
             onClick={onClose}
-            className="touch-target flex items-center justify-center rounded-xl border border-app-border bg-white/5 px-3 text-sm text-app-text hover:bg-white/10"
+            className="ui-btn touch-target shrink-0"
           >
             Close
           </button>
         </div>
-
-        {description && (
-          <p id={descriptionId} className="selectable px-4 pt-3 text-[13px] leading-relaxed text-white/60">
-            {description}
-          </p>
-        )}
 
         {/*
           tabIndex on the scroll container: a region that scrolls but cannot be
@@ -163,12 +168,12 @@ export function Sheet({
         */}
         <div
           tabIndex={0}
-          className="sheet-scroll sheet-content min-h-0 flex-1 overflow-y-auto px-1 py-2 focus-visible:outline-none"
+          className="sheet-scroll sheet-content min-h-0 flex-1 overflow-y-auto px-2 py-3 focus-visible:outline-none"
         >
           {children}
         </div>
 
-        {footer && <div className="border-t border-app-border px-4 py-3">{footer}</div>}
+        {footer && <div className="shrink-0 border-t border-slate-400/15 bg-[#08101a]/95 px-4 py-3">{footer}</div>}
       </div>
     </div>
   );

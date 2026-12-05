@@ -66,17 +66,17 @@ export function SheetItem({
       aria-pressed={selected}
       className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left transition-colors disabled:opacity-40 ${
         selected
-          ? 'bg-app-cyan/15 text-app-cyan'
+          ? 'bg-sky-400/15 text-sky-300 ring-1 ring-inset ring-sky-400/30'
           : tone === 'danger'
             ? 'text-red-200 hover:bg-red-500/10'
-            : 'text-app-text hover:bg-app-cyan/8'
+            : 'text-slate-100 hover:bg-white/[0.06]'
       }`}
       style={{ minHeight: 'var(--touch-target)' }}
     >
       <span className="flex w-6 shrink-0 items-center justify-center">{icon}</span>
       <span className="min-w-0 flex-1">
         <span className="block text-[14px] font-semibold">{label}</span>
-        {detail && <span className="block text-[12px] leading-snug text-white/50">{detail}</span>}
+        {detail && <span className="block text-[12px] leading-snug text-slate-400">{detail}</span>}
       </span>
       {selected && <span aria-hidden="true">✓</span>}
     </button>
@@ -86,7 +86,7 @@ export function SheetItem({
 export function SheetSection({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="px-1 py-1">
-      <h3 className="px-3 pb-1 pt-2 text-[11px] font-black uppercase tracking-wider text-app-cyan/80">
+      <h3 className="ui-label px-3 pb-1 pt-2 text-app-cyan/80">
         {title}
       </h3>
       {children}
@@ -158,6 +158,24 @@ export function AddSheet() {
       description="Tap one, then tap the ice where it goes."
       onClose={close}
     >
+      <div className="grid grid-cols-2 gap-2 px-3 pb-2 pt-3">
+        <button
+          type="button"
+          onClick={() => dispatch({ type: 'OPEN_SHEET', sheet: 'drill-studio' })}
+          className="ui-card touch-target flex flex-col items-start gap-0.5 border-sky-400/30 bg-sky-400/10 p-3 text-left transition-all hover:border-sky-300/50 hover:bg-sky-400/15"
+        >
+          <span className="text-[13.5px] font-bold text-sky-200">✦ Drill Studio</span>
+          <span className="text-[12px] leading-snug text-slate-300">Describe, stamp or polish</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => dispatch({ type: 'OPEN_SHEET', sheet: 'library' })}
+          className="ui-card touch-target flex flex-col items-start gap-0.5 p-3 text-left transition-all hover:border-slate-300/30 hover:bg-slate-800/70"
+        >
+          <span className="text-[13.5px] font-bold text-white">▶ Live Examples</span>
+          <span className="text-[12px] leading-snug text-slate-300">30+ ready-to-skate plays</span>
+        </button>
+      </div>
       <SheetSection title="Players">
       <SheetItem
         icon={<SkaterIcon className="text-red-400" />}
@@ -219,10 +237,10 @@ export function AddSheet() {
         />
       </SheetSection>
       <SheetSection title="Start from a setup">
-        <p className="px-3 pb-2 text-xs text-white/55">Replaces the players on the ice with a lineup you can change. Undo brings yours back.</p>
+        <p className="ui-hint px-3 pb-2">Replaces the players on the ice with a lineup you can change. Undo brings yours back.</p>
         <div className="grid grid-cols-2 gap-2 px-3 pb-3">
-          <label className="text-xs text-slate-300">Rink end<select className="touch-target mt-1 block w-full rounded-lg border border-white/20 bg-slate-900 px-2 text-sm text-white" value={end} onChange={event => setEnd(event.target.value as typeof end)}><option value="left">Left end</option><option value="right">Right end</option></select></label>
-          <label className="text-xs text-slate-300">Board side<select className="touch-target mt-1 block w-full rounded-lg border border-white/20 bg-slate-900 px-2 text-sm text-white" value={side} onChange={event => setSide(event.target.value as typeof side)}><option value="top">Upper boards</option><option value="bottom">Lower boards</option></select></label>
+          <label className="ui-label">Rink end<select className="ui-input touch-target mt-1 block bg-slate-900 normal-case tracking-normal" value={end} onChange={event => setEnd(event.target.value as typeof end)}><option value="left">Left end</option><option value="right">Right end</option></select></label>
+          <label className="ui-label">Board side<select className="ui-input touch-target mt-1 block bg-slate-900 normal-case tracking-normal" value={side} onChange={event => setSide(event.target.value as typeof side)}><option value="top">Upper boards</option><option value="bottom">Lower boards</option></select></label>
         </div>
         <div className="grid grid-cols-2 gap-2 px-3 pb-2">
           {([
@@ -234,18 +252,18 @@ export function AddSheet() {
             [`dump-in-${spot}`, 'Dump-in', 'Puck flight, chase & retrieval'],
             [`battle-1v1-${spot}`, '1v1 battle', 'Race to a loose corner puck'],
             [`battle-2v2-${spot}`, '2v2 battle', 'Corner battle with support'],
-          ] satisfies [PlayFormationPreset, string, string][]).map(([id, label, detail]) => <button key={label} type="button" disabled={state.ui.mode !== 'build'} onClick={() => void applyPreset(id)} className="touch-target min-w-0 rounded-lg border border-white/10 bg-white/[0.04] px-3 py-2.5 text-left text-white hover:bg-white/[0.08] disabled:opacity-40">
-            <span className="block text-sm font-semibold">{label}</span><span className="mt-0.5 block text-xs text-white/50">{detail}</span>
+          ] satisfies [PlayFormationPreset, string, string][]).map(([id, label, detail]) => <button key={label} type="button" disabled={state.ui.mode !== 'build'} onClick={() => void applyPreset(id)} className="ui-btn touch-target min-w-0 flex-col items-start py-2.5 text-left">
+            <span className="ui-subtitle block">{label}</span><span className="block text-[12px] font-normal text-white/50">{detail}</span>
           </button>)}
         </div>
-        <p className="px-3 pb-2 text-xs text-white/45">End and side set where zone faceoffs, corners, battles and dump-ins go.</p>
+        <p className="ui-hint px-3 pb-2">End and side set where zone faceoffs, corners, battles and dump-ins go.</p>
       </SheetSection>
-      <section className="mx-4 my-3 rounded-lg border border-white/10 bg-white/[0.03] p-3" aria-label="Complete demonstration drill">
-        <h3 className="text-sm font-semibold text-white">Example: faceoff to finish</h3>
-        <p className="my-2 text-xs text-white/55">3 attackers, a faceoff partner and goalie. Watch the win, two passes and a shot with a planned save.</p>
+      <section className="ui-card mx-4 my-3 p-3" aria-label="Complete demonstration drill">
+        <h3 className="ui-subtitle">Example: faceoff to finish</h3>
+        <p className="ui-hint my-2">3 attackers, a faceoff partner and goalie. Watch the win, two passes and a shot with a planned save.</p>
         <div className="flex gap-2">
-          <button type="button" disabled={loadingDemo || state.ui.mode !== 'build'} onClick={() => void watchDemo()} className="touch-target flex-1 rounded-lg bg-app-cyan px-3 text-sm font-semibold text-[#06131c] disabled:opacity-50">{loadingDemo ? 'Loading demo…' : 'Watch 3D demo'}</button>
-          <button type="button" disabled={loadingDemo || state.ui.mode !== 'build'} onClick={() => void applyPreset('showcase-faceoff')} className="touch-target rounded-lg border border-white/25 px-3 text-sm text-white disabled:opacity-50">Edit demo</button>
+          <button type="button" disabled={loadingDemo || state.ui.mode !== 'build'} onClick={() => void watchDemo()} className="ui-btn ui-btn-primary touch-target flex-1">{loadingDemo ? 'Loading demo…' : 'Watch 3D demo'}</button>
+          <button type="button" disabled={loadingDemo || state.ui.mode !== 'build'} onClick={() => void applyPreset('showcase-faceoff')} className="ui-btn touch-target">Edit demo</button>
         </div>
       </section>
       <SheetSection title="More formations">
@@ -368,11 +386,11 @@ export function WorkflowSheet() {
               commands.completeReview();
               close();
             }}
-            className="touch-target w-full rounded-xl border border-emerald-400/40 bg-emerald-400/10 px-3 py-3 text-[13px] font-bold text-emerald-200"
+            className="ui-btn ui-btn-primary touch-target w-full"
           >
             Mark this version reviewed
           </button>
-          <p className="mt-2 text-[12px] leading-snug text-white/50">
+          <p className="ui-hint mt-2">
             Playing the drill all the way through does this automatically. Any later edit reopens it.
           </p>
         </div>

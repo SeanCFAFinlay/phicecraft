@@ -45,7 +45,7 @@ export function PlayerInspector() {
   return (
     <Sheet
       open
-      title={`${player.name ? player.name + ' ? ' : ''}#${player.number} — ${ROLE_NAMES[player.role] ?? 'Player'}`}
+      title={`${player.name ? player.name + ' · ' : ''}#${player.number} — ${ROLE_NAMES[player.role] ?? 'Player'}`}
       description={`${state.drill.settings?.coaching?.teams[player.team] || (player.team === 'home' ? 'Home' : 'Away')} team${hasPuck ? ' · has the puck' : ''}`}
       onClose={commands.closeInspector}
     >
@@ -54,11 +54,11 @@ export function PlayerInspector() {
           <button
             type="button"
             onClick={() => commands.beginPlayerMove(player.id)}
-            className="touch-target w-full rounded-xl border border-app-cyan/40 bg-app-cyan/10 px-3 py-3 text-[14px] font-bold text-app-cyan"
+            className="ui-btn ui-btn-primary touch-target w-full"
           >
             Move this player
           </button>
-          <p className="mt-2 text-[12px] leading-snug text-white/50">
+          <p className="ui-hint mt-2">
             Then drag anywhere on the rink and release to drop.
           </p>
         </div>
@@ -66,9 +66,9 @@ export function PlayerInspector() {
 
       <SheetSection title="Skating route">
         <div className="px-3 pb-2">
-          <div className="flex items-center justify-between rounded-xl bg-white/5 px-3 py-2.5 text-[13px]">
-            <span className="text-white/50">Route length</span>
-            <span className={route ? 'font-bold text-app-cyan' : 'text-white/35'}>
+          <div className="flex items-center justify-between rounded-xl border border-slate-400/15 bg-slate-900/60 px-3 py-2.5 text-[13px]">
+            <span className="text-slate-400">Route length</span>
+            <span className={route ? 'font-mono font-bold text-sky-300' : 'text-slate-400'}>
               {route ? `${Math.round(routeFeet)} ft` : 'Not drawn'}
             </span>
           </div>
@@ -76,7 +76,7 @@ export function PlayerInspector() {
           <button
             type="button"
             onClick={() => commands.setPendingAction({ kind: 'draw-route', playerId: player.id })}
-            className="touch-target mt-2 w-full rounded-xl border border-app-border bg-white/5 px-3 py-3 text-[13px] font-bold text-app-text"
+            className="ui-btn touch-target mt-2 w-full"
           >
             {route ? 'Redraw route' : 'Draw route'}
           </button>
@@ -97,13 +97,9 @@ export function PlayerInspector() {
                     role="radio"
                     aria-checked={(route.shape ?? 'spline') === option.shape}
                     onClick={() => commands.setRouteShape(route.id, option.shape)}
-                    className={`touch-target rounded-xl border px-2 py-2 text-left ${
-                      (route.shape ?? 'spline') === option.shape
-                        ? 'border-app-cyan bg-app-cyan/15 text-app-cyan'
-                        : 'border-app-border bg-white/5 text-white/75'
-                    }`}
+                    className="ui-chip touch-target h-auto flex-col items-start rounded-xl px-2 py-2 text-left"
                   >
-                    <span className="block text-[13px] font-bold">{option.label}</span>
+                    <span className="block text-[13px] font-semibold">{option.label}</span>
                     <span className="block text-[11px] leading-snug opacity-70">{option.hint}</span>
                   </button>
                 ))}
@@ -113,7 +109,7 @@ export function PlayerInspector() {
                 <span className="text-white/50">Editable points</span>
                 <span className="font-bold text-app-text">{route.points.length}</span>
               </div>
-              <p className="mt-1.5 text-[12px] leading-snug text-white/45">
+              <p className="ui-hint mt-1.5">
                 Drag any handle on the rink to reshape the route. Tap a “+” between two handles to
                 add a point, or tap a handle twice to remove it.
               </p>
@@ -122,7 +118,7 @@ export function PlayerInspector() {
                 <button
                   type="button"
                   onClick={() => commands.simplifyRoute(route.id)}
-                  className="touch-target mt-2 w-full rounded-xl border border-amber-400/40 bg-amber-400/10 px-3 py-3 text-[13px] font-bold text-amber-200"
+                  className="ui-btn touch-target mt-2 w-full border-amber-400/40 text-amber-200"
                 >
                   Simplify to {ROUTE_CONTROL_TARGET} editable points
                 </button>
@@ -136,11 +132,7 @@ export function PlayerInspector() {
                     role="radio"
                     aria-checked={(route.mode ?? 'skate') === mode}
                     onClick={() => commands.updateRouteStyle(route.id, { mode })}
-                    className={`touch-target rounded-xl border px-1 py-2 text-[12px] font-bold capitalize ${
-                      (route.mode ?? 'skate') === mode
-                        ? 'border-app-cyan bg-app-cyan/15 text-app-cyan'
-                        : 'border-app-border bg-white/5 text-white/75'
-                    }`}
+                    className="ui-chip touch-target rounded-xl px-1 capitalize"
                   >
                     {mode}
                   </button>
@@ -154,7 +146,7 @@ export function PlayerInspector() {
                     finish: (route.finish ?? 'stop') === 'stop' ? 'coast' : 'stop',
                   })
                 }
-                className="touch-target mt-2 w-full rounded-xl border border-app-border bg-white/5 px-3 py-3 text-[13px] font-bold text-white/70"
+                className="ui-btn touch-target mt-2 w-full"
               >
                 Finish: {(route.finish ?? 'stop') === 'stop' ? 'Hockey stop' : 'Coast'}
               </button>
@@ -162,7 +154,7 @@ export function PlayerInspector() {
               <button
                 type="button"
                 onClick={() => commands.removeRoute(route.id)}
-                className="touch-target mt-2 w-full rounded-xl border border-app-border bg-white/5 px-3 py-3 text-[13px] font-bold text-white/60"
+                className="ui-btn ui-btn-quiet touch-target mt-2 w-full"
               >
                 Remove route
               </button>
@@ -177,7 +169,7 @@ export function PlayerInspector() {
             type="button"
             disabled={!hasPuck}
             onClick={() => commands.setPendingAction({ kind: 'pass', playerId: player.id })}
-            className="touch-target rounded-xl border border-app-gold/40 bg-app-gold/10 px-2 py-3 text-[13px] font-bold text-app-gold disabled:opacity-35"
+            className="ui-btn touch-target border-app-gold/40 text-app-gold"
           >
             Pass
           </button>
@@ -188,7 +180,7 @@ export function PlayerInspector() {
             type="button"
             disabled={!hasPuck}
             onClick={() => void commands.requestShot(player.id, attackingNetFor(player.team))}
-            className="touch-target rounded-xl border border-app-orange/40 bg-app-orange/10 px-2 py-3 text-[13px] font-bold text-app-orange disabled:opacity-35"
+            className="ui-btn touch-target border-app-orange/40 text-app-orange"
           >
             Shoot
           </button>
@@ -199,7 +191,7 @@ export function PlayerInspector() {
             <button
               type="button"
               onClick={() => void commands.setPuckCarrier(player.id)}
-              className="touch-target w-full rounded-xl border border-app-gold/40 bg-app-gold/10 px-3 py-3 text-[13px] font-bold text-app-gold"
+              className="ui-btn touch-target w-full border-app-gold/40 text-app-gold"
             >
               Start the drill with this player
             </button>
@@ -211,7 +203,7 @@ export function PlayerInspector() {
             <button
               type="button"
               onClick={() => commands.requestPickup(player.id)}
-              className="touch-target w-full rounded-xl border border-emerald-400/40 bg-emerald-400/10 px-3 py-3 text-[13px] font-bold text-emerald-200"
+              className="ui-btn touch-target w-full border-emerald-400/40 text-emerald-200"
             >
               Recover the loose puck
             </button>
@@ -229,7 +221,7 @@ export function PlayerInspector() {
                   handedness: player.visual?.handedness === 'left' ? 'right' : 'left',
                 })
               }
-              className="touch-target w-full rounded-xl border border-app-border bg-white/5 px-3 py-3 text-[13px] font-bold text-white/70"
+              className="ui-btn touch-target w-full"
             >
               Stick: {player.visual?.handedness ?? 'right'}-handed
             </button>
@@ -241,7 +233,7 @@ export function PlayerInspector() {
         <button
           type="button"
           onClick={() => void commands.removePlayer(player.id)}
-          className="touch-target w-full rounded-xl border border-red-400/40 bg-red-500/10 px-3 py-3 text-[13px] font-bold text-red-200"
+          className="ui-btn ui-btn-danger touch-target w-full"
         >
           Remove #{player.number}
         </button>

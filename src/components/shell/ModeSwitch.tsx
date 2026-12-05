@@ -33,7 +33,7 @@ export function ModeSwitch({ onSelect }: { onSelect?: () => void } = {}) {
     <div
       role="radiogroup"
       aria-label="Mode"
-      className="flex flex-shrink-0 items-center gap-0.5 rounded-xl border border-white/10 bg-white/5 p-0.5 shadow-inner"
+      className="flex flex-shrink-0 items-center gap-0.5 rounded-xl border border-slate-400/15 bg-slate-950/60 p-1 shadow-[inset_0_1px_2px_rgba(0,0,0,0.45)]"
     >
       {MODES.map(({ mode, label, icon }) => {
         const checked = state.ui.mode === mode;
@@ -49,10 +49,10 @@ export function ModeSwitch({ onSelect }: { onSelect?: () => void } = {}) {
               commands.setMode(mode);
               onSelect?.();
             }}
-            className={`touch-target flex items-center justify-center gap-1 rounded-lg px-2 text-[16px] transition-all ${
+            className={`touch-target flex items-center justify-center gap-1.5 rounded-lg px-2.5 text-[15px] transition-all ${
               checked
-                ? 'bg-app-cyan/20 text-app-cyan ring-1 ring-app-cyan/40'
-                : 'text-app-text/75 hover:bg-white/10 hover:text-white'
+                ? 'bg-sky-400/20 text-sky-300 ring-1 ring-inset ring-sky-400/40 shadow-[0_0_14px_rgba(56,189,248,0.16)]'
+                : 'text-slate-400 hover:bg-white/[0.06] hover:text-slate-100'
             }`}
           >
             {icon}
@@ -75,7 +75,7 @@ export function ModeSwitchTrigger() {
       onClick={() => dispatch({ type: 'OPEN_SHEET', sheet: 'mode' })}
       aria-haspopup="dialog"
       aria-label={`Mode: ${current.label}. Activate to switch.`}
-      className="touch-target flex flex-shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-app-cyan hover:border-cyan-500/30 hover:bg-app-cyan/15 transition-all"
+      className="touch-target flex flex-shrink-0 items-center justify-center rounded-xl border border-slate-400/15 bg-slate-900/80 text-sky-300 hover:border-sky-400/35 hover:bg-sky-400/15 transition-all"
     >
       {current.icon}
     </button>

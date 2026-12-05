@@ -4,7 +4,7 @@
 // Clean, pro-grade coaching workspace navigation header.
 // Organizes the app into three clear zones:
 // - Left: Menu, PHormation brand, play title & save status
-// - Center: Direct Workspace Switcher (Rink, Practice Plans, Playbook, Teach)
+// - Center: Direct Workspace Switcher (Rink, Practice plans, Playbook, Coach)
 // - Right: Undo/Redo, Mode Switch & More
 // ============================================================================
 
@@ -36,46 +36,46 @@ export function TopStrip() {
 
   return (
     <header
-      className="app-chrome safe-top safe-x z-[130] flex flex-shrink-0 items-center justify-between border-b border-white/[0.07] bg-[#08121b] px-2.5 select-none"
+      className="app-chrome glass-bar safe-top safe-x z-[130] flex flex-shrink-0 items-center justify-between border-b border-slate-400/15 px-3 select-none"
       style={{ minHeight: 'calc(var(--top-strip-height) + var(--safe-top))' }}
     >
       {/* LEFT: Menu button, Brand Logo & Play Name */}
-      <div className="flex min-w-0 flex-1 items-center gap-1.5">
+      <div className="flex min-w-0 flex-1 items-center gap-2">
         <button
           type="button"
           onClick={() => dispatch({ type: 'TOGGLE_MENU' })}
           aria-label="Open main menu"
           aria-expanded={state.ui.showMenu}
-          className="touch-target flex h-8 w-8 shrink-0 flex-col items-center justify-center gap-[3.5px] rounded-lg hover:bg-white/[0.07] transition-colors"
+          className="touch-target flex h-8 w-8 shrink-0 flex-col items-center justify-center gap-[3.5px] rounded-xl text-slate-300 hover:bg-white/[0.08] hover:text-white transition-all"
         >
-          <span className="block h-[2px] w-[16px] rounded-sm bg-white/80" />
-          <span className="block h-[2px] w-[16px] rounded-sm bg-white/80" />
-          <span className="block h-[2px] w-[16px] rounded-sm bg-white/80" />
+          <span className="block h-[1.75px] w-[15px] rounded-full bg-current" />
+          <span className="block h-[1.75px] w-[15px] rounded-full bg-current" />
+          <span className="block h-[1.75px] w-[15px] rounded-full bg-current" />
         </button>
 
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex items-center gap-2 shrink-0">
           <img
             src="/assets/ph-logo.webp"
             alt=""
             width={26}
             height={26}
             decoding="async"
-            className="h-6 w-6 rounded-md object-contain ring-1 ring-white/10"
+            className="h-6 w-6 rounded-lg object-contain ring-1 ring-sky-400/25 shadow-[0_0_12px_rgba(56,189,248,0.18)]"
             draggable={false}
           />
           {!isCompactLandscape && (
-            <span className="hidden text-[13px] font-black tracking-wider text-white lg:inline">
-              PH<span className="text-app-cyan">ORMATION</span>
+            <span className="hidden text-[13px] font-extrabold tracking-[0.08em] text-white lg:inline">
+              PH<span className="text-sky-400">ORMATION</span>
             </span>
           )}
         </div>
 
-        <div className="h-3.5 w-[1px] bg-white/10 hidden sm:block shrink-0" />
+        <div className="h-4 w-px bg-slate-400/15 hidden sm:block shrink-0" />
 
         <button
           type="button"
           onClick={() => void commands.requestRename()}
-          className={`touch-target truncate max-w-[120px] sm:max-w-[160px] ${isTightLandscape ? '' : 'md:max-w-[200px]'} rounded-lg px-2 py-0.5 text-left text-[12.5px] font-bold text-white/90 hover:bg-white/10 hover:text-white transition-all`}
+          className={`touch-target truncate max-w-[120px] sm:max-w-[160px] ${isTightLandscape ? '' : 'md:max-w-[200px]'} rounded-xl px-2.5 py-0.5 text-left text-[13px] font-semibold tracking-tight text-slate-100 hover:bg-white/[0.07] hover:text-white transition-all`}
           aria-label={`Play name: ${state.drill.name}. Activate to rename.`}
         >
           {state.drill.name}
@@ -84,55 +84,51 @@ export function TopStrip() {
         <SaveStatus compact={isPhone || isTightLandscape} />
       </div>
 
-      {/* CENTER: Workspace Selector Segmented Pills.
-          Not on phones: four 44px tabs left no room for the menu, the play
-          name or the save state - they were drawn underneath the tabs, and
-          at 320px the More button fell off the screen. Every one of these
-          destinations is in the main menu. */}
-      <nav aria-label="Workspaces" className="mx-2 hidden shrink-0 items-center gap-0.5 rounded-lg bg-white/[0.03] p-0.5 sm:flex">
+      {/* CENTER: Workspace Selector Segmented Pills. */}
+      <nav aria-label="Workspaces" className="mx-2 hidden shrink-0 items-center gap-0.5 rounded-xl border border-slate-400/15 bg-slate-950/60 p-1 shadow-[inset_0_1px_2px_rgba(0,0,0,0.45)] sm:flex">
         <button
           type="button"
           onClick={() => dispatch({ type: 'CLOSE_SHEET' })}
           aria-label="Rink board"
           aria-current={isRink ? 'page' : undefined}
           title="Rink"
-          className={`touch-target flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[12.5px] font-semibold transition-colors ${
+          className={`touch-target flex items-center gap-1.5 rounded-lg px-3 py-1 text-[12.5px] font-semibold transition-all ${
             isRink
-              ? 'bg-white/[0.1] text-white'
-              : 'text-white/60 hover:text-white hover:bg-white/[0.05]'
+              ? 'bg-slate-800/95 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_2px_8px_rgba(0,0,0,0.35)]'
+              : 'text-slate-400 hover:text-slate-100 hover:bg-white/[0.05]'
           }`}
         >
-          <DrillIcon size={16} />
+          <DrillIcon size={15} />
           <span className={tabLabel}>Rink</span>
         </button>
 
         <button
           type="button"
           onClick={() => dispatch({ type: 'OPEN_SHEET', sheet: 'practice' })}
-          aria-label="Practice session planner"
-          title="Practice Plans"
-          className={`touch-target flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[12.5px] font-semibold transition-colors ${
+          aria-label="Practice plans"
+          title="Practice plans"
+          className={`touch-target flex items-center gap-1.5 rounded-lg px-3 py-1 text-[12.5px] font-semibold transition-all ${
             isPractice
-              ? 'bg-white/[0.1] text-white'
-              : 'text-white/60 hover:text-white hover:bg-white/[0.05]'
+              ? 'bg-slate-800/95 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_2px_8px_rgba(0,0,0,0.35)]'
+              : 'text-slate-400 hover:text-slate-100 hover:bg-white/[0.05]'
           }`}
         >
-          <PlannerIcon size={16} />
-          <span className={tabLabel}>{showTabLabels ? 'Practice' : 'Practice Plans'}</span>
+          <PlannerIcon size={15} />
+          <span className={tabLabel}>{showTabLabels ? 'Practice' : 'Practice plans'}</span>
         </button>
 
         <button
           type="button"
           onClick={() => dispatch({ type: 'OPEN_SHEET', sheet: 'library' })}
-          aria-label="Drill playbook library"
+          aria-label="Playbook"
           title="Playbook"
-          className={`touch-target flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[12.5px] font-semibold transition-colors ${
+          className={`touch-target flex items-center gap-1.5 rounded-lg px-3 py-1 text-[12.5px] font-semibold transition-all ${
             isLibrary
-              ? 'bg-white/[0.1] text-white'
-              : 'text-white/60 hover:text-white hover:bg-white/[0.05]'
+              ? 'bg-slate-800/95 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_2px_8px_rgba(0,0,0,0.35)]'
+              : 'text-slate-400 hover:text-slate-100 hover:bg-white/[0.05]'
           }`}
         >
-          <BookIcon size={16} />
+          <BookIcon size={15} />
           <span className={tabLabel}>Playbook</span>
         </button>
 
@@ -140,15 +136,15 @@ export function TopStrip() {
           type="button"
           onClick={() => dispatch({ type: 'OPEN_SHEET', sheet: 'coach' })}
           aria-label="Coach workspace"
-          title="Teach"
-          className={`touch-target flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[12.5px] font-semibold transition-colors ${
+          title="Coach workspace"
+          className={`touch-target flex items-center gap-1.5 rounded-lg px-3 py-1 text-[12.5px] font-semibold transition-all ${
             isCoach
-              ? 'bg-white/[0.1] text-white'
-              : 'text-white/60 hover:text-white hover:bg-white/[0.05]'
+              ? 'bg-slate-800/95 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_2px_8px_rgba(0,0,0,0.35)]'
+              : 'text-slate-400 hover:text-slate-100 hover:bg-white/[0.05]'
           }`}
         >
-          <WhistleIcon size={16} />
-          <span className={tabLabel}>Teach</span>
+          <WhistleIcon size={15} />
+          <span className={tabLabel}>Coach</span>
         </button>
       </nav>
 

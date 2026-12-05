@@ -42,18 +42,70 @@ export function ViewControls() {
     fit,
   } = useViewActions();
 
-  const button =
-    'touch-target flex items-center justify-center rounded-xl border border-cyan-300/25 bg-[#04111c]/88 text-cyan-100 shadow-lg backdrop-blur-md transition hover:bg-[#0a2130] disabled:opacity-35';
+  const pillBtn =
+    'touch-target flex h-9 w-10 items-center justify-center rounded-xl text-slate-200 transition-all hover:bg-white/[0.1] hover:text-white active:scale-95 disabled:opacity-35';
 
   if (isPhone) {
+    if (is3D) {
+      return (
+        <div
+          className={`glass-pill absolute right-2 z-20 flex items-center gap-0.5 rounded-xl p-0.5 ${isCompactLandscape ? 'top-1.5' : 'top-2.5'}`}
+          role="group"
+          aria-label="3D camera angles"
+        >
+          <button
+            type="button"
+            onClick={toggle3D}
+            aria-label="Switch to flat 2D view"
+            className="touch-target flex h-9 items-center justify-center rounded-lg bg-sky-400/20 px-2.5 text-[12px] font-extrabold text-sky-300"
+          >
+            2D
+          </button>
+          <button
+            type="button"
+            onClick={setPresetBroadcast}
+            aria-label="Broadcast 3D camera angle"
+            className="touch-target flex h-9 items-center justify-center rounded-lg px-2 text-[12px] font-bold text-slate-200 hover:bg-white/[0.08]"
+          >
+            Side
+          </button>
+          <button
+            type="button"
+            onClick={setPresetEndZone}
+            aria-label="Behind the net 3D camera angle"
+            className="touch-target flex h-9 items-center justify-center rounded-lg px-2 text-[12px] font-bold text-slate-200 hover:bg-white/[0.08]"
+          >
+            Net
+          </button>
+          <button
+            type="button"
+            onClick={setPresetPOV}
+            aria-label="Player POV 3D camera angle"
+            className="touch-target flex h-9 items-center justify-center rounded-lg px-2 text-[12px] font-bold text-amber-300 hover:bg-amber-400/15"
+          >
+            POV
+          </button>
+          <button
+            type="button"
+            onClick={() => dispatch({ type: 'OPEN_SHEET', sheet: 'view' })}
+            aria-haspopup="dialog"
+            aria-label="Open view controls"
+            className="touch-target flex h-9 items-center justify-center rounded-lg px-2 text-[12px] font-bold text-slate-300 hover:bg-white/[0.08]"
+          >
+            ⋯
+          </button>
+        </div>
+      );
+    }
+
     return (
-      <div className={`absolute right-2 z-20 ${isCompactLandscape ? 'top-2' : 'top-2.5'}`}>
+      <div className={`absolute right-2.5 z-20 ${isCompactLandscape ? 'top-2' : 'top-2.5'}`}>
         <button
           type="button"
           onClick={() => dispatch({ type: 'OPEN_SHEET', sheet: 'view' })}
           aria-haspopup="dialog"
           aria-label="Open view controls"
-          className={`${button} px-2.5 text-[11px] font-black tracking-wider border-cyan-400/35 bg-[#061826]/90`}
+          className="glass-pill touch-target flex items-center justify-center rounded-xl px-3 text-[12px] font-extrabold tracking-[0.06em] text-sky-300 transition-all hover:brightness-110"
         >
           VIEW
         </button>
@@ -63,7 +115,7 @@ export function ViewControls() {
 
   return (
     <div
-      className={`absolute right-2.5 z-20 flex flex-col gap-1.5 ${isCompactLandscape ? 'top-2' : 'top-3'}`}
+      className={`glass-pill absolute right-3 z-20 flex flex-col items-center gap-0.5 rounded-2xl p-1 ${isCompactLandscape ? 'top-2' : 'top-3'}`}
     >
       <button
         type="button"
@@ -78,37 +130,44 @@ export function ViewControls() {
               ? 'Switch to the flat top-down view'
               : 'Switch to the tabletop 3D view'
         }
-        className={`${button} px-2 text-[12px] font-black`}
+        className={`touch-target flex h-9 w-10 items-center justify-center rounded-xl text-[12px] font-extrabold tracking-wide transition-all active:scale-95 disabled:opacity-35 ${
+          is3D
+            ? 'bg-sky-400/20 text-sky-300 ring-1 ring-inset ring-sky-400/45 shadow-[0_0_12px_rgba(56,189,248,0.2)]'
+            : 'text-sky-300 hover:bg-white/[0.1] hover:text-white'
+        }`}
       >
         {is3D ? '2D' : '3D'}
       </button>
 
       {is3D && (
         <>
+          <div className="my-0.5 h-px w-6 bg-slate-400/20" aria-hidden="true" />
           <button
             type="button"
             onClick={spinLeft}
             aria-label="Spin the rink left"
-            className={`${button} text-[14px]`}
+            className={pillBtn}
           >
-            <RotateLeftIcon size={16} />
+            <RotateLeftIcon size={15} />
           </button>
 
           <button
             type="button"
             onClick={spinRight}
             aria-label="Spin the rink right"
-            className={`${button} text-[14px]`}
+            className={pillBtn}
           >
-            <RotateRightIcon size={16} />
+            <RotateRightIcon size={15} />
           </button>
+
+          <div className="my-0.5 h-px w-6 bg-slate-400/20" aria-hidden="true" />
 
           <button
             type="button"
             onClick={setPresetBroadcast}
             aria-label="Broadcast 3D camera angle"
             title="Broadcast side angle"
-            className={`${button} px-1 text-[9px] font-black tracking-tight`}
+            className={`${pillBtn} text-[10px] font-bold tracking-tight`}
           >
             Side
           </button>
@@ -118,7 +177,7 @@ export function ViewControls() {
             onClick={setPresetEndZone}
             aria-label="Behind the net 3D camera angle"
             title="Behind the net view"
-            className={`${button} px-1 text-[9px] font-black tracking-tight`}
+            className={`${pillBtn} text-[10px] font-bold tracking-tight`}
           >
             Net
           </button>
@@ -128,7 +187,7 @@ export function ViewControls() {
             onClick={setPresetTactical}
             aria-label="Tactical overhead 3D camera angle"
             title="Tactical overhead view"
-            className={`${button} px-1 text-[9px] font-black tracking-tight`}
+            className={`${pillBtn} text-[10px] font-bold tracking-tight`}
           >
             Top
           </button>
@@ -138,22 +197,22 @@ export function ViewControls() {
             onClick={setPresetPOV}
             aria-label="Player POV 3D camera angle"
             title="Player first-person / chase view"
-            className={`${button} px-1 text-[9px] font-black tracking-tight text-amber-300 border-amber-400/30`}
+            className={`${pillBtn} text-[10px] font-bold tracking-tight text-amber-300 hover:bg-amber-400/15 hover:text-amber-200`}
           >
             POV
           </button>
-        </>
-      )}
 
-      {is3D && (
-        <button
-          type="button"
-          onClick={fit}
-          aria-label="Fit the whole rink in view"
-          className={`${button} text-[13px]`}
-        >
-          <FitIcon size={16} />
-        </button>
+          <div className="my-0.5 h-px w-6 bg-slate-400/20" aria-hidden="true" />
+
+          <button
+            type="button"
+            onClick={fit}
+            aria-label="Fit the whole rink in view"
+            className={pillBtn}
+          >
+            <FitIcon size={15} />
+          </button>
+        </>
       )}
     </div>
   );

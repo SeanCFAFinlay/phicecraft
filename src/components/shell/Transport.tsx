@@ -19,6 +19,7 @@
 // about once per percent of progress rather than 60 times a second.
 // ============================================================================
 
+import { useRef, useState } from 'react';
 import { useAppState, useCommands } from '@/hooks/useAppState';
 import { useEditorRuntime } from '@/hooks/useEditorRuntime';
 import { usePlaybackSnapshot } from '@/playback/usePlaybackSnapshot';
@@ -26,10 +27,27 @@ import { usePuckActions } from '@/hooks/usePuckActions';
 import { useResponsive } from '@/ui/useResponsive';
 import { PLAYBACK_SPEEDS } from '@/core/constants';
 import { ExpandIcon, PauseIcon, PlayIcon, StepBackIcon } from '@/ui/icons';
+import type { DrillEvent, Player } from '@/core/types';
 
 function formatClock(progress: number, duration: number): string {
   const seconds = progress * duration;
   return `${seconds.toFixed(1)}s / ${duration.toFixed(1)}s`;
+}
+
+function describeEventStep(ev: DrillEvent, idx: number, players: Player[], duration: number): string {
+  const from = players.find(p => p.id === ev.fromPlayerId);
+  const sec = ((ev.at ?? (idx + 0.5) / Math.max(1, idx + 1)) * duration).toFixed(1);
+  if (ev.type === 'pass') {
+    const to = players.find(p => p.id === ev.toPlayerId);
+    return `Step ${idx + 1}: #${from?.number ?? '?'} passes to #${to?.number ?? '?'} at ${sec}s`;
+  }
+  if (ev.type === 'shot') {
+    return `Step ${idx + 1}: #${from?.number ?? '?'} shoots at ${sec}s`;
+  }
+  if (ev.type === 'dump') {
+    return `Step ${idx + 1}: #${from?.number ?? '?'} dumps puck at ${sec}s`;
+  }
+  return `Step ${idx + 1}: #${from?.number ?? '?'} recovers puck at ${sec}s`;
 }
 
 /**
@@ -57,13 +75,25 @@ export function Transport({
 
   const isPlaying = state.playback.isPlaying;
   const progress = snapshot.progressPercent / 100;
+  const trackRef = useRef<HTMLDivElement>(null);
+  const [draggingEventId, setDraggingEventId] = useState<string | null>(null);
+  const showInteractiveMarkers = !inline && !isPhone && state.ui.mode === 'build' && state.drill.events.length > 0;
+
+  const commitMarkerPosition = (eventId: string, clientX: number) => {
+    const rect = trackRef.current?.getBoundingClientRect();
+    if (!rect || rect.width <= 0) return;
+    const raw = (clientX - rect.left) / rect.width;
+    const clamped = Math.max(0.04, Math.min(0.94, Number(raw.toFixed(3))));
+    commands.setEventTiming(eventId, clamped, false);
+    playback.seek(clamped);
+  };
 
   return (
     <div
       className={
         inline
           ? 'flex min-w-0 flex-[2] items-center gap-1.5'
-          : 'app-chrome safe-x flex flex-shrink-0 items-center gap-2 border-t border-white/[0.07] bg-[#08121b] px-2 py-1.5'
+          : 'app-chrome glass-bar safe-x flex flex-shrink-0 items-center gap-2.5 border-t border-slate-400/15 px-3 py-1.5'
       }
       style={inline ? undefined : { minHeight: 'var(--transport-height)' }}
     >
@@ -124,9 +154,9 @@ export function Transport({
         elements are absolutely overlaid in the same box via `relative`/
         `absolute inset-0` so they still occupy one visual control.
       */}
-      <div className="relative min-w-0 flex-1 flex items-center group py-2">
+      <div ref={trackRef} className="relative min-w-0 flex-1 flex items-center group py-2">
         <div
-          className="relative h-1.5 w-full overflow-hidden rounded-full bg-white/10 transition-all group-hover:h-2 pointer-events-none"
+          className="relative h-2 w-full overflow-hidden rounded-full bg-slate-800/90 ring-1 ring-inset ring-white/[0.06] transition-all group-hover:h-2.5 pointer-events-none"
           role="progressbar"
           aria-label="Playback position"
           aria-valuemin={0}
@@ -135,9 +165,27 @@ export function Transport({
           aria-valuetext={formatClock(progress, snapshot.durationSeconds)}
         >
           <div
-            className="h-full rounded-full bg-app-cyan"
+            className="h-full rounded-full bg-gradient-to-r from-sky-500 to-cyan-300 shadow-[0_0_12px_rgba(56,189,248,0.55)]"
             style={{ width: `${snapshot.progressPercent}%` }}
           />
+          {!showInteractiveMarkers &&
+            state.drill.events.map((ev, idx) => {
+              const pct = Math.max(2, Math.min(98, (ev.at ?? (idx + 0.5) / Math.max(1, state.drill.events.length)) * 100));
+              const dotColor =
+                ev.type === 'shot'
+                  ? 'bg-orange-400'
+                  : ev.type === 'pickup'
+                    ? 'bg-emerald-400'
+                    : 'bg-amber-300';
+              return (
+                <span
+                  key={ev.id}
+                  aria-hidden="true"
+                  className={`absolute top-1/2 h-2.5 w-1 -translate-x-1/2 -translate-y-1/2 rounded-full ${dotColor} opacity-85`}
+                  style={{ left: `${pct}%` }}
+                />
+              );
+            })}
         </div>
         <input
           type="range"
@@ -148,9 +196,80 @@ export function Transport({
           onChange={event => playback.seek(Number(event.currentTarget.value) / 1000)}
           className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
         />
+        {showInteractiveMarkers &&
+          state.drill.events.map((ev, idx) => {
+            const eventAt = ev.at ?? (idx + 0.5) / Math.max(1, state.drill.events.length);
+            const pct = Math.max(3, Math.min(97, eventAt * 100));
+            const isSelected = state.selection.selectedEventId === ev.id;
+            const isDragging = draggingEventId === ev.id;
+            const ringColor =
+              ev.type === 'shot'
+                ? 'border-orange-400'
+                : ev.type === 'pickup'
+                  ? 'border-emerald-400'
+                  : 'border-amber-300';
+            const label = describeEventStep(ev, idx, state.drill.players, snapshot.durationSeconds);
+
+            return (
+              <button
+                key={ev.id}
+                type="button"
+                aria-label={`${label}. Drag or use arrow keys to adjust timing.`}
+                title={`${label} · Drag to retime`}
+                onPointerDown={e => {
+                  e.stopPropagation();
+                  if (isPlaying) commands.stopPlayback();
+                  commands.selectEvent(ev.id);
+                  playback.seek(eventAt);
+                  setDraggingEventId(ev.id);
+                  try {
+                    e.currentTarget.setPointerCapture(e.pointerId);
+                  } catch {
+                    /* fallback when pointer capture unavailable */
+                  }
+                }}
+                onPointerMove={e => {
+                  if (draggingEventId !== ev.id) return;
+                  e.stopPropagation();
+                  commitMarkerPosition(ev.id, e.clientX);
+                }}
+                onPointerUp={e => {
+                  if (draggingEventId !== ev.id) return;
+                  e.stopPropagation();
+                  setDraggingEventId(null);
+                  try {
+                    if (e.currentTarget.hasPointerCapture?.(e.pointerId)) {
+                      e.currentTarget.releasePointerCapture(e.pointerId);
+                    }
+                  } catch {
+                    /* ignore */
+                  }
+                }}
+                onPointerCancel={() => setDraggingEventId(null)}
+                onKeyDown={e => {
+                  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+                    e.preventDefault();
+                    const delta = e.key === 'ArrowRight' ? 0.02 : -0.02;
+                    const nextAt = Math.max(0.04, Math.min(0.94, Number((eventAt + delta).toFixed(3))));
+                    commands.setEventTiming(ev.id, nextAt, false);
+                    playback.seek(nextAt);
+                  } else if (e.key === 'Enter') {
+                    e.preventDefault();
+                    commands.openEventInspector(ev.id);
+                  }
+                }}
+                className={`absolute top-1/2 z-10 flex h-5 w-5 -translate-x-1/2 -translate-y-1/2 cursor-ew-resize items-center justify-center rounded-full border-2 bg-[#07101c] font-mono text-[10px] font-extrabold text-slate-50 shadow-[0_2px_8px_rgba(0,0,0,0.65)] transition-transform hover:scale-125 focus-visible:scale-125 ${ringColor} ${
+                  isSelected || isDragging ? 'scale-125 ring-2 ring-sky-400/70' : ''
+                }`}
+                style={{ left: `${pct}%` }}
+              >
+                {idx + 1}
+              </button>
+            );
+          })}
       </div>
 
-      <span className="shrink-0 text-[12px] tabular-nums text-white/70">
+      <span className="shrink-0 font-mono text-[12px] font-semibold tabular-nums text-slate-300/85">
         {isCompactLandscape
           ? `${(progress * snapshot.durationSeconds).toFixed(1)}s`
           : formatClock(progress, snapshot.durationSeconds)}

@@ -4,7 +4,7 @@ import { AppProvider } from '@/hooks/useAppState';
 import { IntelligencePanel } from './IntelligencePanel';
 import { IntelligenceBadge } from './IntelligenceBadge';
 
-describe('Coaching Intelligence UI', () => {
+describe('Play check UI', () => {
   it('renders the IntelligenceBadge pill', () => {
     render(
       <AppProvider autoInitialize={false}>
@@ -13,7 +13,7 @@ describe('Coaching Intelligence UI', () => {
     );
 
     // Badge should render with coach intelligence status
-    const button = screen.getByRole('button', { name: /toggle coaching intelligence/i });
+    const button = screen.getByRole('button', { name: /toggle play check/i });
     expect(button).toBeInTheDocument();
   });
 
@@ -24,9 +24,9 @@ describe('Coaching Intelligence UI', () => {
       </AppProvider>
     );
 
-    expect(screen.getByText(/COACHING INTELLIGENCE/i)).toBeInTheDocument();
-    expect(screen.getByText(/Tactical verification & pass synchronization/i)).toBeInTheDocument();
-    expect(screen.getByText(/Drill Health/i)).toBeInTheDocument();
+    expect(screen.getByText(/^Play check$/i)).toBeInTheDocument();
+    expect(screen.getByText(/Pass timing, roles, spacing and positioning/i)).toBeInTheDocument();
+    expect(screen.getByText(/Drill health/i)).toBeInTheDocument();
   });
 
   it('supports closing the intelligence panel', () => {
@@ -37,7 +37,7 @@ describe('Coaching Intelligence UI', () => {
       </AppProvider>
     );
 
-    const closeBtn = screen.getByRole('button', { name: /close intelligence panel/i });
+    const closeBtn = screen.getByRole('button', { name: /close play check/i });
     fireEvent.click(closeBtn);
     expect(closed).toBe(true);
   });

@@ -94,31 +94,31 @@ export function MoreSheet() {
 
   return (
     <Sheet open={open} title="More" onClose={close}>
-      <SheetSection title="Coaching">
+      <SheetSection title="This play">
         <SheetItem icon={<ShareIcon />} label="Share this play" detail="Send a link, save a video, or print"
           onClick={() => dispatch({ type: 'OPEN_SHEET', sheet: 'share' })} />
-        <SheetItem icon={<DrillIcon />} label="Coach workspace" detail="Teams, import a sketch, and explain outcomes"
-          onClick={() => { dispatch({ type: 'CLOSE_MENU' }); dispatch({ type: 'OPEN_SHEET', sheet: 'coach' }); }} />
       </SheetSection>
-      <SheetSection title="Practice System">
-        <SheetItem
-          icon={<PlannerIcon />}
-          label="Practice Session Planner"
-          detail="Build 50/60/80-min practice plans with timelines & equipment"
-          onClick={() => {
-            close();
-            dispatch({ type: 'OPEN_SHEET', sheet: 'practice' });
-          }}
-        />
+      <SheetSection title="Go to">
         <SheetItem
           icon={<DrillIcon />}
-          label="Browse drill library"
-          detail="Full catalogue of drills and tactical systems"
+          label="Browse the playbook"
+          detail="Ready-made drills by age group, rink area and length"
           onClick={() => {
             close();
             dispatch({ type: 'OPEN_SHEET', sheet: 'library' });
           }}
         />
+        <SheetItem
+          icon={<PlannerIcon />}
+          label="Practice plans"
+          detail="Put drills together into a timed practice"
+          onClick={() => {
+            close();
+            dispatch({ type: 'OPEN_SHEET', sheet: 'practice' });
+          }}
+        />
+        <SheetItem icon={<DrillIcon />} label="Coach workspace" detail="Explain the drill, rosters, and importing a sketch"
+          onClick={() => { dispatch({ type: 'CLOSE_MENU' }); dispatch({ type: 'OPEN_SHEET', sheet: 'coach' }); }} />
       </SheetSection>
       {isBuild && (
         <SheetSection title="History">
