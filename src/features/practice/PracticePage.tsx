@@ -41,14 +41,6 @@ import {
   exportPracticePlanJson,
 } from '@/ui/exportPracticePlan';
 
-const EQUIPMENT_ICONS: Record<string, string> = {
-  cones: '🔶',
-  pucks: '🏒',
-  tires: '🔘',
-  nets: '🥅',
-  hurdles: '🚧',
-  bumpers: '🟦',
-};
 
 const TARGET_PRESETS = [45, 50, 60, 75, 80, 90];
 
@@ -323,63 +315,41 @@ export function PracticePage({ isOpen }: { isOpen?: boolean } = {}) {
     if (!metrics || metrics.remainingMinutes <= 0) return null;
     const criteria: RecommendationCriteria = {
       maxMinutes: metrics.remainingMinutes,
+      ageBand: activeSession?.ageBand,
+      goalieCount: criteriaGoalies === 'all' ? undefined : criteriaGoalies,
+      rinkArea: criteriaRinkArea === 'all' ? undefined : criteriaRinkArea,
     };
     const results = recommendDrills(templateCandidateDocs, criteria, 3);
     const existingTitles = new Set(activeSession?.blocks.map(b => b.title) || []);
     const candidate = results.find(r => !existingTitles.has(r.drill.metadata.title));
     return candidate ?? results[0] ?? null;
-  }, [metrics, templateCandidateDocs, activeSession?.blocks]);
+  }, [metrics, templateCandidateDocs, activeSession?.blocks, activeSession?.ageBand, criteriaGoalies, criteriaRinkArea]);
 
   return (
     <Sheet
       open={open}
-      title="Practice Session Planner"
-      description="Plan complete practices, station splits, timelines, and equipment"
+      title="Practice plans"
+      description="Plan complete practices, station splits, timelines and equipment"
       onClose={close}
       size="full"
     >
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-3 pb-20 safe-bottom">
-        {/* Brand Header Banner */}
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-app-border bg-gradient-to-r from-white/[0.06] to-white/[0.02] p-3.5 shadow-sm">
-          <div className="hidden items-center gap-3 sm:flex">
-            <img
-              src="/assets/ph-logo.webp"
-              alt=""
-              width={42}
-              height={42}
-              className="h-10 w-10 shrink-0 rounded-xl object-contain shadow-sm ring-1 ring-app-cyan/30"
-              draggable={false}
-            />
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="text-[16px] font-black tracking-wider text-white">
-                  PH<span className="text-app-cyan">ORMATION</span> PRACTICE WORKSPACE
-                </span>
-                <span className="rounded-full border border-emerald-500/40 bg-emerald-500/15 px-2 py-0.5 text-[9.5px] font-black tracking-widest text-emerald-400 uppercase">
-                  Pro Planner
-                </span>
-              </div>
-              <p className="text-[12px] text-white/60">
-                Multi-drill sessions, station-based ice splits, timeline scheduling & equipment checklists.
-              </p>
-            </div>
-          </div>
-
+        <div className="flex flex-wrap items-center justify-end gap-3">
           <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
             <button
               type="button"
               onClick={() => setIsRunnerOpen(true)}
               disabled={!activeSession || activeSession.blocks.length === 0}
-              className="touch-target inline-flex items-center justify-center gap-1.5 rounded-xl border border-emerald-500/50 bg-emerald-500/20 px-3.5 py-1.5 text-[12.5px] font-black text-emerald-400 hover:bg-emerald-500/30 disabled:opacity-40 disabled:pointer-events-none transition-all"
+              className="ui-btn touch-target"
             >
-              ▶ Run Live Practice
+              Run practice
             </button>
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="touch-target inline-flex items-center justify-center gap-1.5 rounded-xl border border-white/20 bg-white/5 px-3 py-1.5 text-[12.5px] font-bold text-white/80 hover:bg-white/10 transition-all"
+              className="ui-btn touch-target"
             >
-              📥 Import Plan
+              Import plan
             </button>
             <input
               ref={fileInputRef}
@@ -392,23 +362,23 @@ export function PracticePage({ isOpen }: { isOpen?: boolean } = {}) {
               type="button"
               onClick={() => setIsBuilding(value => !value)}
               aria-expanded={isBuilding}
-              className="touch-target inline-flex items-center justify-center gap-1.5 rounded-xl border border-app-cyan bg-app-cyan px-3.5 py-1.5 text-[12.5px] font-black text-[#041019] hover:bg-cyan-300"
+              className="ui-btn ui-btn-primary touch-target"
             >
-              ✨ Build a Practice
+              Build a practice
             </button>
             <button
               type="button"
               onClick={() => handleCreateNew(60)}
-              className="touch-target inline-flex items-center justify-center gap-1.5 rounded-xl border border-app-cyan/40 bg-app-cyan/15 px-3.5 py-1.5 text-[12.5px] font-bold text-app-cyan hover:bg-app-cyan/25"
+              className="ui-btn touch-target"
             >
-              + New Practice Plan
+              New blank plan
             </button>
           </div>
         </div>
 
         {importMessage && (
           <div
-            className={`rounded-xl border p-3 text-[12.5px] font-bold flex items-center justify-between ${
+            className={`flex items-center justify-between rounded-xl border p-3 text-[13px] font-semibold ${
               importMessage.isError
                 ? 'border-red-500/50 bg-red-500/10 text-red-300'
                 : 'border-emerald-500/50 bg-emerald-500/10 text-emerald-300'
@@ -418,7 +388,8 @@ export function PracticePage({ isOpen }: { isOpen?: boolean } = {}) {
             <button
               type="button"
               onClick={() => setImportMessage(null)}
-              className="text-[12px] opacity-70 hover:opacity-100"
+              aria-label="Dismiss message"
+              className="ui-btn ui-btn-quiet min-h-[32px] px-2"
             >
               ✕
             </button>
@@ -441,19 +412,16 @@ export function PracticePage({ isOpen }: { isOpen?: boolean } = {}) {
 
         {/* Practice Plan Selector Bar */}
         <div className="flex items-center gap-2 overflow-x-auto pb-1">
-          <span className="text-[12px] font-bold text-white/50 shrink-0">Plans:</span>
+          <span className="ui-label shrink-0">Plans</span>
           {sessions.map(s => (
             <button
               key={s.id}
               type="button"
               onClick={() => setActiveSessionId(s.id)}
-              className={`touch-target shrink-0 rounded-xl border px-3 py-1 text-[12px] font-bold transition-all ${
-                s.id === activeSession?.id
-                  ? 'border-app-cyan bg-app-cyan text-[#041019] shadow-sm'
-                  : 'border-app-border bg-white/5 text-white/70 hover:bg-white/10'
-              }`}
+              aria-pressed={s.id === activeSession?.id}
+              className="ui-chip touch-target shrink-0"
             >
-              {s.title} ({s.targetMinutes}m)
+              {s.title} · {s.targetMinutes} min
             </button>
           ))}
         </div>
@@ -461,46 +429,43 @@ export function PracticePage({ isOpen }: { isOpen?: boolean } = {}) {
         {activeSession && metrics && (
           <>
             {/* Session Settings & Metadata */}
-            <div className="grid grid-cols-1 gap-3 rounded-2xl border border-app-border bg-[#0b1723] p-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="ui-card grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-white/50">
-                  Plan Title
+                <label className="ui-label block">
+                  Plan title
                 </label>
                 <input
                   type="text"
                   value={activeSession.title}
                   onChange={e => updateActiveSession({ ...activeSession, title: e.target.value })}
-                  className="mt-1 w-full rounded-xl border border-app-border bg-white/5 px-3 py-1.5 text-[16px] sm:text-[13px] font-bold text-white focus:border-app-cyan focus:outline-none"
+                  className="ui-input mt-1"
                 />
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-white/50">
-                  Team / Age Group
+                <label className="ui-label block">
+                  Team or age group
                 </label>
                 <input
                   type="text"
                   value={activeSession.team}
                   onChange={e => updateActiveSession({ ...activeSession, team: e.target.value })}
-                  className="mt-1 w-full rounded-xl border border-app-border bg-white/5 px-3 py-1.5 text-[16px] sm:text-[13px] text-white focus:border-app-cyan focus:outline-none"
+                  className="ui-input mt-1"
                 />
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-white/50">
-                  Target Ice Time
+                <label className="ui-label block">
+                  Ice time
                 </label>
-                <div className="mt-1 flex items-center gap-1.5">
+                <div className="mt-1 flex flex-wrap items-center gap-1.5">
                   {TARGET_PRESETS.map(min => (
                     <button
                       key={min}
                       type="button"
                       onClick={() => updateActiveSession({ ...activeSession, targetMinutes: min })}
-                      className={`rounded-lg px-2 py-1 text-[11px] font-bold transition-colors ${
-                        activeSession.targetMinutes === min
-                          ? 'bg-app-cyan text-[#041019]'
-                          : 'bg-white/10 text-white/70 hover:bg-white/15'
-                      }`}
+                      aria-pressed={activeSession.targetMinutes === min}
+                      className="ui-chip px-2.5"
                     >
                       {min}m
                     </button>
@@ -509,56 +474,56 @@ export function PracticePage({ isOpen }: { isOpen?: boolean } = {}) {
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-white/50">
+                <label className="ui-label block">
                   Date
                 </label>
                 <input
                   type="date"
                   value={activeSession.date || ''}
                   onChange={e => updateActiveSession({ ...activeSession, date: e.target.value })}
-                  className="mt-1 w-full rounded-xl border border-app-border bg-white/5 px-3 py-1.5 text-[16px] sm:text-[13px] text-white focus:border-app-cyan focus:outline-none"
+                  className="ui-input mt-1"
                 />
               </div>
 
               <div className="sm:col-span-2 lg:col-span-4">
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-white/50">
-                  Primary Practice Focus / Objectives
+                <label className="ui-label block">
+                  Focus
                 </label>
                 <input
                   type="text"
                   value={activeSession.focus || ''}
                   placeholder="e.g. Neutral zone angling, passing precision, and quick breakout support"
                   onChange={e => updateActiveSession({ ...activeSession, focus: e.target.value })}
-                  className="mt-1 w-full rounded-xl border border-app-border bg-white/5 px-3 py-1.5 text-[16px] sm:text-[13px] text-white placeholder-white/30 focus:border-app-cyan focus:outline-none"
+                  className="ui-input mt-1"
                 />
               </div>
             </div>
 
             {/* Timeline Progress Bar & Duration Meter */}
-            <div className="rounded-2xl border border-app-border bg-[#0b1723] p-4">
+            <div className="ui-card">
               <div className="flex flex-wrap items-center justify-between gap-2 pb-2">
                 <div className="flex items-center gap-2">
-                  <span className="text-[13px] font-bold text-white">Timeline Schedule</span>
+                  <h3 className="ui-title">Timeline</h3>
                   <span
-                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-black uppercase tracking-wider ${
+                    className={`rounded-full border px-2.5 py-0.5 text-[12px] font-semibold ${
                       metrics.status === 'exact'
-                        ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/40'
+                        ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
                         : metrics.status === 'under'
-                        ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40'
-                        : 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
+                        ? 'border-app-cyan/40 bg-app-cyan/15 text-app-cyan'
+                        : 'border-amber-500/40 bg-amber-500/15 text-amber-300'
                     }`}
                   >
-                    {metrics.totalMinutes} / {metrics.targetMinutes} MIN
+                    {metrics.totalMinutes} of {metrics.targetMinutes} min
                     {metrics.remainingMinutes > 0
-                      ? ` (${metrics.remainingMinutes}m remaining)`
+                      ? ` · ${metrics.remainingMinutes} min left`
                       : metrics.remainingMinutes < 0
-                      ? ` (${Math.abs(metrics.remainingMinutes)}m overtime)`
-                      : ' (Perfect Balance)'}
+                      ? ` · ${Math.abs(metrics.remainingMinutes)} min over`
+                      : ' · fits exactly'}
                   </span>
                 </div>
 
-                <div className="flex items-center gap-2 text-[11px] text-white/50">
-                  <span>{activeSession.blocks.length} Drill Blocks</span>
+                <div className="ui-hint flex items-center gap-2">
+                  <span>{activeSession.blocks.length} {activeSession.blocks.length === 1 ? 'drill' : 'drills'}</span>
                 </div>
               </div>
 
@@ -580,7 +545,7 @@ export function PracticePage({ isOpen }: { isOpen?: boolean } = {}) {
                     <div
                       key={block.id}
                       style={{ width: `${pct}%` }}
-                      className={`relative flex items-center justify-center border-r border-[#0b1723] px-1 text-[10px] font-black text-white ${barColor} overflow-hidden whitespace-nowrap`}
+                      className={`relative flex items-center justify-center border-r border-[#0b1723] px-1 text-[10px] font-semibold text-white ${barColor} overflow-hidden whitespace-nowrap`}
                       title={`${block.title}: ${block.durationMinutes} min`}
                     >
                       <span className="truncate">{block.durationMinutes}m</span>
@@ -591,33 +556,27 @@ export function PracticePage({ isOpen }: { isOpen?: boolean } = {}) {
             </div>
 
             {/* Coaching Intelligence & ADM Station Assessment */}
-            <div className="rounded-2xl border border-app-cyan/30 bg-gradient-to-r from-cyan-950/40 via-[#0b1723] to-[#0b1723] p-4 shadow-lg">
+            <div className="ui-card">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5">
-                  <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-app-cyan/20 text-[18px]">
-                    🧠
-                  </span>
                   <div>
                     <div className="flex items-center gap-2">
-                      <h4 className="text-[13px] font-black uppercase tracking-wider text-white">
-                        Practice Intelligence & ADM Balance
-                      </h4>
-                      <span className="rounded-full bg-app-cyan/15 border border-app-cyan/30 px-2 py-0.5 text-[9.5px] font-black uppercase tracking-wider text-app-cyan">
-                        Live Analytics
-                      </span>
+                      <h3 className="ui-title">
+                        Plan check
+                      </h3>
                     </div>
-                    <p className="mt-0.5 text-[12px] text-white/70">
+                    <p className="ui-hint mt-0.5">
                       {metrics.remainingMinutes > 0 ? (
                         <>
-                          <span className="font-bold text-app-cyan">{metrics.remainingMinutes} minutes open ice</span> remaining in this {metrics.targetMinutes}m sheet allocation.
+                          <span className="font-semibold text-app-cyan">{metrics.remainingMinutes} min of ice left</span> in this {metrics.targetMinutes}-minute slot.
                         </>
                       ) : metrics.remainingMinutes === 0 ? (
                         <>
-                          <span className="font-bold text-emerald-400">100% Ice Utilization</span>. Perfect alignment with {metrics.targetMinutes}-minute practice window.
+                          <span className="font-semibold text-emerald-300">Uses all {metrics.targetMinutes} minutes</span> of the ice slot.
                         </>
                       ) : (
                         <>
-                          <span className="font-bold text-amber-400">{Math.abs(metrics.remainingMinutes)}m overtime</span>. Ice slot will exceed schedule.
+                          <span className="font-semibold text-amber-300">{Math.abs(metrics.remainingMinutes)} min over</span> the ice slot.
                         </>
                       )}
                     </p>
@@ -626,15 +585,15 @@ export function PracticePage({ isOpen }: { isOpen?: boolean } = {}) {
 
                 {topSuggestedDrill && metrics.remainingMinutes > 0 && (
                   <div className="flex items-center gap-2">
-                    <span className="text-[11.5px] text-white/60 hidden sm:inline">
+                    <span className="ui-hint hidden sm:inline">
                       Suggested: <strong className="text-white">{topSuggestedDrill.drill.metadata.title}</strong> ({topSuggestedDrill.drill.metadata.durationMinutes}m)
                     </span>
                     <button
                       type="button"
                       onClick={() => handleAddBlockFromTemplate(topSuggestedDrill.drill.id)}
-                      className="touch-target inline-flex items-center justify-center gap-1.5 rounded-xl bg-app-cyan px-3.5 py-1.5 text-[11.5px] font-black text-[#041019] shadow hover:bg-cyan-300 transition-all"
+                      className="ui-btn touch-target"
                     >
-                      + Quick Add Fill Drill
+                      Add suggested drill
                     </button>
                   </div>
                 )}
@@ -649,32 +608,32 @@ export function PracticePage({ isOpen }: { isOpen?: boolean } = {}) {
             {/* Drill Blocks Section */}
             <div className="flex flex-col gap-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="text-[14px] font-black uppercase tracking-wider text-white">
-                  Practice Drill Sequence
+                <h3 className="ui-title">
+                  Drills
                 </h3>
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
                     onClick={() => setIsAddingDrill(true)}
-                    className="touch-target inline-flex items-center justify-center gap-1.5 rounded-xl border border-app-cyan bg-app-cyan/20 px-3.5 py-1.5 text-[12px] font-bold text-app-cyan hover:bg-app-cyan/30"
+                    className="ui-btn ui-btn-primary touch-target"
                   >
-                    + Add Drill from Playbook
+                    Add drill from playbook
                   </button>
                   <button
                     type="button"
                     onClick={handleAddCustomBlock}
-                    className="touch-target rounded-xl border border-white/20 bg-white/5 px-3 py-1.5 text-[12px] font-bold text-white/80 hover:bg-white/10"
+                    className="ui-btn touch-target"
                   >
-                    + Custom Block
+                    Add custom block
                   </button>
                 </div>
               </div>
 
               {activeSession.blocks.length === 0 ? (
-                <div className="rounded-2xl border border-dashed border-app-border p-8 text-center text-white/50">
-                  <p className="text-[14px] font-bold">No drills added to this practice plan yet.</p>
-                  <p className="mt-1 text-[12px]">
-                    Click “Add Drill from Playbook” above to select drills from the catalogue.
+                <div className="rounded-2xl border border-dashed border-app-border p-8 text-center">
+                  <p className="ui-subtitle">No drills in this plan yet.</p>
+                  <p className="ui-hint mt-1">
+                    Choose “Add drill from playbook” to pick drills.
                   </p>
                 </div>
               ) : (
@@ -689,31 +648,31 @@ export function PracticePage({ isOpen }: { isOpen?: boolean } = {}) {
                       return (
                         <div
                           key={block.id}
-                          className="relative flex flex-col gap-2.5 rounded-2xl border border-white/10 bg-[#081523] p-4 transition-all hover:border-cyan-500/30 hover:bg-[#0c1c2e] hover:shadow-[0_4px_16px_rgba(0,0,0,0.4)] overflow-hidden"
+                          className="ui-card relative flex flex-col gap-2.5 overflow-hidden"
                         >
-                          <div className="absolute left-0 top-0 bottom-0 w-1.5 bg-gradient-to-b from-cyan-400 to-blue-500" />
+                          <div className="absolute bottom-0 left-0 top-0 w-1 bg-app-cyan/70" />
                           <div className="flex flex-wrap items-center justify-between gap-2.5 pl-1.5">
                             <div className="flex flex-wrap items-center gap-2 min-w-0">
-                              <span className="font-mono text-[12px] font-black rounded-lg bg-cyan-500/15 border border-cyan-500/30 px-2 py-0.5 text-app-cyan shadow-sm">
+                              <span className="rounded-lg border border-app-border bg-white/5 px-2 py-0.5 font-mono text-[12px] font-semibold text-app-cyan">
                                 {String(startM).padStart(2, '0')}:00 – {String(endM).padStart(2, '0')}:00
                               </span>
-                              <span className="text-[14px] font-black text-white">
+                              <span className="ui-subtitle text-[14px]">
                                 {idx + 1}. {block.title}
                               </span>
                               {block.stationSplit && block.stationSplit !== 'full' && (
-                                <span className="rounded-full border border-amber-500/40 bg-amber-500/15 px-2.5 py-0.5 text-[10px] font-black text-amber-300 uppercase tracking-wider">
+                                <span className="rounded-full border border-amber-500/40 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-semibold capitalize text-amber-300">
                                   {block.stationSplit.replace('_', ' ')}
                                 </span>
                               )}
-                              <span className="rounded-full border border-sky-500/30 bg-sky-500/10 px-2 py-0.5 text-[10px] font-bold text-sky-300 uppercase tracking-wider">
+                              <span className="rounded-full border border-app-border bg-white/5 px-2.5 py-0.5 text-[11px] font-semibold capitalize text-white/70">
                                 {block.rinkArea}
                               </span>
                               {block.pinnedRevision && (
                                 <span
-                                  className="rounded-full border border-emerald-500/40 bg-emerald-500/15 px-2 py-0.5 text-[9.5px] font-black text-emerald-300 uppercase tracking-wider"
+                                  className="rounded-full border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300"
                                   title={`Pinned drill revision: ${block.pinnedRevision.metadata.title}`}
                                 >
-                                  📌 Pinned
+                                  Pinned
                                 </span>
                               )}
                             </div>
@@ -724,18 +683,18 @@ export function PracticePage({ isOpen }: { isOpen?: boolean } = {}) {
                                 type="button"
                                 onClick={() => handleDurationChange(block.id, -2)}
                                 aria-label="Decrease drill duration"
-                                className="touch-target h-7 w-7 rounded-lg border border-white/10 bg-white/5 text-center font-bold text-white hover:border-cyan-500/30 hover:bg-white/15 transition-all flex items-center justify-center"
+                                className="ui-btn touch-target h-8 w-8 min-h-0 px-0"
                               >
                                 –
                               </button>
-                              <span className="min-w-[36px] text-center font-mono text-[13px] font-bold text-white">
-                                {block.durationMinutes}m
+                              <span className="min-w-[44px] text-center font-mono text-[13px] font-semibold text-app-text">
+                                {block.durationMinutes} min
                               </span>
                               <button
                                 type="button"
                                 onClick={() => handleDurationChange(block.id, 2)}
                                 aria-label="Increase drill duration"
-                                className="touch-target h-7 w-7 rounded-lg border border-white/10 bg-white/5 text-center font-bold text-white hover:border-cyan-500/30 hover:bg-white/15 transition-all flex items-center justify-center"
+                                className="ui-btn touch-target h-8 w-8 min-h-0 px-0"
                               >
                                 +
                               </button>
@@ -745,7 +704,7 @@ export function PracticePage({ isOpen }: { isOpen?: boolean } = {}) {
                                 disabled={idx === 0}
                                 onClick={() => handleMoveBlock(idx, -1)}
                                 aria-label="Move drill up"
-                                className="touch-target ml-0.5 h-7 w-7 rounded-lg border border-white/10 bg-white/5 text-[11px] text-white/70 hover:border-cyan-500/30 hover:bg-white/15 hover:text-white transition-all disabled:opacity-30 flex items-center justify-center"
+                                className="ui-btn touch-target h-8 w-8 min-h-0 px-0"
                               >
                                 ▲
                               </button>
@@ -754,7 +713,7 @@ export function PracticePage({ isOpen }: { isOpen?: boolean } = {}) {
                                 disabled={idx === activeSession.blocks.length - 1}
                                 onClick={() => handleMoveBlock(idx, 1)}
                                 aria-label="Move drill down"
-                                className="touch-target h-7 w-7 rounded-lg border border-white/10 bg-white/5 text-[11px] text-white/70 hover:border-cyan-500/30 hover:bg-white/15 hover:text-white transition-all disabled:opacity-30 flex items-center justify-center"
+                                className="ui-btn touch-target h-8 w-8 min-h-0 px-0"
                               >
                                 ▼
                               </button>
@@ -762,20 +721,17 @@ export function PracticePage({ isOpen }: { isOpen?: boolean } = {}) {
                               <button
                                 type="button"
                                 onClick={() => handleLoadDrillOnIce(block)}
-                                className="touch-target ml-1 rounded-xl border border-app-cyan/40 bg-app-cyan/15 px-3 py-1 text-[11px] font-extrabold text-app-cyan hover:bg-app-cyan/25 transition-all flex items-center justify-center"
+                                className="ui-btn touch-target"
                               >
-                                Open on Ice
+                                Open on ice
                               </button>
 
                               <button
                                 type="button"
                                 onClick={() => setEditingBlockId(editingBlockId === block.id ? null : block.id)}
                                 aria-label={`Edit ${block.title}`}
-                                className={`touch-target rounded-xl border px-2.5 py-1 text-[11px] font-bold transition-all flex items-center justify-center ${
-                                  editingBlockId === block.id
-                                    ? 'border-app-cyan bg-app-cyan text-[#041019]'
-                                    : 'border-white/15 bg-white/5 text-white/80 hover:bg-white/15'
-                                }`}
+                                aria-pressed={editingBlockId === block.id}
+                                className="ui-chip touch-target rounded-xl"
                               >
                                 {editingBlockId === block.id ? 'Done' : 'Edit'}
                               </button>
@@ -784,7 +740,7 @@ export function PracticePage({ isOpen }: { isOpen?: boolean } = {}) {
                                 type="button"
                                 onClick={() => handleRemoveBlock(block.id)}
                                 aria-label="Remove drill from practice"
-                                className="touch-target h-7 w-7 rounded-lg text-[13px] text-white/40 hover:bg-red-500/20 hover:text-red-300 transition-all flex items-center justify-center"
+                                className="ui-btn ui-btn-quiet touch-target h-8 w-8 min-h-0 px-0 hover:text-red-300"
                               >
                                 ✕
                               </button>
@@ -792,11 +748,11 @@ export function PracticePage({ isOpen }: { isOpen?: boolean } = {}) {
                           </div>
 
                           {editingBlockId === block.id && (
-                            <div className="mt-3 rounded-xl border border-cyan-500/30 bg-[#06121e] p-3.5 flex flex-col gap-3">
+                            <div className="mt-1 flex flex-col gap-3 rounded-xl border border-app-border bg-black/20 p-3.5">
                               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                                 <div>
-                                  <label className="block text-[10.5px] font-bold uppercase tracking-wider text-white/50">
-                                    Block Title
+                                  <label className="ui-label block">
+                                    Block title
                                   </label>
                                   <input
                                     type="text"
@@ -807,12 +763,12 @@ export function PracticePage({ isOpen }: { isOpen?: boolean } = {}) {
                                       );
                                       updateActiveSession({ ...activeSession, blocks: updated });
                                     }}
-                                    className="mt-1 w-full rounded-lg border border-app-border bg-white/5 px-2.5 py-1 text-[13px] text-white focus:border-app-cyan focus:outline-none"
+                                    className="ui-input mt-1"
                                   />
                                 </div>
                                 <div>
-                                  <label className="block text-[10.5px] font-bold uppercase tracking-wider text-white/50">
-                                    Rink Area
+                                  <label className="ui-label block">
+                                    Rink area
                                   </label>
                                   <select
                                     value={block.rinkArea}
@@ -822,18 +778,18 @@ export function PracticePage({ isOpen }: { isOpen?: boolean } = {}) {
                                       );
                                       updateActiveSession({ ...activeSession, blocks: updated });
                                     }}
-                                    className="mt-1 w-full rounded-lg border border-app-border bg-[#0b1723] px-2.5 py-1 text-[13px] text-white focus:border-app-cyan focus:outline-none"
+                                    className="ui-input mt-1"
                                   >
-                                    <option value="full">Full Ice</option>
-                                    <option value="half">Half Ice</option>
-                                    <option value="third">Third Ice</option>
-                                    <option value="quarter">Quarter Ice</option>
+                                    <option value="full">Full ice</option>
+                                    <option value="half">Half ice</option>
+                                    <option value="third">Third ice</option>
+                                    <option value="quarter">Quarter ice</option>
                                     <option value="station">Station</option>
                                   </select>
                                 </div>
                                 <div>
-                                  <label className="block text-[10.5px] font-bold uppercase tracking-wider text-white/50">
-                                    Station Split (ADM)
+                                  <label className="ui-label block">
+                                    Station split
                                   </label>
                                   <select
                                     value={block.stationSplit || 'full'}
@@ -843,16 +799,16 @@ export function PracticePage({ isOpen }: { isOpen?: boolean } = {}) {
                                       );
                                       updateActiveSession({ ...activeSession, blocks: updated });
                                     }}
-                                    className="mt-1 w-full rounded-lg border border-app-border bg-[#0b1723] px-2.5 py-1 text-[13px] text-white focus:border-app-cyan focus:outline-none"
+                                    className="ui-input mt-1"
                                   >
-                                    <option value="full">Full Ice (Single Activity)</option>
+                                    <option value="full">Full ice (one activity)</option>
                                     <option value="station_a">Station A</option>
                                     <option value="station_b">Station B</option>
                                     <option value="station_c">Station C</option>
-                                    <option value="third_adm">3 Stations (ADM Model)</option>
-                                    <option value="half_cross">Half Ice / Cross-Ice</option>
-                                    <option value="four_quadrants">4 Quadrants</option>
-                                    <option value="six_stations">6 Stations</option>
+                                    <option value="third_adm">3 stations</option>
+                                    <option value="half_cross">Half ice / cross-ice</option>
+                                    <option value="four_quadrants">4 quadrants</option>
+                                    <option value="six_stations">6 stations</option>
                                   </select>
                                 </div>
                               </div>
@@ -860,7 +816,7 @@ export function PracticePage({ isOpen }: { isOpen?: boolean } = {}) {
                               {block.stationSplit && block.stationSplit !== 'full' && (
                                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                                   <div>
-                                    <label className="block text-[10.5px] font-bold uppercase tracking-wider text-white/50">
+                                    <label className="ui-label block">
                                       Rotations
                                     </label>
                                     <input
@@ -875,12 +831,12 @@ export function PracticePage({ isOpen }: { isOpen?: boolean } = {}) {
                                         );
                                         updateActiveSession({ ...activeSession, blocks: updated });
                                       }}
-                                      className="mt-1 w-full rounded-lg border border-app-border bg-white/5 px-2.5 py-1 text-[13px] text-white focus:border-app-cyan focus:outline-none"
+                                      className="ui-input mt-1"
                                     />
                                   </div>
                                   <div>
-                                    <label className="block text-[10.5px] font-bold uppercase tracking-wider text-white/50">
-                                      Changeover Time (minutes)
+                                    <label className="ui-label block">
+                                      Changeover (minutes)
                                     </label>
                                     <input
                                       type="number"
@@ -894,15 +850,15 @@ export function PracticePage({ isOpen }: { isOpen?: boolean } = {}) {
                                         );
                                         updateActiveSession({ ...activeSession, blocks: updated });
                                       }}
-                                      className="mt-1 w-full rounded-lg border border-app-border bg-white/5 px-2.5 py-1 text-[13px] text-white focus:border-app-cyan focus:outline-none"
+                                      className="ui-input mt-1"
                                     />
                                   </div>
                                 </div>
                               )}
 
                               <div>
-                                <label className="block text-[10.5px] font-bold uppercase tracking-wider text-white/50">
-                                  Drill Summary & Instructions
+                                <label className="ui-label block">
+                                  Summary and instructions
                                 </label>
                                 <textarea
                                   rows={2}
@@ -913,13 +869,13 @@ export function PracticePage({ isOpen }: { isOpen?: boolean } = {}) {
                                     );
                                     updateActiveSession({ ...activeSession, blocks: updated });
                                   }}
-                                  className="mt-1 w-full rounded-lg border border-app-border bg-white/5 px-2.5 py-1 text-[12.5px] text-white focus:border-app-cyan focus:outline-none"
+                                  className="ui-input mt-1"
                                 />
                               </div>
 
                               <div>
-                                <label className="block text-[10.5px] font-bold uppercase tracking-wider text-white/50">
-                                  Coaching Points (one per line)
+                                <label className="ui-label block">
+                                  Coaching points (one per line)
                                 </label>
                                 <textarea
                                   rows={2}
@@ -931,18 +887,18 @@ export function PracticePage({ isOpen }: { isOpen?: boolean } = {}) {
                                     );
                                     updateActiveSession({ ...activeSession, blocks: updated });
                                   }}
-                                  className="mt-1 w-full rounded-lg border border-app-border bg-white/5 px-2.5 py-1 text-[12.5px] text-white focus:border-app-cyan focus:outline-none"
+                                  className="ui-input mt-1"
                                 />
                               </div>
                             </div>
                           )}
 
                           {block.drillSummary && (
-                            <p className="text-[12px] text-white/70 pl-1.5">{block.drillSummary}</p>
+                            <p className="ui-hint pl-1.5">{block.drillSummary}</p>
                           )}
 
                           {block.coachingPoints && block.coachingPoints.length > 0 && (
-                            <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11.5px] text-white/60 pl-1.5">
+                            <div className="ui-hint flex flex-wrap gap-x-4 gap-y-1 pl-1.5">
                               {block.coachingPoints.map((pt, pIdx) => (
                                 <span key={pIdx} className="inline-flex items-center gap-1">
                                   <span className="text-app-cyan">•</span> {pt}
@@ -959,39 +915,38 @@ export function PracticePage({ isOpen }: { isOpen?: boolean } = {}) {
             </div>
 
             {/* Consolidated Equipment Checklist */}
-            <div className="rounded-2xl border border-app-border bg-[#0b1723] p-4">
+            <div className="ui-card">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h3 className="text-[13px] font-black uppercase tracking-wider text-white">
-                    Consolidated Equipment Checklist
+                  <h3 className="ui-title">
+                    Equipment
                   </h3>
-                  <p className="text-[11px] text-white/50">
-                    Total gear needed at the rink to run this practice smoothly without delays.
+                  <p className="ui-hint">
+                    Everything to bring to the rink for this practice.
                   </p>
                 </div>
                 {Object.keys(metrics.peakConcurrentEquipment || {}).length > 0 && (
-                  <span className="rounded-full border border-app-cyan/30 bg-app-cyan/10 px-2.5 py-0.5 text-[10.5px] font-black uppercase tracking-wider text-app-cyan">
-                    ADM Peak Concurrent Demand Calculated
+                  <span className="ui-hint">
+                    Counts allow for stations running at the same time
                   </span>
                 )}
               </div>
               <div className="mt-3 flex flex-wrap gap-2">
                 {Object.keys(metrics.equipmentTotals).length === 0 ? (
-                  <span className="text-[12px] italic text-white/40">Standard puck bucket.</span>
+                  <span className="ui-hint">Just a bucket of pucks.</span>
                 ) : (
                   Object.entries(metrics.equipmentTotals).map(([kind, count]) => {
                     const peak = metrics.peakConcurrentEquipment?.[kind];
                     return (
                       <div
                         key={kind}
-                        className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-3.5 py-1.5 text-[12px] text-white shadow-sm hover:border-cyan-500/30 hover:bg-white/[0.08] transition-all"
+                        className="flex items-center gap-2 rounded-xl border border-app-border bg-white/5 px-3.5 py-1.5 text-[13px] text-app-text"
                       >
-                        <span className="text-[14px]">{EQUIPMENT_ICONS[kind] ?? '📦'}</span>
-                        <span className="font-extrabold text-app-cyan">{count}×</span>
-                        <span className="font-bold uppercase tracking-wider text-white/90">{kind}</span>
+                        <span className="font-semibold text-app-cyan">{count}×</span>
+                        <span className="font-semibold capitalize text-white/90">{kind}</span>
                         {peak !== undefined && peak !== count && (
-                          <span className="text-[10px] text-white/50 font-medium">
-                            (peak {peak} concurrent)
+                          <span className="text-[11px] text-white/50">
+                            (up to {peak} at once)
                           </span>
                         )}
                       </div>
@@ -1007,35 +962,35 @@ export function PracticePage({ isOpen }: { isOpen?: boolean } = {}) {
                 <button
                   type="button"
                   onClick={() => printPracticePlan(activeSession, 'sheet')}
-                  className="touch-target inline-flex items-center gap-2 rounded-xl bg-app-cyan px-4 py-2 text-[13px] font-black text-[#041019] shadow-md hover:bg-cyan-300"
+                  className="ui-btn touch-target"
                 >
-                  Print Coaching Sheet / PDF
+                  Print coaching sheet / PDF
                 </button>
                 <button
                   type="button"
                   onClick={() => printPracticePlan(activeSession, 'cards')}
-                  className="touch-target inline-flex items-center justify-center gap-1.5 rounded-xl border border-app-cyan/50 bg-app-cyan/15 px-3.5 py-2 text-[13px] font-bold text-app-cyan hover:bg-app-cyan/25"
+                  className="ui-btn touch-target"
                 >
-                  ✂ Print Cut-Out Cards
+                  Print cut-out cards
                 </button>
                 <button
                   type="button"
                   onClick={handleCopyClipboard}
-                  className="touch-target rounded-xl border border-white/20 bg-white/10 px-3.5 py-2 text-[13px] font-bold text-white hover:bg-white/15"
+                  className="ui-btn touch-target"
                 >
-                  {copyFeedback ? '✓ Copied to Clipboard!' : 'Copy Plan Text'}
+                  {copyFeedback ? 'Copied' : 'Copy plan text'}
                 </button>
                 <button
                   type="button"
                   onClick={handleCopyMarkdown}
-                  className="touch-target rounded-xl border border-white/20 bg-white/10 px-3.5 py-2 text-[13px] font-bold text-white hover:bg-white/15"
+                  className="ui-btn touch-target"
                 >
-                  {copyMdFeedback ? '✓ Copied Markdown!' : 'Copy Markdown (Table)'}
+                  {copyMdFeedback ? 'Copied' : 'Copy as Markdown table'}
                 </button>
                 <button
                   type="button"
                   onClick={() => exportPracticePlanJson(activeSession)}
-                  className="touch-target rounded-xl border border-white/20 bg-white/10 px-3.5 py-2 text-[13px] font-bold text-white hover:bg-white/15"
+                  className="ui-btn touch-target"
                 >
                   Export JSON
                 </button>
@@ -1044,9 +999,9 @@ export function PracticePage({ isOpen }: { isOpen?: boolean } = {}) {
               <button
                 type="button"
                 onClick={handleDeleteActive}
-                className="touch-target rounded-xl px-3 py-2 text-[12px] font-bold text-red-400 hover:bg-red-500/15"
+                className="ui-btn ui-btn-danger touch-target"
               >
-                Delete Practice Plan
+                Delete plan
               </button>
             </div>
           </>
@@ -1057,13 +1012,13 @@ export function PracticePage({ isOpen }: { isOpen?: boolean } = {}) {
           <div className="fixed inset-0 z-[130] flex items-center justify-center bg-black/80 p-3 sm:p-4 backdrop-blur-sm safe-bottom">
             <div className="flex max-h-[90dvh] w-full max-w-2xl flex-col rounded-2xl border border-app-border bg-[#0b1723] p-4 shadow-2xl">
               <div className="flex items-center justify-between border-b border-app-border pb-3">
-                <h3 className="text-[16px] font-black text-white">Add Drill to Practice</h3>
+                <h3 className="ui-title">Add drill to practice</h3>
                 <button
                   type="button"
                   onClick={() => setIsAddingDrill(false)}
-                  className="touch-target rounded-lg px-2 text-[14px] text-white/50 hover:text-white"
+                  className="ui-btn touch-target"
                 >
-                  ✕
+                  Close
                 </button>
               </div>
 
@@ -1072,24 +1027,18 @@ export function PracticePage({ isOpen }: { isOpen?: boolean } = {}) {
                 <button
                   type="button"
                   onClick={() => setDrillPickerTab('templates')}
-                  className={`touch-target rounded-xl px-3 py-1.5 text-[12px] font-bold transition-all ${
-                    drillPickerTab === 'templates'
-                      ? 'border border-app-cyan bg-app-cyan/20 text-app-cyan'
-                      : 'border border-transparent bg-white/5 text-white/60 hover:text-white'
-                  }`}
+                  aria-pressed={drillPickerTab === 'templates'}
+                  className="ui-chip touch-target rounded-xl"
                 >
-                  Playbook Templates ({DRILL_TEMPLATES.length})
+                  Playbook ({DRILL_TEMPLATES.length})
                 </button>
                 <button
                   type="button"
                   onClick={() => setDrillPickerTab('personal')}
-                  className={`touch-target rounded-xl px-3 py-1.5 text-[12px] font-bold transition-all ${
-                    drillPickerTab === 'personal'
-                      ? 'border border-app-cyan bg-app-cyan/20 text-app-cyan'
-                      : 'border border-transparent bg-white/5 text-white/60 hover:text-white'
-                  }`}
+                  aria-pressed={drillPickerTab === 'personal'}
+                  className="ui-chip touch-target rounded-xl"
                 >
-                  My Saved Drills ({personalDrills.length})
+                  My drills ({personalDrills.length})
                 </button>
               </div>
 
@@ -1099,12 +1048,12 @@ export function PracticePage({ isOpen }: { isOpen?: boolean } = {}) {
                   type="text"
                   placeholder={
                     drillPickerTab === 'templates'
-                      ? 'Search catalogue drills by name or skill...'
-                      : 'Search saved personal drills...'
+                      ? 'Search the playbook by name or skill'
+                      : 'Search your saved drills'
                   }
                   value={drillSearch}
                   onChange={e => setDrillSearch(e.target.value)}
-                  className="w-full rounded-xl border border-app-border bg-white/5 px-3 py-2 text-[16px] sm:text-[13px] text-white focus:border-app-cyan focus:outline-none"
+                  className="ui-input"
                 />
 
                 <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
@@ -1114,11 +1063,8 @@ export function PracticePage({ isOpen }: { isOpen?: boolean } = {}) {
                         key={cat}
                         type="button"
                         onClick={() => setSelectedCategory(cat)}
-                        className={`touch-target shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-bold capitalize ${
-                          selectedCategory === cat
-                            ? 'border-app-cyan bg-app-cyan/20 text-app-cyan'
-                            : 'border-white/10 bg-white/5 text-white/60 hover:bg-white/10'
-                        }`}
+                        aria-pressed={selectedCategory === cat}
+                        className="ui-chip shrink-0 capitalize"
                       >
                         {cat.replace('-', ' ')}
                       </button>
@@ -1127,72 +1073,62 @@ export function PracticePage({ isOpen }: { isOpen?: boolean } = {}) {
                 </div>
 
                 {/* Smart Recommendation Criteria Bar */}
-                <div className="rounded-xl border border-cyan-500/25 bg-[#05111d] p-2.5 flex flex-col gap-2">
+                <div className="flex flex-col gap-2 rounded-xl border border-app-border bg-white/[0.03] p-2.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
-                      <span className="text-[13px]">🧠</span>
-                      <span className="text-[11px] font-black uppercase tracking-wider text-app-cyan">
-                        Smart Coaching Match
+                      <span className="ui-subtitle">
+                        Suggested for this plan
                       </span>
                     </div>
-                    <label className="flex items-center gap-2 text-[11px] font-bold text-white/80 cursor-pointer">
+                    <label className="flex cursor-pointer items-center gap-2 text-[12px] font-semibold text-white/80">
                       <input
                         type="checkbox"
                         checked={smartMatchEnabled}
                         onChange={e => setSmartMatchEnabled(e.target.checked)}
                         className="rounded accent-cyan-400"
                       />
-                      Rank by Smart Match
+                      Rank by fit
                     </label>
                   </div>
 
                   {smartMatchEnabled && (
-                    <div className="flex flex-wrap items-center gap-2 text-[11px] pt-1 border-t border-white/5">
-                      <span className="text-white/50 font-bold uppercase text-[9.5px]">Ice Footprint:</span>
+                    <div className="flex flex-wrap items-center gap-1.5 border-t border-app-border pt-2">
+                      <span className="ui-label">Ice</span>
                       {(['all', 'full', 'half', 'station'] as const).map(area => (
                         <button
                           key={area}
                           type="button"
                           onClick={() => setCriteriaRinkArea(area)}
-                          className={`rounded-lg px-2 py-0.5 font-bold text-[10px] uppercase transition-all ${
-                            criteriaRinkArea === area
-                              ? 'bg-app-cyan text-[#041019]'
-                              : 'bg-white/5 text-white/70 hover:bg-white/10'
-                          }`}
+                          aria-pressed={criteriaRinkArea === area}
+                          className="ui-chip min-h-[28px] px-2.5 capitalize"
                         >
-                          {area}
+                          {area === 'all' ? 'Any' : area}
                         </button>
                       ))}
 
-                      <span className="ml-2 text-white/50 font-bold uppercase text-[9.5px]">Goalies:</span>
+                      <span className="ui-label ml-2">Goalies</span>
                       {(['all', 0, 1, 2] as const).map(g => (
                         <button
                           key={String(g)}
                           type="button"
                           onClick={() => setCriteriaGoalies(g)}
-                          className={`rounded-lg px-2 py-0.5 font-bold text-[10px] transition-all ${
-                            criteriaGoalies === g
-                              ? 'bg-app-cyan text-[#041019]'
-                              : 'bg-white/5 text-white/70 hover:bg-white/10'
-                          }`}
+                          aria-pressed={criteriaGoalies === g}
+                          className="ui-chip min-h-[28px] px-2.5"
                         >
                           {g === 'all' ? 'Any' : `${g} G`}
                         </button>
                       ))}
 
-                      <span className="ml-2 text-white/50 font-bold uppercase text-[9.5px]">Age:</span>
+                      <span className="ui-label ml-2">Age</span>
                       {(['all', 'u9', 'u11', 'u13', 'u15', 'u18'] as const).map(age => (
                         <button
                           key={age}
                           type="button"
                           onClick={() => setCriteriaAgeBand(age)}
-                          className={`rounded-lg px-2 py-0.5 font-bold text-[10px] uppercase transition-all ${
-                            criteriaAgeBand === age
-                              ? 'bg-app-cyan text-[#041019]'
-                              : 'bg-white/5 text-white/70 hover:bg-white/10'
-                          }`}
+                          aria-pressed={criteriaAgeBand === age}
+                          className="ui-chip min-h-[28px] px-2.5 uppercase"
                         >
-                          {age}
+                          {age === 'all' ? 'Any' : age}
                         </button>
                       ))}
                     </div>
@@ -1205,42 +1141,42 @@ export function PracticePage({ isOpen }: { isOpen?: boolean } = {}) {
                 {drillPickerTab === 'templates' ? (
                   smartMatchEnabled && scoredTemplates ? (
                     scoredTemplates.length === 0 ? (
-                      <p className="p-4 text-center text-[13px] text-white/40">No matching template drills for current criteria.</p>
+                      <p className="ui-hint p-4 text-center">No playbook drills match these filters.</p>
                     ) : (
                       scoredTemplates.map(rec => {
                         const meta = rec.drill.metadata;
                         return (
                           <div
                             key={rec.drill.id}
-                            className="flex items-center justify-between gap-3 rounded-xl border border-app-border bg-white/5 p-3 transition-colors hover:border-app-cyan/50 hover:bg-white/[0.08]"
+                            className="flex items-center justify-between gap-3 rounded-xl border border-app-border bg-white/[0.03] p-3 transition-colors hover:border-app-cyan/40"
                           >
                             <div className="min-w-0 flex-1">
                               <div className="flex flex-wrap items-center gap-2">
-                                <span className="font-bold text-[13px] text-white">{meta.title}</span>
-                                <span className={`rounded-full px-2 py-0.5 text-[10px] font-black uppercase tracking-wider ${
+                                <span className="ui-subtitle">{meta.title}</span>
+                                <span className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold ${
                                   rec.matchPercentage >= 80
-                                    ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                                    ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300'
                                     : rec.matchPercentage >= 50
-                                    ? 'bg-app-cyan/20 text-app-cyan border border-app-cyan/40'
-                                    : 'bg-white/10 text-white/70'
+                                    ? 'border-app-cyan/40 bg-app-cyan/10 text-app-cyan'
+                                    : 'border-app-border bg-white/5 text-white/70'
                                 }`}>
-                                  {rec.matchPercentage}% Match
+                                  {rec.matchPercentage}% fit
                                 </span>
-                                <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-bold text-white/70 uppercase">
+                                <span className="rounded-full border border-app-border bg-white/5 px-2 py-0.5 text-[11px] font-semibold capitalize text-white/70">
                                   {meta.rinkArea}
                                 </span>
-                                <span className="font-mono text-[11px] text-app-cyan">
-                                  {meta.durationMinutes}m
+                                <span className="font-mono text-[12px] text-app-cyan">
+                                  {meta.durationMinutes} min
                                 </span>
                               </div>
-                              <p className="mt-1 line-clamp-1 text-[11.5px] text-white/60">
+                              <p className="ui-hint mt-1 line-clamp-1">
                                 {meta.summary}
                               </p>
                               <div className="mt-1.5 flex flex-wrap gap-1">
                                 {rec.factors.slice(0, 3).map((f, fi) => (
                                   <span
                                     key={fi}
-                                    className={`rounded px-1.5 py-0.5 text-[9.5px] font-bold ${
+                                    className={`rounded px-1.5 py-0.5 text-[11px] font-semibold ${
                                       f.isPositive
                                         ? 'bg-emerald-500/15 text-emerald-300'
                                         : 'bg-amber-500/15 text-amber-300'
@@ -1254,54 +1190,54 @@ export function PracticePage({ isOpen }: { isOpen?: boolean } = {}) {
                             <button
                               type="button"
                               onClick={() => handleAddBlockFromTemplate(rec.drill.id)}
-                              className="touch-target shrink-0 rounded-xl bg-app-cyan px-3 py-1.5 text-[12px] font-black text-[#041019] hover:bg-cyan-300 shadow"
+                              className="ui-btn touch-target shrink-0"
                             >
-                              + Add
+                              Add
                             </button>
                           </div>
                         );
                       })
                     )
                   ) : filteredTemplates.length === 0 ? (
-                    <p className="p-4 text-center text-[13px] text-white/40">No template drills match search.</p>
+                    <p className="ui-hint p-4 text-center">No playbook drills match.</p>
                   ) : (
                     filteredTemplates.map(tpl => {
                       const meta = tpl.document.metadata;
                       return (
                         <div
                           key={tpl.id}
-                          className="flex items-center justify-between gap-3 rounded-xl border border-app-border bg-white/5 p-3 transition-colors hover:border-app-cyan/50 hover:bg-white/[0.08]"
+                          className="flex items-center justify-between gap-3 rounded-xl border border-app-border bg-white/[0.03] p-3 transition-colors hover:border-app-cyan/40"
                         >
                           <div className="min-w-0 flex-1">
                             <div className="flex items-center gap-2">
-                              <span className="font-bold text-[13px] text-white">{meta.title}</span>
-                              <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-bold text-white/70 uppercase">
+                              <span className="ui-subtitle">{meta.title}</span>
+                              <span className="rounded-full border border-app-border bg-white/5 px-2 py-0.5 text-[11px] font-semibold capitalize text-white/70">
                                 {meta.rinkArea}
                               </span>
-                              <span className="font-mono text-[11px] text-app-cyan">
-                                {meta.durationMinutes}m
+                              <span className="font-mono text-[12px] text-app-cyan">
+                                {meta.durationMinutes} min
                               </span>
                             </div>
-                            <p className="mt-1 line-clamp-2 text-[11.5px] text-white/60">
+                            <p className="ui-hint mt-1 line-clamp-2">
                               {meta.summary}
                             </p>
                           </div>
                           <button
                             type="button"
                             onClick={() => handleAddBlockFromTemplate(tpl.id)}
-                            className="touch-target shrink-0 rounded-xl bg-app-cyan px-3 py-1.5 text-[12px] font-black text-[#041019] hover:bg-cyan-300"
+                            className="ui-btn touch-target shrink-0"
                           >
-                            + Add
+                            Add
                           </button>
                         </div>
                       );
                     })
                   )
                 ) : filteredPersonalDrills.length === 0 ? (
-                  <p className="p-4 text-center text-[13px] text-white/40">
+                  <p className="ui-hint p-4 text-center">
                     {personalDrills.length === 0
-                      ? 'No personal drills saved in library yet. Author drills on the ice to add them.'
-                      : 'No saved personal drills match search.'}
+                      ? 'No saved drills yet. Drills you save on the rink appear here.'
+                      : 'None of your saved drills match.'}
                   </p>
                 ) : smartMatchEnabled && scoredPersonal && scoredPersonal.length > 0 ? (
                   scoredPersonal.map(rec => {
@@ -1309,33 +1245,33 @@ export function PracticePage({ isOpen }: { isOpen?: boolean } = {}) {
                     return (
                       <div
                         key={rec.drill.id}
-                        className="flex items-center justify-between gap-3 rounded-xl border border-app-border bg-white/5 p-3 transition-colors hover:border-app-cyan/50 hover:bg-white/[0.08]"
+                        className="flex items-center justify-between gap-3 rounded-xl border border-app-border bg-white/[0.03] p-3 transition-colors hover:border-app-cyan/40"
                       >
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-bold text-[13px] text-white">{meta.title}</span>
-                            <span className={`rounded-full px-2 py-0.5 text-[10px] font-black uppercase tracking-wider ${
+                            <span className="ui-subtitle">{meta.title}</span>
+                            <span className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold ${
                               rec.matchPercentage >= 80
-                                ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
-                                : 'bg-app-cyan/20 text-app-cyan border border-app-cyan/40'
+                                ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300'
+                                : 'border-app-cyan/40 bg-app-cyan/10 text-app-cyan'
                             }`}>
-                              {rec.matchPercentage}% Match
+                              {rec.matchPercentage}% fit
                             </span>
-                            <span className="rounded-full bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 text-[10px] font-bold text-emerald-300 uppercase">
+                            <span className="rounded-full border border-app-border bg-white/5 px-2 py-0.5 text-[11px] font-semibold capitalize text-white/70">
                               {meta.rinkArea}
                             </span>
-                            <span className="font-mono text-[11px] text-app-cyan">
-                              {meta.durationMinutes}m
+                            <span className="font-mono text-[12px] text-app-cyan">
+                              {meta.durationMinutes} min
                             </span>
                           </div>
-                          <p className="mt-1 line-clamp-1 text-[11.5px] text-white/60">
-                            {meta.summary || 'Saved custom personal drill.'}
+                          <p className="ui-hint mt-1 line-clamp-1">
+                            {meta.summary || 'Your saved drill.'}
                           </p>
                           <div className="mt-1.5 flex flex-wrap gap-1">
                             {rec.factors.slice(0, 3).map((f, fi) => (
                               <span
                                 key={fi}
-                                className={`rounded px-1.5 py-0.5 text-[9.5px] font-bold ${
+                                className={`rounded px-1.5 py-0.5 text-[11px] font-semibold ${
                                   f.isPositive
                                     ? 'bg-emerald-500/15 text-emerald-300'
                                     : 'bg-amber-500/15 text-amber-300'
@@ -1349,9 +1285,9 @@ export function PracticePage({ isOpen }: { isOpen?: boolean } = {}) {
                         <button
                           type="button"
                           onClick={() => handleAddBlockFromPersonalDrill(rec.drill)}
-                          className="touch-target shrink-0 rounded-xl bg-app-cyan px-3 py-1.5 text-[12px] font-black text-[#041019] hover:bg-cyan-300 shadow"
+                          className="ui-btn touch-target shrink-0"
                         >
-                          + Add
+                          Add
                         </button>
                       </div>
                     );
@@ -1362,28 +1298,28 @@ export function PracticePage({ isOpen }: { isOpen?: boolean } = {}) {
                     return (
                       <div
                         key={drill.id}
-                        className="flex items-center justify-between gap-3 rounded-xl border border-app-border bg-white/5 p-3 transition-colors hover:border-app-cyan/50 hover:bg-white/[0.08]"
+                        className="flex items-center justify-between gap-3 rounded-xl border border-app-border bg-white/[0.03] p-3 transition-colors hover:border-app-cyan/40"
                       >
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-2">
-                            <span className="font-bold text-[13px] text-white">{meta.title}</span>
-                            <span className="rounded-full bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 text-[10px] font-bold text-emerald-300 uppercase">
+                            <span className="ui-subtitle">{meta.title}</span>
+                            <span className="rounded-full border border-app-border bg-white/5 px-2 py-0.5 text-[11px] font-semibold capitalize text-white/70">
                               {meta.rinkArea}
                             </span>
-                            <span className="font-mono text-[11px] text-app-cyan">
-                              {meta.durationMinutes}m
+                            <span className="font-mono text-[12px] text-app-cyan">
+                              {meta.durationMinutes} min
                             </span>
                           </div>
-                          <p className="mt-1 line-clamp-2 text-[11.5px] text-white/60">
-                            {meta.summary || 'Saved custom personal drill.'}
+                          <p className="ui-hint mt-1 line-clamp-2">
+                            {meta.summary || 'Your saved drill.'}
                           </p>
                         </div>
                         <button
                           type="button"
                           onClick={() => handleAddBlockFromPersonalDrill(drill)}
-                          className="touch-target shrink-0 rounded-xl bg-app-cyan px-3 py-1.5 text-[12px] font-black text-[#041019] hover:bg-cyan-300"
+                          className="ui-btn touch-target shrink-0"
                         >
-                          + Add
+                          Add
                         </button>
                       </div>
                     );

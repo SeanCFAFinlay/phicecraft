@@ -1,11 +1,11 @@
 import type { Drill } from '@/core/types';
 import { compileDrill } from '@/sim/compileDrill';
-import { sampleFrame } from '@/sim/sampleFrame';
+import { sampleRawFrame } from '@/sim/sampleFrame';
 import { validateDrillMechanics } from '@/engine/drillValidation';
 
 export function explainPlay(drill: Drill) {
   const compiled = compileDrill(drill);
-  const final = sampleFrame(compiled, compiled.durationSeconds);
+  const final = sampleRawFrame(compiled, compiled.durationSeconds);
   const label = (id: string) => {
     const player = compiled.players.get(id);
     return player ? `${player.name || drill.settings?.coaching?.teams[player.team] || player.team} #${player.number}` : 'Missing player';

@@ -7,17 +7,18 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Sheet } from '@/components/a11y/Sheet';
-import { useAppState } from '@/hooks/useAppState';
+import { useAppServices, useAppState, useCommands } from '@/hooks/useAppState';
+import { useEditorRuntime } from '@/hooks/useEditorRuntime';
 import { buildDrillStory } from '@/features/coaching/drillStory';
 import { printPlayerCards } from '@/features/coaching/printPlayerCards';
 import { MAX_SHARE_URL_LENGTH, buildShareUrl, copyText, shareUrl } from './shareLink';
 import { canExportVideo, recordDrillVideo, shareOrDownloadVideo, type VideoResult } from './exportVideo';
+import { isBoard3DReadyForVideo, recordBoard3DVideo } from './exportVideo3D';
+import { exportTeamSyncBundle, extractTeamSyncBundle } from './teamSync';
 
-const primary =
-  'touch-target inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-app-cyan px-4 py-2.5 text-[14px] font-black text-[#041019] shadow hover:bg-cyan-300 disabled:opacity-40';
-const secondary =
-  'touch-target inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-cyan-400/40 bg-cyan-400/10 px-4 py-2.5 text-[14px] font-bold text-cyan-200 hover:bg-cyan-400/20 disabled:opacity-40';
-const section = 'space-y-2.5 rounded-2xl border border-app-border bg-white/[0.03] p-3.5';
+const primary = 'ui-btn ui-btn-primary touch-target';
+const secondary = 'ui-btn touch-target';
+const section = 'ui-card space-y-2.5 p-3.5';
 
 function appBaseUrl(): string {
   return `${window.location.origin}${window.location.pathname}`;
@@ -25,12 +26,22 @@ function appBaseUrl(): string {
 
 export function ShareSheet({ onClose }: { onClose: () => void }) {
   const { state, dispatch } = useAppState();
+  const commands = useCommands();
+  const { repository } = useAppServices();
+  const { playback } = useEditorRuntime();
   const drill = state.drill;
   const title = drill.name || 'Hockey play';
   const story = useMemo(() => buildDrillStory(drill), [drill]);
 
   const [link, setLink] = useState<string | null>(null);
   const [linkStatus, setLinkStatus] = useState<string>('');
+  const [syncStatus, setSyncStatus] = useState<string>('');
+  const [videoMode, setVideoMode] = useState<'2d' | '3d'>('2d');
+  const hasLive3D = isBoard3DReadyForVideo();
+  const playerViewLink = useMemo(() => {
+    if (!link) return null;
+    return link.includes('#') ? link.replace('#', '?player=1#') : `${link}?player=1`;
+  }, [link]);
   useEffect(() => {
     let live = true;
     void buildShareUrl(drill, appBaseUrl()).then(url => {
@@ -61,7 +72,10 @@ export function ShareSheet({ onClose }: { onClose: () => void }) {
     setVideo(null);
     setVideoStatus('');
     setProgress(0);
-    const result = await recordDrillVideo(drill, { speed, onProgress: setProgress, signal: controller.signal });
+    const result =
+      videoMode === '3d' && isBoard3DReadyForVideo()
+        ? await recordBoard3DVideo(drill, playback, { speed, onProgress: setProgress, signal: controller.signal })
+        : await recordDrillVideo(drill, { speed, onProgress: setProgress, signal: controller.signal });
     setProgress(null);
     if (controller.signal.aborted) return;
     if (!result) {
@@ -76,10 +90,10 @@ export function ShareSheet({ onClose }: { onClose: () => void }) {
     <Sheet open title="Share this play" description="Send it, save it as a video, or print it" onClose={onClose}>
       <div className="space-y-3 px-3 pb-6">
         <section className={section} aria-labelledby="share-link-heading">
-          <h3 id="share-link-heading" className="text-[15px] font-black text-white">
+          <h3 id="share-link-heading" className="ui-title">
             Send a link
           </h3>
-          <p className="text-[12.5px] text-white/65">
+          <p className="ui-hint">
             The play travels inside the link - nothing is uploaded. Whoever opens it gets their own copy to watch or edit.
           </p>
           <div className="grid grid-cols-2 gap-2">
@@ -127,15 +141,37 @@ export function ShareSheet({ onClose }: { onClose: () => void }) {
         </section>
 
         <section className={section} aria-labelledby="share-video-heading">
-          <h3 id="share-video-heading" className="text-[15px] font-black text-white">
+          <h3 id="share-video-heading" className="ui-title">
             Save as a video
           </h3>
-          <p className="text-[12.5px] text-white/65">
+          <p className="ui-hint">
             The whole play on the full rink, with the numbered steps written along the bottom - ready for the team chat
             or to show on a phone at the bench.
           </p>
           {videoSupported ? (
             <>
+              <div role="radiogroup" aria-label="Video style" className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={videoMode === '2d'}
+                  onClick={() => setVideoMode('2d')}
+                  className="ui-chip touch-target min-h-[44px] rounded-xl"
+                >
+                  2D Diagram
+                </button>
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={videoMode === '3d'}
+                  disabled={!hasLive3D}
+                  onClick={() => setVideoMode('3d')}
+                  title={hasLive3D ? 'Record live 3D broadcast arena view' : 'Switch to 3D view first to record 3D video'}
+                  className="ui-chip touch-target min-h-[44px] rounded-xl disabled:opacity-45"
+                >
+                  {hasLive3D ? '3D Broadcast' : '3D (open 3D first)'}
+                </button>
+              </div>
               <div role="radiogroup" aria-label="Video speed" className="grid grid-cols-2 gap-2">
                 {([1, 0.5] as const).map(value => (
                   <button
@@ -144,9 +180,7 @@ export function ShareSheet({ onClose }: { onClose: () => void }) {
                     role="radio"
                     aria-checked={speed === value}
                     onClick={() => setSpeed(value)}
-                    className={`touch-target min-h-[44px] rounded-xl border px-3 py-2 text-[13px] font-bold ${
-                      speed === value ? 'border-app-cyan bg-app-cyan/20 text-white' : 'border-app-border bg-white/5 text-white/70'
-                    }`}
+                    className="ui-chip touch-target min-h-[44px] rounded-xl"
                   >
                     {value === 1 ? 'Game speed' : 'Slow motion (½×)'}
                   </button>
@@ -208,8 +242,83 @@ export function ShareSheet({ onClose }: { onClose: () => void }) {
           )}
         </section>
 
+        <section className={section} aria-labelledby="share-player-view-heading">
+          <h3 id="share-player-view-heading" className="ui-title">
+            Player View (by position)
+          </h3>
+          <p className="ui-hint">
+            Players pick their jersey or position and see only their starting spot, steps, and shift animation.
+          </p>
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              className={secondary}
+              onClick={() => dispatch({ type: 'OPEN_SHEET', sheet: 'player-view' })}
+            >
+              Open Player View
+            </button>
+            <button
+              type="button"
+              className={secondary}
+              disabled={!playerViewLink || tooLong}
+              onClick={async () => {
+                if (!playerViewLink) return;
+                setLinkStatus((await copyText(playerViewLink)) ? 'Player View link copied.' : 'Could not copy link.');
+              }}
+            >
+              Copy player link
+            </button>
+          </div>
+        </section>
+
+        <section className={section} aria-labelledby="share-sync-heading">
+          <h3 id="share-sync-heading" className="ui-title">
+            Team sync across devices
+          </h3>
+          <p className="ui-hint">
+            Move your entire playbook, team rosters, and practice plans between laptop, iPad, and phone in one file.
+          </p>
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              className={secondary}
+              onClick={async () => {
+                const res = await exportTeamSyncBundle(repository);
+                setSyncStatus(res.message);
+              }}
+            >
+              Export team bundle
+            </button>
+            <label className={`${secondary} cursor-pointer justify-center`}>
+              Import bundle
+              <input
+                type="file"
+                accept="application/json,.json"
+                className="sr-only"
+                aria-label="Import team sync bundle"
+                onChange={async event => {
+                  const file = event.target.files?.[0];
+                  event.target.value = '';
+                  if (!file) return;
+                  const text = await file.text();
+                  const extracted = extractTeamSyncBundle(text);
+                  await commands.prepareImport(extracted.drillsJsonText);
+                  if (extracted.restoredExtras.length > 0) {
+                    setSyncStatus(`Restored ${extracted.restoredExtras.join(' & ')} — review drills to finish sync.`);
+                  }
+                }}
+              />
+            </label>
+          </div>
+          {syncStatus && (
+            <p role="status" className="text-[12.5px] font-bold text-emerald-300">
+              {syncStatus}
+            </p>
+          )}
+        </section>
+
         <section className={section} aria-labelledby="share-print-heading">
-          <h3 id="share-print-heading" className="text-[15px] font-black text-white">
+          <h3 id="share-print-heading" className="ui-title">
             Print
           </h3>
           <div className="grid grid-cols-2 gap-2">

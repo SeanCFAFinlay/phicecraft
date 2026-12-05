@@ -30,31 +30,31 @@ export function AgeCheckPanel({ session, onAgeChange }: { session: PracticeSessi
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-3">
           <div className="text-center">
-            <div className={`text-[26px] font-black leading-none ${gradeTone}`}>{report.score}</div>
-            <div className="text-[9.5px] font-bold uppercase tracking-wider text-white/50">score</div>
+            <div className={`text-[26px] font-bold leading-none ${gradeTone}`}>{report.score}</div>
+            <div className="ui-label">score</div>
           </div>
           <div>
-            <div className="text-[13px] font-black text-white">
+            <div className="ui-subtitle">
               Age-appropriate check · <span className={gradeTone}>{report.grade}</span>
             </div>
-            <div className="text-[11.5px] text-white/60">
+            <div className="ui-hint">
               Based on USA Hockey ADM and Hockey Canada development guidelines.
             </div>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <label className="text-[11px] font-bold text-white/60">
+          <label className="ui-label flex items-center gap-1.5">
             Age{' '}
             <select
               aria-label="Age group for this plan"
               value={ageBand}
               onChange={event => onAgeChange(event.target.value as AgeBand)}
-              className="rounded-lg border border-app-border bg-slate-900 px-2 py-1 text-[12px] font-bold text-white"
+              className="ui-input w-auto py-1 normal-case tracking-normal"
             >
               {AGES.map(age => <option key={age} value={age}>{AGE_LABELS[age]}</option>)}
             </select>
           </label>
-          <label className="text-[11px] font-bold text-white/60">
+          <label className="ui-label flex items-center gap-1.5">
             Skaters{' '}
             <input
               aria-label="Skaters at practice"
@@ -63,17 +63,17 @@ export function AgeCheckPanel({ session, onAgeChange }: { session: PracticeSessi
               max={40}
               value={skaters}
               onChange={event => setSkaters(Math.max(2, Math.min(40, Number(event.target.value) || 2)))}
-              className="w-14 rounded-lg border border-app-border bg-slate-900 px-2 py-1 text-[12px] font-bold text-white"
+              className="ui-input w-16 py-1 normal-case tracking-normal"
             />
           </label>
         </div>
       </div>
       <ul className="mt-2 grid gap-1.5 sm:grid-cols-2">
         {report.findings.map((finding, index) => (
-          <li key={index} className={`flex gap-2 rounded-xl border p-2 text-[12px] ${TONE[finding.level]}`}>
-            <span aria-hidden="true" className="font-black">{ICON[finding.level]}</span>
+          <li key={index} className={`flex gap-2 rounded-xl border p-2.5 text-[12px] ${TONE[finding.level]}`}>
+            <span aria-hidden="true" className="font-bold">{ICON[finding.level]}</span>
             <span>
-              <span className="font-bold">{finding.title}</span>
+              <span className="font-semibold">{finding.title}</span>
               <span className="block text-white/70">{finding.detail}</span>
             </span>
           </li>

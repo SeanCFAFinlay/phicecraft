@@ -75,11 +75,7 @@ function Chip({
       type="button"
       onClick={onClick}
       aria-pressed={active}
-      className={`touch-target shrink-0 rounded-full border px-3 text-[12px] font-bold transition-colors ${
-        active
-          ? 'border-app-cyan bg-app-cyan/15 text-app-cyan'
-          : 'border-app-border bg-white/5 text-white/60 hover:bg-white/10'
-      }`}
+      className="ui-chip touch-target shrink-0"
     >
       {children}
     </button>
@@ -127,36 +123,12 @@ export function LibraryPage() {
     <>
       <Sheet
         open={open && !openTemplate}
-        title="Drill library"
+        title="Playbook"
         description={`${entries.length} of ${DRILL_TEMPLATES.length} drills`}
         onClose={close}
         size="full"
       >
         <div className="mx-auto flex w-full max-w-6xl flex-col gap-3 px-3 pb-16 safe-bottom">
-          <div className="hidden items-center gap-3.5 rounded-2xl border border-app-border bg-gradient-to-r from-white/[0.05] to-white/[0.02] p-3 shadow-sm lg:flex">
-            <img
-              src="/assets/ph-logo.webp"
-              alt=""
-              width={40}
-              height={40}
-              className="h-10 w-10 shrink-0 rounded-xl object-contain shadow-sm ring-1 ring-app-cyan/30"
-              draggable={false}
-            />
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-[15px] font-black tracking-wider text-white">
-                  PH<span className="text-app-cyan">ORMATION</span> PLAYBOOK
-                </span>
-                <span className="rounded-full border border-app-cyan/30 bg-app-cyan/15 px-2 py-0.5 text-[9.5px] font-black tracking-widest text-app-cyan uppercase">
-                  Train · Play · Improve
-                </span>
-              </div>
-              <p className="mt-0.5 text-[12px] text-white/60">
-                Official tactical systems, skill progressions and team drills for practices and game plans.
-              </p>
-            </div>
-          </div>
-
           <label className="block">
             <span className="sr-only">Search drills</span>
             <input
@@ -164,7 +136,7 @@ export function LibraryPage() {
               value={filters.query}
               onChange={event => patch({ query: event.target.value })}
               placeholder="Search drills, tags or age groups"
-              className="touch-target w-full rounded-xl border border-app-border bg-white/5 px-3 text-[16px] sm:text-[14px] text-app-text placeholder:text-white/35"
+              className="ui-input touch-target"
             />
           </label>
 
@@ -202,11 +174,7 @@ export function LibraryPage() {
               onClick={() => setShowFilters(current => !current)}
               aria-expanded={showFilters}
               aria-controls="library-filters"
-              className={`touch-target shrink-0 rounded-full border px-3.5 text-[12px] font-black transition-colors ${
-                showFilters || hiddenCount > 0
-                  ? 'border-app-cyan bg-app-cyan/15 text-app-cyan'
-                  : 'border-app-border bg-white/10 text-white/80 hover:bg-white/15'
-              }`}
+              className={`ui-chip touch-target shrink-0 ${showFilters || hiddenCount > 0 ? 'is-on' : ''}`}
             >
               {hiddenCount > 0 ? `Filters · ${hiddenCount}` : 'Filters'}
               <span aria-hidden="true" className="ml-1.5">
@@ -231,7 +199,7 @@ export function LibraryPage() {
           <div
             id="library-filters"
             hidden={!showFilters}
-            className={`flex-col gap-3 rounded-2xl border border-app-border bg-white/[0.03] p-3 ${
+            className={`ui-card flex-col gap-3 p-3 ${
               showFilters ? 'flex' : ''
             }`}
           >
@@ -294,9 +262,8 @@ export function LibraryPage() {
 
           {entries.length === 0 ? (
             <div className="mx-auto flex max-w-sm flex-col items-center gap-3 px-4 py-10 text-center">
-              <span aria-hidden="true" className="text-[28px] opacity-70">🔎</span>
-              <p className="text-[14px] font-bold text-app-text">No drills match</p>
-              <p className="text-[13px] leading-snug text-white/55">
+              <p className="ui-title">No drills match</p>
+              <p className="ui-hint">
                 {filters.query
                   ? `Nothing matches “${filters.query}” with these filters.`
                   : 'Nothing matches those filters. Try clearing one.'}
@@ -304,7 +271,7 @@ export function LibraryPage() {
               <button
                 type="button"
                 onClick={() => setFilters(EMPTY_FILTERS)}
-                className="touch-target rounded-xl border border-app-cyan bg-app-cyan/15 px-4 text-[13px] font-bold text-app-cyan"
+                className="ui-btn ui-btn-primary touch-target"
               >
                 Show all drills
               </button>

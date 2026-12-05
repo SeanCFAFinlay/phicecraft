@@ -131,7 +131,7 @@ export function paintDrillDiagram(ctx: CanvasRenderingContext2D, drill: Drill, o
 
     ctx.fillStyle = '#ffffff';
     ctx.font = '700 18px system-ui, -apple-system, sans-serif';
-    ctx.fillText(drill.name || 'Untitled Drill', 18, 38);
+    ctx.fillText(drill.name || 'Untitled drill', 18, 38);
 
     // Player and Event Count
     ctx.fillStyle = 'rgba(255, 255, 255, 0.6)';

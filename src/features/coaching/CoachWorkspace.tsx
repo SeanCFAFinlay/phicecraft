@@ -15,27 +15,29 @@ import type { RosterPlayer } from './roster';
 import { loadBoard3D } from '@/render3d/loadBoard3D';
 import { TABLETOP_DEFAULT_TILT } from '@/core/constants';
 
-const control = 'touch-target w-full rounded-xl border border-white/20 bg-slate-900 px-3 py-2 text-sm text-white';
-const button = 'touch-target rounded-xl border border-cyan-400/40 bg-cyan-400/10 px-3 py-2 text-sm font-bold text-cyan-200 disabled:opacity-40';
+const control = 'ui-input touch-target mt-1';
+const button = 'ui-btn touch-target';
+const primary = 'ui-btn ui-btn-primary touch-target';
+const fieldLabel = 'block ui-label';
 const emptyCoaching: CoachingDetails = { teams: { home: 'Home', away: 'Away' }, objective: '', cues: '' };
 
 function PlayerRow({ player, disabled, roster }: { player: Player; disabled: boolean; roster?: RosterPlayer[] }) {
   const commands = useCommands();
   const [identity, setIdentity] = useState({ name: player.name ?? '', number: player.number, role: player.role });
-  return <form className="space-y-2 rounded-xl border border-white/10 p-3" onSubmit={event => {
+  return <form className="ui-card space-y-2 p-3" onSubmit={event => {
     event.preventDefault(); commands.updatePlayerIdentity(player.id, identity);
   }}>
     <fieldset disabled={disabled} className="space-y-2">
-      {roster && <label className="block text-xs text-slate-300">Choose roster player<select aria-label={`Roster player for #${player.number}`} className={control} value="" onChange={event => {
+      {roster && <label className={fieldLabel}>Choose roster player<select aria-label={`Roster player for #${player.number}`} className={control} value="" onChange={event => {
         const chosen = roster[Number(event.target.value)];
         if (chosen) setIdentity(chosen);
       }}><option value="">Assign to this rink position…</option>{roster.map((person, index) => <option key={index} value={index}>#{person.number} {person.name} ({person.role})</option>)}</select></label>}
-      <label className="block text-xs text-slate-300">Player name
+      <label className={fieldLabel}>Player name
         <input className={control} value={identity.name} maxLength={80} placeholder={`Player #${player.number}`} onChange={event => setIdentity({ ...identity, name: event.target.value })} />
       </label>
       <div className="grid grid-cols-[70px_1fr_auto] items-end gap-2">
-        <label className="text-xs text-slate-300">Number<input required className={control} maxLength={8} value={identity.number} onChange={event => setIdentity({ ...identity, number: event.target.value })} /></label>
-        <label className="text-xs text-slate-300">Position<select className={control} value={identity.role} onChange={event => setIdentity({ ...identity, role: event.target.value as PlayerRole })}>
+        <label className="ui-label">Number<input required className={control} maxLength={8} value={identity.number} onChange={event => setIdentity({ ...identity, number: event.target.value })} /></label>
+        <label className="ui-label">Position<select className={control} value={identity.role} onChange={event => setIdentity({ ...identity, role: event.target.value as PlayerRole })}>
           {['C', 'LW', 'RW', 'D', 'F', 'G'].map(role => <option key={role}>{role}</option>)}
         </select></label>
         <button className={button} type="submit">Apply</button>
@@ -68,24 +70,24 @@ export function CoachWorkspace() {
   return <Sheet open title="Coach workspace" description="Draw it. Rehearse it. Explain it." onClose={close} size="full">
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 px-3 pb-16 safe-bottom">
       <div className="grid grid-cols-4 gap-2" role="group" aria-label="Coaching sections">
-        {(['explain', 'players', 'teams', 'import'] as const).map(item => <button type="button" key={item} aria-pressed={tab === item} onClick={() => { setTab(item); setMessage(''); }} className={`${button} ${tab === item ? 'bg-cyan-400/25' : 'border-white/10 bg-white/5 text-white'}`}>{item === 'explain' ? 'Explain' : item === 'players' ? 'Players' : item === 'teams' ? 'Teams' : 'Import'}</button>)}
+        {(['explain', 'players', 'teams', 'import'] as const).map(item => <button type="button" key={item} aria-pressed={tab === item} onClick={() => { setTab(item); setMessage(''); }} className="ui-chip touch-target min-h-[40px] rounded-xl">{item === 'explain' ? 'Explain' : item === 'players' ? 'Players' : item === 'teams' ? 'Teams' : 'Import'}</button>)}
       </div>
       {!editable && <p className="text-sm text-amber-200">Switch to Build to edit teams, notes or imports.</p>}
       {message && <p role="status" className="rounded-xl bg-white/10 p-3 text-sm">{message}</p>}
 
       {tab === 'explain' && <>
-        <div className="rounded-xl border border-cyan-400/20 bg-cyan-400/5 p-3">
-          <p className="font-bold">{state.drill.name}</p>
-          <p className="mt-1 text-sm text-slate-300">{state.drill.players.length} players · {state.drill.skatePaths.length} routes · {report.duration.toFixed(1)} seconds</p>
-          <p className="mt-2 text-xs leading-relaxed text-slate-300">This is a rehearsal of your routes and timing, not a prediction of match results. Selected pass and shot outcomes describe the scenario you want to teach.</p>
+        <div className="ui-card">
+          <p className="ui-title">{state.drill.name}</p>
+          <p className="ui-hint mt-1">{state.drill.players.length} players · {state.drill.skatePaths.length} routes · {report.duration.toFixed(1)} seconds</p>
+          <p className="ui-hint mt-2">This is a rehearsal of your routes and timing, not a prediction of match results. Selected pass and shot outcomes describe the scenario you want to teach.</p>
         </div>
         <fieldset disabled={!editable} className="space-y-3">
-          <label className="block text-sm font-bold">What are we learning?<textarea className={`${control} mt-1 [field-sizing:content] min-h-[4.5rem]`} maxLength={1000} rows={3} placeholder="Create space, receive in stride, support the rebound…" value={coaching.objective} onChange={event => setCoaching({ ...coaching, objective: event.target.value })} /></label>
-          <label className="block text-sm font-bold">What should everyone watch for?<textarea className={`${control} mt-1 [field-sizing:content] min-h-[6rem]`} maxLength={2000} rows={4} placeholder="Player responsibilities, coaching cues, and what success looks like" value={coaching.cues} onChange={event => setCoaching({ ...coaching, cues: event.target.value })} /></label>
-          <button className={button} onClick={save}>Apply coaching notes</button>
+          <label className="block ui-subtitle">What are we learning?<textarea className={`${control} [field-sizing:content] min-h-[4.5rem]`} maxLength={1000} rows={3} placeholder="Create space, receive in stride, support the rebound…" value={coaching.objective} onChange={event => setCoaching({ ...coaching, objective: event.target.value })} /></label>
+          <label className="block ui-subtitle">What should everyone watch for?<textarea className={`${control} [field-sizing:content] min-h-[6rem]`} maxLength={2000} rows={4} placeholder="Player responsibilities, coaching cues, and what success looks like" value={coaching.cues} onChange={event => setCoaching({ ...coaching, cues: event.target.value })} /></label>
+          <button className={primary} onClick={save}>Apply coaching notes</button>
         </fieldset>
         <div className="flex flex-wrap gap-2">
-          <button className={button} onClick={() => { close(); commands.requestPlaybackStart(); }}>Rehearse play</button>
+          <button className={primary} onClick={() => { close(); commands.requestPlaybackStart(); }}>Rehearse play</button>
           <button className={button} disabled={busy} onClick={async () => {
             setBusy(true);
             try {
@@ -104,21 +106,21 @@ export function CoachWorkspace() {
           <button className={button} disabled={story.players.length === 0} onClick={() => setMessage(printPlayerCards(state.drill, story) ? 'Player cards opened in a new tab - print or save as PDF.' : 'Allow pop-ups to print the player cards.')}>Print player cards</button>
         </div>
         {story.steps.length === 0
-          ? <p className="text-sm text-slate-300">Select a player and drag to draw a skating route. Use Pass and tap a teammate to add the puck sequence.</p>
+          ? <p className="ui-hint">Select a player and drag to draw a skating route. Use Pass and tap a teammate to add the puck sequence.</p>
           : <StoryView story={story} blocked={report.steps.filter(step => step.outcome === 'Blocked').map(step => step.id)} onShow={showOnRink} />}
-        {report.issues.length > 0 && <section className="space-y-2 rounded-xl border border-amber-400/25 p-3"><h3 className="font-bold text-amber-200">Review before teaching</h3>{report.issues.map((issue, index) => <p key={index} className="text-sm text-slate-200">{issue.message}</p>)}</section>}
+        {report.issues.length > 0 && <section className="ui-card space-y-2 border-amber-400/30"><h3 className="ui-title text-amber-200">Review before teaching</h3>{report.issues.map((issue, index) => <p key={index} className="text-sm text-slate-200">{issue.message}</p>)}</section>}
       </>}
 
       {tab === 'players' && <section className="space-y-3" aria-label="Player jobs">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-sm text-slate-300">Each player's job in this drill, read from the routes and puck actions you drew.</p>
+          <p className="ui-hint">Each player's job in this drill, read from the routes and puck actions you drew.</p>
           <button className={button} disabled={story.players.length === 0} onClick={() => setMessage(printPlayerCards(state.drill, story) ? 'Player cards opened in a new tab - print or save as PDF.' : 'Allow pop-ups to print the player cards.')}>Print all cards</button>
         </div>
-        {story.players.length === 0 && <p className="text-sm text-slate-300">Add players to the rink to see their jobs.</p>}
+        {story.players.length === 0 && <p className="ui-hint">Add players to the rink to see their jobs.</p>}
         <div className="grid gap-3 md:grid-cols-2">
-          {story.players.map(card => <article key={card.playerId} aria-label={`Job card ${card.label}`} className="space-y-2 rounded-xl border border-white/15 p-3" style={{ borderLeft: `6px solid ${jerseyColor(card.team, state.drill.settings)}` }}>
+          {story.players.map(card => <article key={card.playerId} aria-label={`Job card ${card.label}`} className="ui-card space-y-2 p-3" style={{ borderLeft: `6px solid ${jerseyColor(card.team, state.drill.settings)}` }}>
             <div className="flex items-baseline justify-between gap-2">
-              <h4 className="text-base font-black">{card.label}</h4>
+              <h4 className="ui-title">{card.label}</h4>
               <span className="text-xs text-slate-400">{card.teamName}</span>
             </div>
             <p className="text-sm"><span className="font-bold text-cyan-200">Start:</span> {card.start}</p>
@@ -135,11 +137,11 @@ export function CoachWorkspace() {
       </section>}
 
       {tab === 'teams' && <>
-        <p className="text-sm text-slate-300">Use your actual team names and on-ice lineup. Names, numbers, roles and colours travel with the saved play.</p>
+        <p className="ui-hint">Use your actual team names and on-ice lineup. Names, numbers, roles and colours travel with the saved play.</p>
         <fieldset disabled={!editable} className="space-y-3">
           {(['home', 'away'] as const).map(team => <div key={team} className="flex flex-wrap items-end gap-3">
-            <label className="min-w-0 flex-1 text-sm capitalize">{team} team<input aria-label={`${team === 'home' ? 'Home' : 'Away'} team`} className={control} maxLength={80} value={coaching.teams[team]} onChange={event => setCoaching({ ...coaching, teams: { ...coaching.teams, [team]: event.target.value } })} /></label>
-            <label className="text-xs">Jersey<input aria-label={`${team} jersey colour`} className="block h-11 w-12 rounded" type="color" value={jerseyColor(team, state.drill.settings)} onChange={event => commands.setJersey(team, event.target.value)} /></label>
+            <label className="min-w-0 flex-1 ui-label">{team} team<input aria-label={`${team === 'home' ? 'Home' : 'Away'} team`} className={control} maxLength={80} value={coaching.teams[team]} onChange={event => setCoaching({ ...coaching, teams: { ...coaching.teams, [team]: event.target.value } })} /></label>
+            <label className="ui-label">Jersey<input aria-label={`${team} jersey colour`} className="block h-11 w-12 rounded" type="color" value={jerseyColor(team, state.drill.settings)} onChange={event => commands.setJersey(team, event.target.value)} /></label>
             <TeamLogoControl
               team={team}
               logo={coaching.logos?.[team]}
@@ -154,7 +156,7 @@ export function CoachWorkspace() {
               onError={setMessage}
             />
           </div>)}
-          <button className={button} onClick={save}>Apply team names</button>
+          <button className={primary} onClick={save}>Apply team names</button>
         </fieldset>
         {(['home', 'away'] as const).map(team => <section key={team} className="space-y-2">
           <TeamLibrary team={team} name={coaching.teams[team]} colour={jerseyColor(team, state.drill.settings)} logo={coaching.logos?.[team]} players={state.drill.players.filter(player => player.team === team)} disabled={!editable} onChoose={profile => {
@@ -162,17 +164,17 @@ export function CoachWorkspace() {
             const next = { ...coaching, teams: { ...coaching.teams, [team]: profile.name }, ...(profile.logo ? { logos: { ...coaching.logos, [team]: profile.logo } } : {}) };
             setCoaching(next); commands.setCoaching(next); commands.setJersey(team, profile.colour);
           }} />
-          <h3 className="font-bold">{coaching.teams[team] || team} lineup</h3>
+          <h3 className="ui-title">{coaching.teams[team] || team} lineup</h3>
           {state.drill.players.filter(player => player.team === team).map(player => <PlayerRow key={`${player.id}:${player.name}:${player.number}:${player.role}`} player={player} disabled={!editable} roster={rosters[team]} />)}
         </section>)}
         <button disabled={!editable} className={button} onClick={() => { close(); dispatch({ type: 'OPEN_SHEET', sheet: 'add' }); }}>Add a player to the rink</button>
       </>}
 
       {tab === 'import' && <div className="space-y-4">
-        <section className="space-y-3 rounded-xl border border-white/15 p-3">
-          <h3 className="font-bold">Bring in a drawn play</h3>
-          <p className="text-sm text-slate-300">Choose a photo or scan. Keep it beside the rink while you recreate the players, routes and passes. The image is a reference; it is not automatically converted into a simulation.</p>
-          <label className="block text-sm">Sketch image (PNG, JPG, WebP)
+        <section className="ui-card space-y-3">
+          <h3 className="ui-title">Bring in a drawn play</h3>
+          <p className="ui-hint">Choose a photo or scan. Keep it beside the rink while you recreate the players, routes and passes. The image is a reference; it is not automatically converted into a simulation.</p>
+          <label className="block ui-label">Sketch image (PNG, JPG, WebP)
             <input className="mt-2 w-full text-sm" type="file" accept="image/png,image/jpeg,image/webp" disabled={!editable || busy} onChange={async event => {
               const file = event.target.files?.[0]; event.target.value = ''; if (!file) return;
               setBusy(true); setMessage('Preparing sketch…');
@@ -184,10 +186,10 @@ export function CoachWorkspace() {
           {coaching.referenceImage && <><img alt="Attached play sketch" src={coaching.referenceImage} className="max-h-48 w-full rounded object-contain" /><button disabled={!editable} className={button} onClick={() => { const next = { ...coaching, referenceImage: undefined }; setCoaching(next); commands.setCoaching(next); }}>Remove sketch</button></>}
           <button disabled={!editable || busy} className={button} onClick={() => { camera.setCamera({ ...camera.camera, tilt: 0, rotation: 0 }); close(); }}>Draw on the rink</button>
         </section>
-        <section className="space-y-3 rounded-xl border border-white/15 p-3">
-          <h3 className="font-bold">Import saved plays</h3>
-          <p className="text-sm text-slate-300">PHormation JSON files include editable routes and puck actions. You can review the import before adding copies to your library.</p>
-          <label className="block text-sm">Play file (JSON)<input className="mt-2 w-full text-sm" type="file" accept="application/json,.json" disabled={!editable || busy} onChange={async event => {
+        <section className="ui-card space-y-3">
+          <h3 className="ui-title">Import saved plays</h3>
+          <p className="ui-hint">PHormation JSON files include editable routes and puck actions. You can review the import before adding copies to your library.</p>
+          <label className="block ui-label">Play file (JSON)<input className="mt-2 w-full text-sm" type="file" accept="application/json,.json" disabled={!editable || busy} onChange={async event => {
             const file = event.target.files?.[0]; event.target.value = ''; if (!file) return;
             if (file.size > 10 * 1024 * 1024) { setMessage('Choose a play file smaller than 10 MB.'); return; }
             setBusy(true);
@@ -209,9 +211,9 @@ function TeamLogoControl({ team, logo, onChange, onError }: {
   const label = team === 'home' ? 'Home' : 'Away';
   return <div className="flex items-end gap-1.5 text-xs">
     <div className="flex h-11 w-11 items-center justify-center overflow-hidden rounded-lg border border-white/15 bg-white/5">
-      {logo ? <img src={logo} alt={`${label} team logo`} className="h-full w-full object-contain" /> : <span aria-hidden="true" className="text-white/30">Logo</span>}
+      {logo ? <img src={logo} alt={`${label} team logo`} className="h-full w-full object-contain" /> : <span aria-hidden="true" className="text-slate-300">Logo</span>}
     </div>
-    <label className="touch-target flex h-11 cursor-pointer items-center rounded-lg border border-white/20 bg-white/5 px-2 font-bold">
+    <label className="ui-btn touch-target h-11 cursor-pointer">
       {logo ? 'Change' : 'Add logo'}
       <input aria-label={`${label} team logo`} className="sr-only" type="file" accept="image/png,image/jpeg,image/webp" onChange={async event => {
         const file = event.target.files?.[0];
@@ -221,33 +223,33 @@ function TeamLogoControl({ team, logo, onChange, onError }: {
         catch (error) { onError(error instanceof Error ? error.message : 'Could not read that logo.'); }
       }} />
     </label>
-    {logo && <button type="button" aria-label={`Remove ${label.toLowerCase()} team logo`} className="touch-target h-11 rounded-lg border border-white/20 bg-white/5 px-2 font-bold" onClick={() => onChange(undefined)}>✕</button>}
+    {logo && <button type="button" aria-label={`Remove ${label.toLowerCase()} team logo`} className="ui-btn touch-target h-11" onClick={() => onChange(undefined)}>Remove</button>}
   </div>;
 }
 
 /** The generated explanation: overview, setup, numbered steps, cues, mistakes. */
 function StoryView({ story, blocked, onShow }: { story: DrillStory; blocked: string[]; onShow: (seconds: number) => void }) {
   return <div className="space-y-3">
-    <section className="rounded-xl border border-white/15 p-3">
-      <h3 className="text-sm font-bold text-cyan-200">How this drill works</h3>
+    <section className="ui-card">
+      <h3 className="ui-title">How this drill works</h3>
       <p className="mt-1 text-sm text-slate-200">{story.overview}</p>
       {story.setup.length > 0 && <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-slate-300">{story.setup.map((line, index) => <li key={index}>{line}</li>)}</ul>}
     </section>
-    <h3 className="text-sm font-bold">Step by step</h3>
-    {story.steps.map(step => <article key={step.number} className="space-y-1.5 rounded-xl border border-white/15 p-3">
-      <p className="text-xs font-bold text-cyan-200">STEP {step.number} · {step.startSeconds.toFixed(1)}s</p>
-      <h4 className="font-bold">{step.title}</h4>
+    <h3 className="ui-title">Step by step</h3>
+    {story.steps.map(step => <article key={step.number} className="ui-card space-y-1.5 p-3">
+      <p className="ui-label text-app-cyan">Step {step.number} · {step.startSeconds.toFixed(1)}s</p>
+      <h4 className="ui-subtitle">{step.title}</h4>
       <p className="text-sm text-slate-300">{step.detail}</p>
       {step.eventId && blocked.includes(step.eventId) && <p className="text-sm font-bold text-amber-200">This action is blocked in the simulation - review it in Build.</p>}
       <button className={button} onClick={() => onShow(step.startSeconds)}>Show step {step.number} on rink</button>
     </article>)}
     <div className="grid gap-3 md:grid-cols-2">
-      <section className="rounded-xl border border-emerald-400/25 p-3">
-        <h3 className="text-sm font-bold text-emerald-200">Coaching points</h3>
+      <section className="ui-card">
+        <h3 className="ui-title">Coaching points</h3>
         <ul className="mt-1 list-disc space-y-1 pl-5 text-sm">{story.coachingPoints.map((point, index) => <li key={index}>{point}</li>)}</ul>
       </section>
-      <section className="rounded-xl border border-amber-400/25 p-3">
-        <h3 className="text-sm font-bold text-amber-200">Watch for</h3>
+      <section className="ui-card">
+        <h3 className="ui-title">Watch for</h3>
         <ul className="mt-1 list-disc space-y-1 pl-5 text-sm">{story.mistakes.map((point, index) => <li key={index}>{point}</li>)}</ul>
       </section>
     </div>

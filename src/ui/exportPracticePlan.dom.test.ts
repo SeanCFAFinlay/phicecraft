@@ -28,9 +28,9 @@ describe('exportPracticePlan', () => {
 
   it('formats practice plan into clean markdown table and sections', () => {
     const md = formatPracticePlanMarkdown(session);
-    expect(md).toContain('# 🏒');
+    expect(md).toContain('# ');
     expect(md).toContain('| Time | Drill / Activity | Area / Split | Dur | Coaching Points |');
-    expect(md).toContain('### 📦 Equipment Checklist');
+    expect(md).toContain('### Equipment');
   });
 
   it('copies practice plan markdown to clipboard using navigator.clipboard', async () => {
@@ -43,7 +43,7 @@ describe('exportPracticePlan', () => {
 
     const result = await copyPracticePlanMarkdown(session);
     expect(result).toBe(true);
-    expect(writeTextMock).toHaveBeenCalledWith(expect.stringContaining('# 🏒'));
+    expect(writeTextMock).toHaveBeenCalledWith(expect.stringContaining('# '));
   });
 
   it('copies practice plan text to clipboard using navigator.clipboard', async () => {

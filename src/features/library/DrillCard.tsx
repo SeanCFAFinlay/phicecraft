@@ -50,6 +50,10 @@ export interface DrillCardProps {
   onUse: () => void;
 }
 
+/** One tag style for every card, phone or desktop. */
+const TAG = 'rounded-full border border-slate-400/15 bg-slate-800/70 px-2.5 py-0.5 text-[11px] font-semibold text-slate-300';
+const TAG_ACCENT = 'rounded-full border border-sky-400/25 bg-sky-400/15 px-2.5 py-0.5 text-[11px] font-semibold text-sky-300';
+
 export function DrillCard({ entry, onOpen, onToggleFavourite, onUse }: DrillCardProps) {
   // Drawn once per drill and cached. Null in an environment with no canvas, in
   // which case the card falls back to its words.
@@ -86,14 +90,14 @@ export function DrillCard({ entry, onOpen, onToggleFavourite, onUse }: DrillCard
       <button
         type="button"
         onClick={onOpen}
-        className="touch-target flex-1 rounded-xl border border-app-border bg-white/5 px-3 text-[13px] font-bold text-app-text hover:bg-white/10"
+        className="ui-btn touch-target flex-1"
       >
         Details
       </button>
       <button
         type="button"
         onClick={onUse}
-        className="touch-target flex-1 rounded-xl border border-app-cyan bg-app-cyan/15 px-3 text-[13px] font-bold text-app-cyan"
+        className="ui-btn ui-btn-primary touch-target flex-1"
       >
         Use drill
       </button>
@@ -105,7 +109,7 @@ export function DrillCard({ entry, onOpen, onToggleFavourite, onUse }: DrillCard
   // compact card puts a small diagram beside the title instead.
   if (isPhone) {
     return (
-      <article className="flex flex-col rounded-2xl border border-app-border bg-white/5 p-2.5">
+      <article className="ui-card flex flex-col p-2.5">
         <div className="flex gap-2.5">
           {thumbnail && (
             <img
@@ -120,36 +124,36 @@ export function DrillCard({ entry, onOpen, onToggleFavourite, onUse }: DrillCard
           )}
           <div className="min-w-0 flex-1">
             <div className="flex items-start gap-1">
-              <h3 className="line-clamp-2 min-w-0 flex-1 text-[14px] font-black leading-snug text-app-text">
+              <h3 className="ui-title line-clamp-2 min-w-0 flex-1 text-[14px]">
                 {entry.title}
               </h3>
               {starButton}
             </div>
             <div className="mt-1 flex flex-wrap gap-1">
-              <span className="rounded-full bg-app-cyan/12 px-1.5 py-0.5 text-[10.5px] font-bold text-app-cyan">
+              <span className={TAG_ACCENT}>
                 {AREA_LABELS[entry.rinkArea] ?? entry.rinkArea}
               </span>
-              <span className="rounded-full bg-white/8 px-1.5 py-0.5 text-[10.5px] font-bold text-white/65">
+              <span className={TAG}>
                 {entry.durationMinutes} min
               </span>
               {entry.ageBands.slice(0, 2).map(band => (
-                <span key={band} className="rounded-full bg-white/8 px-1.5 py-0.5 text-[10.5px] font-bold uppercase text-white/65">
-                  {band}
+                <span key={band} className={TAG}>
+                  {band.toUpperCase()}
                 </span>
               ))}
             </div>
           </div>
         </div>
-        <p className="mt-1.5 line-clamp-2 text-[12px] leading-snug text-white/60">{entry.summary}</p>
+        <p className="ui-hint mt-1.5 line-clamp-2">{entry.summary}</p>
         {actions}
       </article>
     );
   }
 
   return (
-    <article className="flex h-full flex-col rounded-2xl border border-app-border bg-white/5 p-3">
+    <article className="ui-card flex h-full flex-col p-3.5 transition-all duration-150 hover:border-sky-400/25 hover:shadow-[0_12px_32px_rgba(0,0,0,0.48)]">
       <div className="flex items-start gap-2">
-        <h3 className="min-w-0 flex-1 text-[15px] font-black leading-snug text-app-text">
+        <h3 className="ui-title min-w-0 flex-1">
           {entry.title}
         </h3>
         {starButton}
@@ -166,35 +170,35 @@ export function DrillCard({ entry, onOpen, onToggleFavourite, onUse }: DrillCard
           height={THUMB.height}
           loading="lazy"
           decoding="async"
-          className="mt-2 w-full rounded-xl border border-app-border bg-white"
+          className="mt-2.5 w-full rounded-xl border border-slate-400/20 bg-slate-100 shadow-[0_6px_18px_rgba(0,0,0,0.35)]"
         />
       )}
 
-      <p className="mt-2 line-clamp-3 text-[13px] leading-snug text-white/60">{entry.summary}</p>
+      <p className="ui-hint mt-2.5 line-clamp-3">{entry.summary}</p>
 
-      <div className="mt-2 flex flex-wrap gap-1">
+      <div className="mt-2.5 flex flex-wrap gap-1.5">
         {entry.tags.includes('top 10') && (
-          <span className="rounded-full bg-app-gold/20 px-2 py-0.5 text-[11px] font-black text-app-gold">
+          <span className={`${TAG} border-amber-400/30 bg-amber-400/15 text-amber-300`}>
             Top 10 scoring pack
           </span>
         )}
-        <span className="rounded-full bg-app-cyan/12 px-2 py-0.5 text-[11px] font-bold text-app-cyan">
+        <span className={TAG_ACCENT}>
           {AREA_LABELS[entry.rinkArea] ?? entry.rinkArea}
         </span>
-        <span className="rounded-full bg-white/8 px-2 py-0.5 text-[11px] font-bold text-white/65">
+        <span className={TAG}>
           {entry.durationMinutes} min
         </span>
         {entry.ageBands.slice(0, 3).map(band => (
           <span
             key={band}
-            className="rounded-full bg-white/8 px-2 py-0.5 text-[11px] font-bold uppercase text-white/65"
+            className={TAG}
           >
-            {band}
+            {band.toUpperCase()}
           </span>
         ))}
       </div>
 
-      <p className="mt-1.5 text-[11px] text-white/40">{needs}</p>
+      <p className="mt-2 text-[11px] text-slate-400">{needs}</p>
 
       {actions}
     </article>

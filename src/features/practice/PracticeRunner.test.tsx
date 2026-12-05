@@ -23,25 +23,25 @@ describe('PracticeRunner', () => {
 
     expect(screen.getByText('Station A: Passing')).toBeDefined();
     expect(screen.getByText('10:00')).toBeDefined();
-    expect(screen.getByText('Up Next (Activity 2)')).toBeDefined();
+    expect(screen.getByText('Up next (drill 2)')).toBeDefined();
   });
 
   it('starts and pauses the timer on button click', () => {
     render(<PracticeRunner session={session} onClose={() => {}} />);
 
-    const toggleBtn = screen.getByText('▶ Start Timer');
+    const toggleBtn = screen.getByText('Start timer');
     fireEvent.click(toggleBtn);
 
-    expect(screen.getByText('⏸ Pause')).toBeDefined();
+    expect(screen.getByText('Pause')).toBeDefined();
 
-    fireEvent.click(screen.getByText('⏸ Pause'));
-    expect(screen.getByText('▶ Start Timer')).toBeDefined();
+    fireEvent.click(screen.getByText('Pause'));
+    expect(screen.getByText('Start timer')).toBeDefined();
   });
 
   it('explicitly advances on Complete Block without duplicate completion', () => {
     render(<PracticeRunner session={session} onClose={() => {}} />);
 
-    const completeBtn = screen.getByText('✓ Complete & Next');
+    const completeBtn = screen.getByText('Done, next drill');
     fireEvent.click(completeBtn);
 
     // Advanced to block 2

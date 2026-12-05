@@ -21,9 +21,9 @@ describe('exportPracticePlan', () => {
   it('formats practice plan into structured markdown table with cues and equipment', () => {
     const md = formatPracticePlanMarkdown(preset);
 
-    expect(md).toContain(`# 🏒 ${preset.title}`);
+    expect(md).toContain(`# ${preset.title}`);
     expect(md).toContain('| Time | Drill / Activity | Area / Split | Dur | Coaching Points |');
     expect(md).toContain('Four Dot Flow Warm-up');
-    expect(md).toContain('### 📦 Equipment Checklist');
+    expect(md).toContain('### Equipment');
   });
 });

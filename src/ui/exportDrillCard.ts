@@ -268,11 +268,11 @@ export function printSingleDrillCard(
     <body>
       <div class="preview-toolbar no-print">
         <div>
-          <div class="toolbar-title">✂ PHORMATION · PRINT & CUT BENCH CARD PREVIEW</div>
+          <div class="toolbar-title">PHormation · bench card preview</div>
           <div style="font-size: 11px; color: #94a3b8;">Review layout on screen before printing. Use scissors to cut along the dashed guide.</div>
         </div>
         <div class="toolbar-actions">
-          <button class="btn-print" onclick="window.print()">🖨 Print / Save PDF</button>
+          <button class="btn-print" onclick="window.print()">Print or save as PDF</button>
           <button class="btn-close" onclick="window.close()">✕ Close</button>
         </div>
       </div>
@@ -291,7 +291,7 @@ export function printSingleDrillCard(
               </div>
             </div>
             <div class="duration-pill">
-              ⏱ ${Math.round((documentV3.presentation?.durationSeconds || 60) / 60)} MIN
+              ${Math.round((documentV3.presentation?.durationSeconds || 60) / 60)} min
             </div>
           </div>
 

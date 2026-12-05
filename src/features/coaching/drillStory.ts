@@ -346,8 +346,16 @@ export function buildDrillStory(drill: Drill): DrillStory {
       if (event.type === 'pass') {
         involved.add(event.toPlayerId);
         const catchAt = spotOf(positionAt(event.toPlayerId, item.arrivalSeconds), event.toPlayerId);
-        title = `${from} passes to ${short(event.toPlayerId)}`;
-        detail = `${from} passes from ${spotOf(positionAt(event.fromPlayerId, start), event.fromPlayerId)} to ${short(event.toPlayerId)}, who takes it at ${catchAt}.`;
+        const passer = byId.get(event.fromPlayerId);
+        const receiver = byId.get(event.toPlayerId);
+        const isTurnover = Boolean(passer && receiver && passer.team !== receiver.team);
+        if (isTurnover) {
+          title = `${short(event.toPlayerId)} intercepts ${from}'s pass`;
+          detail = `${short(event.toPlayerId)} jumps into the lane at ${catchAt} and picks off ${from}'s pass from ${spotOf(positionAt(event.fromPlayerId, start), event.fromPlayerId)}.`;
+        } else {
+          title = `${from} passes to ${short(event.toPlayerId)}`;
+          detail = `${from} passes from ${spotOf(positionAt(event.fromPlayerId, start), event.fromPlayerId)} to ${short(event.toPlayerId)}, who takes it at ${catchAt}.`;
+        }
       } else if (event.type === 'shot') {
         title = `${from} shoots`;
         detail = `${from} shoots on net from ${spotOf(positionAt(event.fromPlayerId, start), event.fromPlayerId)}${event.result ? ` (planned result: ${event.result})` : ''}.`;
