@@ -17,17 +17,25 @@ export function compileDrill(drill: Drill): CompiledDrill {
   const routes = new Map(
     drill.players.map(player => [player.id, compileRoute(player, pathsByOwner.get(player.id) ?? null, config)])
   );
-  const events = drill.events.map((source, index) => {
-    const fallback = drill.events.length ? (index + 0.5) / drill.events.length : 0;
-    const departure = source.at ?? fallback;
-    const arrival = source.arrivalAt ?? Math.min(1, departure + PUCK_FLIGHT_FRACTION / Math.max(1, drill.events.length));
-    return {
-      source,
+  const events = drill.events
+    .map((source, originalIndex) => {
+      const fallback = drill.events.length ? (originalIndex + 0.5) / drill.events.length : 0;
+      const departure = source.at ?? fallback;
+      const arrival = source.arrivalAt ?? Math.min(1, departure + PUCK_FLIGHT_FRACTION / Math.max(1, drill.events.length));
+      return {
+        source,
+        originalIndex,
+        departureSeconds: departure * durationSeconds,
+        arrivalSeconds: Math.max(departure, arrival) * durationSeconds,
+      };
+    })
+    .sort((a, b) => (a.departureSeconds - b.departureSeconds) || (a.originalIndex - b.originalIndex))
+    .map((event, index) => ({
+      source: event.source,
       index,
-      departureSeconds: departure * durationSeconds,
-      arrivalSeconds: Math.max(departure, arrival) * durationSeconds,
-    };
-  });
+      departureSeconds: event.departureSeconds,
+      arrivalSeconds: event.arrivalSeconds,
+    }));
 
   const compiled: CompiledDrill = { source: drill, config, durationSeconds, players, routes, events };
   cache.set(drill, compiled);

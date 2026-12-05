@@ -10,15 +10,19 @@
 import type {
   CoachMarker,
   CurveShape,
+  Drill,
+  DrillAnnotation,
   DrillEvent,
   DumpEvent,
   EquipmentItem,
   EquipmentKind,
   ID,
   PassEvent,
+  PassStyle,
   Player,
   Point,
   ShotEvent,
+  ShotStyle,
   SkatePath,
   Team,
 } from '@/core/types';
@@ -31,6 +35,8 @@ import {
   nextPlayerNumber,
 } from '@/engine/drill';
 import { getFormationPreset, type PlayFormationPreset } from '@/engine/formations';
+import { findOptimalPassTiming, polishDrill as runDrillPolish } from '@/engine/drillPolish';
+import type { TacticalStampId } from '@/engine/drillVariations';
 import {
   attackingNetFor,
   authoredEvents,
@@ -118,14 +124,16 @@ export function createAuthoringCommands(host: CommandHost): AuthoringCommands {
     const after = measureFlight(fromPoint, waypoints, toPoint, shape);
 
     let arrivalAt = changes.arrivalAt;
+    const oldAt = event.at ?? at;
     if (
       arrivalAt === undefined &&
       at !== undefined &&
+      oldAt !== undefined &&
       event.arrivalAt !== undefined &&
       before > 1e-6 &&
-      event.arrivalAt > at
+      event.arrivalAt > oldAt
     ) {
-      const window = event.arrivalAt - at;
+      const window = event.arrivalAt - oldAt;
       arrivalAt = Math.min(1, Math.max(at + 0.005, at + window * (after / before)));
     }
 
@@ -177,11 +185,32 @@ export function createAuthoringCommands(host: CommandHost): AuthoringCommands {
   function buildPassEvent(fromPlayer: Player, toPlayer: Player, fromPoint?: Point): PassEvent {
     const { drill } = getState();
     const authoredSource = fromPoint ?? { x: fromPlayer.x, y: fromPlayer.y };
-    const at = releaseTimeFor(fromPlayer.id, authoredSource);
-    const source = getAuthoredPlayerBlade(drill, fromPlayer.id, at) ?? authoredSource;
-    const interception = getAuthoredPassInterception(drill, source, toPlayer.id, at) ?? {
+    const baseAt = releaseTimeFor(fromPlayer.id, authoredSource);
+
+    // When the coach taps a teammate without pinning an exact drag origin,
+    // snap-to-stride automatically chooses the clearest passing window along
+    // moving routes so passes connect cleanly in motion.
+    const receiverHasRoute = drill.skatePaths.some(p => p.ownerId === toPlayer.id);
+    const passerHasRoute = drill.skatePaths.some(p => p.ownerId === fromPlayer.id);
+    if (!fromPoint && (receiverHasRoute || passerHasRoute)) {
+      const optimal = findOptimalPassTiming(drill, fromPlayer.id, toPlayer.id, baseAt);
+      return {
+        id: generateId(),
+        type: 'pass',
+        fromPlayerId: fromPlayer.id,
+        toPlayerId: toPlayer.id,
+        fromPoint: optimal.fromPoint,
+        toPoint: optimal.toPoint,
+        team: fromPlayer.team,
+        at: optimal.at,
+        arrivalAt: optimal.arrivalAt,
+      };
+    }
+
+    const source = getAuthoredPlayerBlade(drill, fromPlayer.id, baseAt) ?? authoredSource;
+    const interception = getAuthoredPassInterception(drill, source, toPlayer.id, baseAt) ?? {
       toPoint: { x: toPlayer.x, y: toPlayer.y },
-      arrivalAt: Math.min(0.98, at + 0.08),
+      arrivalAt: Math.min(0.98, baseAt + 0.08),
     };
 
     return {
@@ -192,7 +221,7 @@ export function createAuthoringCommands(host: CommandHost): AuthoringCommands {
       fromPoint: source,
       toPoint: interception.toPoint,
       team: fromPlayer.team,
-      at,
+      at: baseAt,
       arrivalAt: interception.arrivalAt,
     };
   }
@@ -1227,19 +1256,20 @@ export function createAuthoringCommands(host: CommandHost): AuthoringCommands {
         dispatch({ type: 'ADD_PLAYER', player: dumper });
       }
 
-      // Ensure carrier has the puck
-      if (!dumper.hasPuck) {
-        dispatch({ type: 'SET_PUCK_CARRIER', id: dumper.id });
+      // Clear existing puck events BEFORE changing carrier (SET_PUCK_CARRIER
+      // is guarded when events exist).
+      for (const ev of state.drill.events) {
+        dispatch({ type: 'REMOVE_EVENT', id: ev.id });
       }
-
-      // Clear existing skate paths and puck events for dumper
       for (const p of state.drill.skatePaths) {
         if (p.ownerId === dumper.id) {
           dispatch({ type: 'REMOVE_SKATE_PATH', id: p.id });
         }
       }
-      for (const ev of state.drill.events) {
-        dispatch({ type: 'REMOVE_EVENT', id: ev.id });
+
+      // Ensure carrier has the puck
+      if (!dumper.hasPuck) {
+        dispatch({ type: 'SET_PUCK_CARRIER', id: dumper.id });
       }
 
       // 1. Add Dump Event
@@ -1353,6 +1383,11 @@ export function createAuthoringCommands(host: CommandHost): AuthoringCommands {
       const attackDir = attackTeam === 'home' ? 1 : -1;
       const targetNet = attackingNetFor(attackTeam);
 
+      // Clear prior events BEFORE changing puck carrier
+      for (const ev of state.drill.events) {
+        dispatch({ type: 'REMOVE_EVENT', id: ev.id });
+      }
+
       // 1. Feeder (passer from below goal line or half-wall)
       const feedOrigin: Point = { x: attackTeam === 'home' ? 880 : 120, y: 350 };
       let passer = state.drill.players.find(p => p.team === attackTeam && p.role !== 'G');
@@ -1372,11 +1407,6 @@ export function createAuthoringCommands(host: CommandHost): AuthoringCommands {
         dispatch({ type: 'ADD_PLAYER', player: shooter });
       } else {
         dispatch({ type: 'MOVE_PLAYER', id: shooter.id, x: slotPos.x, y: slotPos.y });
-      }
-
-      // Clear prior events for clean feed
-      for (const ev of state.drill.events) {
-        dispatch({ type: 'REMOVE_EVENT', id: ev.id });
       }
 
       // 3. Add Pass from feeder to slot shooter
@@ -1433,6 +1463,11 @@ export function createAuthoringCommands(host: CommandHost): AuthoringCommands {
 
       const attackTeam: Team = 'home';
 
+      // Clear events BEFORE changing puck carrier
+      for (const ev of state.drill.events) {
+        dispatch({ type: 'REMOVE_EVENT', id: ev.id });
+      }
+
       // Feeder at blue line boards
       const rimOrigin: Point = { x: 580, y: 390 };
       let rimmer = state.drill.players.find(p => p.team === attackTeam && p.role !== 'G');
@@ -1446,11 +1481,6 @@ export function createAuthoringCommands(host: CommandHost): AuthoringCommands {
 
       // Far corner landing point around boards
       const rimCorner: Point = { x: 885, y: 75 };
-
-      // Clear events
-      for (const ev of state.drill.events) {
-        dispatch({ type: 'REMOVE_EVENT', id: ev.id });
-      }
 
       // Board rim dump event with waypoints following the rounded corner boards
       const rimEvent: DumpEvent = {
@@ -1525,40 +1555,53 @@ export function createAuthoringCommands(host: CommandHost): AuthoringCommands {
         }
       };
 
-      dispatch({ type: 'PUSH_UNDO' });
+      const mirroredDrill = {
+        ...state.drill,
+        players: state.drill.players.map(player => {
+          const next = mirror({ x: player.x, y: player.y });
+          return { ...player, x: next.x, y: next.y };
+        }),
+        initialPuck: state.drill.initialPuck ? mirror(state.drill.initialPuck) : undefined,
+        coaches: (state.drill.coaches ?? []).map(coach => {
+          const next = mirror({ x: coach.x, y: coach.y });
+          return { ...coach, x: next.x, y: next.y };
+        }),
+        equipment: (state.drill.equipment ?? []).map(item => ({
+          ...item,
+          position: mirror(item.position),
+          rotation:
+            item.rotation !== undefined
+              ? axis === 'horizontal'
+                ? -item.rotation
+                : Math.PI - item.rotation
+              : undefined,
+        })),
+        skatePaths: state.drill.skatePaths.map(path => ({
+          ...path,
+          points: path.points.map(mirror),
+          legs: path.legs?.map(leg => ({
+            ...leg,
+            points: leg.points.map(mirror),
+          })),
+        })),
+        events: state.drill.events.map((event): DrillEvent => {
+          const base = {
+            fromPoint: mirror(event.fromPoint),
+            toPoint: mirror(event.toPoint),
+            waypoints: event.waypoints?.map(mirror),
+          };
+          if (event.type === 'shot') {
+            return {
+              ...event,
+              ...base,
+              targetNet: axis === 'vertical' ? (event.targetNet === 'L' ? 'R' : 'L') : event.targetNet,
+            };
+          }
+          return { ...event, ...base };
+        }),
+      };
 
-      for (const player of state.drill.players) {
-        const next = mirror({ x: player.x, y: player.y });
-        dispatch({ type: 'MOVE_PLAYER', id: player.id, x: next.x, y: next.y });
-      }
-
-      for (const coach of state.drill.coaches ?? []) {
-        const next = mirror({ x: coach.x, y: coach.y });
-        dispatch({ type: 'MOVE_COACH', id: coach.id, x: next.x, y: next.y });
-      }
-
-      for (const item of state.drill.equipment ?? []) {
-        const next = mirror(item.position);
-        dispatch({ type: 'MOVE_EQUIPMENT', id: item.id, x: next.x, y: next.y });
-      }
-
-      for (const path of state.drill.skatePaths) {
-        const nextPoints = path.points.map(mirror);
-        dispatch({ type: 'UPDATE_SKATE_POINTS', id: path.id, points: nextPoints });
-      }
-
-      for (const event of state.drill.events) {
-        const fromPoint = mirror(event.fromPoint);
-        const toPoint = mirror(event.toPoint);
-        const waypoints = event.waypoints?.map(mirror);
-        dispatch({
-          type: 'UPDATE_EVENT_GEOMETRY',
-          id: event.id,
-          fromPoint,
-          toPoint,
-          waypoints,
-        });
-      }
+      dispatch({ type: 'APPLY_DRILL_PATCH', drill: mirroredDrill });
 
       notify.toast({
         message: axis === 'horizontal' ? 'Drill mirrored top-to-bottom' : 'Drill mirrored end-to-end',
@@ -1792,6 +1835,255 @@ export function createAuthoringCommands(host: CommandHost): AuthoringCommands {
         type: 'success',
       });
       host.announce(`${definition.title} formation applied`);
+      return done();
+    },
+
+    // ------------------------------------------------------------------------
+    // Pass/Shot Style Modifiers & Whiteboard Annotations
+    // ------------------------------------------------------------------------
+
+    updatePassStyle(eventId: ID, style: PassStyle) {
+      const state = getState();
+      const target = state.drill.events.find(ev => ev.id === eventId);
+      if (!target || target.type !== 'pass') return;
+      const nextEvents = state.drill.events.map(ev => {
+        if (ev.id !== eventId || ev.type !== 'pass') return ev;
+        let waypoints = ev.waypoints;
+        if (style === 'rim' && (!waypoints || waypoints.length === 0)) {
+          // Bend pass toward the nearest side boards so rim/bank reads visually.
+          const midX = (ev.fromPoint.x + ev.toPoint.x) * 0.5;
+          const midY = (ev.fromPoint.y + ev.toPoint.y) * 0.5;
+          const boardY = midY < 212.5 ? 24 : 401;
+          waypoints = [{ x: Math.round(midX), y: boardY }];
+        }
+        return { ...ev, passStyle: style, waypoints };
+      });
+      dispatch({
+        type: 'APPLY_DRILL_PATCH',
+        drill: { ...state.drill, events: nextEvents, updatedAt: Date.now() },
+      });
+    },
+
+    updateShotStyle(eventId: ID, style: ShotStyle) {
+      const state = getState();
+      const target = state.drill.events.find(ev => ev.id === eventId);
+      if (!target || target.type !== 'shot') return;
+      const nextEvents = state.drill.events.map(ev =>
+        ev.id === eventId && ev.type === 'shot' ? { ...ev, shotStyle: style } : ev
+      );
+      dispatch({
+        type: 'APPLY_DRILL_PATCH',
+        drill: { ...state.drill, events: nextEvents, updatedAt: Date.now() },
+      });
+    },
+
+    addAnnotation(annotation: Omit<DrillAnnotation, 'id'>) {
+      const state = getState();
+      if (state.ui.mode !== 'build') return reject('Switch to Build to add whiteboard markings.');
+      const id = generateId();
+      const pos = constrainToRink({ x: annotation.x, y: annotation.y }, 20);
+      const item: DrillAnnotation = { ...annotation, id, x: Math.round(pos.x), y: Math.round(pos.y) };
+      dispatch({
+        type: 'APPLY_DRILL_PATCH',
+        drill: {
+          ...state.drill,
+          annotations: [...(state.drill.annotations ?? []), item],
+          updatedAt: Date.now(),
+        },
+      });
+      notify.toast({
+        message: annotation.kind === 'zone' ? `Added "${annotation.label}" zone` : `Added "${annotation.label}" callout`,
+        type: 'success',
+      });
+      return done(id);
+    },
+
+    removeAnnotation(id: ID) {
+      const state = getState();
+      const existing = state.drill.annotations ?? [];
+      if (!existing.some(a => a.id === id)) return rejected('Annotation not found.');
+      dispatch({
+        type: 'APPLY_DRILL_PATCH',
+        drill: {
+          ...state.drill,
+          annotations: existing.filter(a => a.id !== id),
+          updatedAt: Date.now(),
+        },
+      });
+      return done();
+    },
+
+    clearAnnotations() {
+      const state = getState();
+      const count = (state.drill.annotations ?? []).length;
+      if (count === 0) return done(0);
+      dispatch({
+        type: 'APPLY_DRILL_PATCH',
+        drill: { ...state.drill, annotations: [], updatedAt: Date.now() },
+      });
+      notify.toast({ message: `Cleared ${count} whiteboard marking${count === 1 ? '' : 's'}`, type: 'info' });
+      return done(count);
+    },
+
+    // ------------------------------------------------------------------------
+    // Smart Drill Polish, Prompt Synthesis, Tactical Stamps & Variations
+    // ------------------------------------------------------------------------
+
+    polishDrill() {
+      const state = getState();
+      if (state.ui.mode !== 'build') return reject('Switch to Build to polish this drill.');
+      const result = runDrillPolish(state.drill);
+      if (result.changeCount === 0) {
+        notify.toast({
+          message: 'Drill timing, spacing, and bounds already look clean.',
+          type: 'info',
+          dedupeKey: 'polish-clean',
+        });
+        return done(0);
+      }
+      dispatch({ type: 'STOP_PLAYBACK' });
+      dispatch({ type: 'APPLY_DRILL_PATCH', drill: result.drill });
+      const summary = result.changes[0] ?? 'Polished drill timing and spacing';
+      notify.toast({
+        message: `Polished drill (${result.changeCount}): ${summary}`,
+        type: 'success',
+      });
+      host.announce(`Polished drill with ${result.changeCount} improvements`);
+      return done(result.changeCount);
+    },
+
+    applyGeneratedDrill(generatedDrill: Drill, summary?: string) {
+      const state = getState();
+      if (state.ui.mode !== 'build') return reject('Switch to Build to load a generated drill.');
+      const patched = {
+        ...generatedDrill,
+        id: state.drill.id,
+        createdAt: state.drill.createdAt,
+      };
+      dispatch({ type: 'STOP_PLAYBACK' });
+      dispatch({ type: 'APPLY_DRILL_PATCH', drill: patched });
+      dispatch({ type: 'RENAME_DRILL', name: patched.name });
+      host.playback.seek(0);
+      host.camera.fit();
+      const msg = summary ?? `Built "${patched.name}" on the rink`;
+      notify.toast({ message: msg, type: 'success' });
+      host.announce(msg);
+      return done();
+    },
+
+    async generateDrillFromPrompt(prompt: string) {
+      const state = getState();
+      if (state.ui.mode !== 'build') return reject('Switch to Build to generate a drill.');
+      const { generateDrillFromPrompt: synthesizeDrillFromPrompt } = await import(
+        '@/domain/drillGenerator/drillGenerator'
+      );
+      const generated = synthesizeDrillFromPrompt(prompt);
+      const patched = {
+        ...generated.drill,
+        id: state.drill.id,
+        createdAt: state.drill.createdAt,
+      };
+      dispatch({ type: 'STOP_PLAYBACK' });
+      dispatch({ type: 'APPLY_DRILL_PATCH', drill: patched });
+      dispatch({ type: 'RENAME_DRILL', name: patched.name });
+      host.playback.seek(0);
+      host.camera.fit();
+      notify.toast({
+        message: generated.summary,
+        type: 'success',
+      });
+      host.announce(generated.summary);
+      return done(generated.summary);
+    },
+
+    async applyTacticalStamp(stampId: TacticalStampId) {
+      const state = getState();
+      if (state.ui.mode !== 'build') return reject('Switch to Build to apply a tactical stamp.');
+      const { TACTICAL_STAMPS } = await import('@/engine/drillVariations');
+      const stamp = TACTICAL_STAMPS.find(item => item.id === stampId);
+      if (!stamp) return reject('Unknown tactical stamp.');
+      const built = stamp.build();
+      const patched = {
+        ...built,
+        id: state.drill.id,
+        createdAt: state.drill.createdAt,
+      };
+      dispatch({ type: 'STOP_PLAYBACK' });
+      dispatch({ type: 'APPLY_DRILL_PATCH', drill: patched });
+      dispatch({ type: 'RENAME_DRILL', name: stamp.title });
+      host.playback.seek(0);
+      host.camera.fit();
+      notify.toast({
+        message: `${stamp.title} applied — press Play to watch`,
+        type: 'success',
+      });
+      host.announce(`${stamp.title} applied`);
+      return done();
+    },
+
+    addDefenderPressure() {
+      const state = getState();
+      if (state.ui.mode !== 'build') return reject('Switch to Build to add defender pressure.');
+      void import('@/engine/drillVariations').then(({ addDefenderPressure: runAdd }) => {
+        const current = getState();
+        const { drill, addedNumber } = runAdd(current.drill);
+        dispatch({ type: 'STOP_PLAYBACK' });
+        dispatch({ type: 'APPLY_DRILL_PATCH', drill });
+        notify.toast({
+          message: `Added active defender #${addedNumber} into the primary lane`,
+          type: 'success',
+        });
+        host.announce(`Added defender #${addedNumber}`);
+      });
+      return done('added');
+    },
+
+    addContinuousSecondWave() {
+      const state = getState();
+      if (state.ui.mode !== 'build') return reject('Switch to Build to add a second wave.');
+      void import('@/engine/drillVariations').then(({ addContinuousSecondWave: runWave }) => {
+        const current = getState();
+        const next = runWave(current.drill);
+        dispatch({ type: 'STOP_PLAYBACK' });
+        dispatch({ type: 'APPLY_DRILL_PATCH', drill: next });
+        notify.toast({
+          message: 'Added mirrored second wave + corner puck pile for continuous flow',
+          type: 'success',
+        });
+      });
+      return done();
+    },
+
+    convertToHalfIceStation() {
+      const state = getState();
+      if (state.ui.mode !== 'build') return reject('Switch to Build to convert to half-ice.');
+      void import('@/engine/drillVariations').then(({ convertToHalfIceStation: runHalf }) => {
+        const current = getState();
+        const converted = runHalf(current.drill);
+        dispatch({ type: 'STOP_PLAYBACK' });
+        dispatch({ type: 'APPLY_DRILL_PATCH', drill: converted });
+        host.camera.zoomToZone('offensive');
+        notify.toast({
+          message: 'Converted to Half-Ice Station with center dividers',
+          type: 'success',
+        });
+        host.announce('Converted drill to half-ice station');
+      });
+      return done();
+    },
+
+    scaleDrillTempo(pace) {
+      const state = getState();
+      if (state.ui.mode !== 'build') return reject('Switch to Build to adjust drill tempo.');
+      void import('@/engine/drillVariations').then(({ scaleDrillTempo: runScale }) => {
+        const current = getState();
+        const scaled = runScale(current.drill, pace);
+        dispatch({ type: 'APPLY_DRILL_PATCH', drill: scaled });
+        notify.toast({
+          message: `Scaled drill tempo for ${pace.toUpperCase()}`,
+          type: 'success',
+        });
+      });
       return done();
     },
 

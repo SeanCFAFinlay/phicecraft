@@ -88,6 +88,7 @@ function createUndoSnapshot(drill: Drill): UndoSnapshot {
     events: drill.events,
     coaches: drill.coaches ?? [],
     equipment: drill.equipment ?? [],
+    annotations: drill.annotations ?? [],
     settings: drill.settings,
   });
 }
@@ -101,6 +102,7 @@ function applySnapshot(state: AppState, snapshot: UndoSnapshot): Drill {
     events: snapshot.events,
     coaches: snapshot.coaches ?? [],
     equipment: snapshot.equipment ?? [],
+    annotations: snapshot.annotations ?? [],
     settings: snapshot.settings,
     updatedAt: Date.now(),
   };
@@ -146,6 +148,7 @@ const UNDOABLE_ACTIONS: ReadonlySet<AppAction['type']> = new Set([
   'CLEAR_MOVEMENT_ROUTES',
   'RESET_BOARD',
   'SET_FORMATION',
+  'APPLY_DRILL_PATCH',
 ]);
 
 /** Actions that begin a fresh document; their history is dropped, not extended. */
@@ -296,7 +299,7 @@ function reduce(state: AppState, action: AppAction): AppState {
     // ========================================================================
 
     case 'NEW_DRILL': {
-      const drill = createNewDrill();
+      const drill = action.drill ?? createNewDrill();
       return {
         ...state,
         drill,
@@ -307,6 +310,43 @@ function reduce(state: AppState, action: AppAction): AppState {
         redoStack: [],
         currentDrillId: drill.id,
         lastCreatedDrillId: drill.id,
+      };
+    }
+
+    case 'APPLY_DRILL_PATCH': {
+      const drill: Drill = {
+        ...action.drill,
+        id: state.drill.id,
+        name: action.drill.name || state.drill.name,
+        updatedAt: Date.now(),
+      };
+      const playerIds = new Set(drill.players.map(p => p.id));
+      const eventIds = new Set(drill.events.map(e => e.id));
+      const coachIds = new Set((drill.coaches ?? []).map(c => c.id));
+      const equipmentIds = new Set((drill.equipment ?? []).map(e => e.id));
+      return {
+        ...state,
+        drill,
+        selection: {
+          selectedPlayerId:
+            state.selection.selectedPlayerId && playerIds.has(state.selection.selectedPlayerId)
+              ? state.selection.selectedPlayerId
+              : null,
+          selectedEventId:
+            state.selection.selectedEventId && eventIds.has(state.selection.selectedEventId)
+              ? state.selection.selectedEventId
+              : null,
+          selectedCoachId:
+            state.selection.selectedCoachId && coachIds.has(state.selection.selectedCoachId)
+              ? state.selection.selectedCoachId
+              : null,
+          selectedEquipmentId:
+            state.selection.selectedEquipmentId && equipmentIds.has(state.selection.selectedEquipmentId)
+              ? state.selection.selectedEquipmentId
+              : null,
+          passFromPlayerId: null,
+        },
+        pendingAction: { kind: 'none' },
       };
     }
 
@@ -581,13 +621,20 @@ function reduce(state: AppState, action: AppAction): AppState {
 
     case 'CLEAR_OPPONENTS': {
       const awayIds = new Set(state.drill.players.filter(p => p.team === 'away').map(p => p.id));
+      const remaining = state.drill.players.filter(p => p.team !== 'away');
+      const hasCarrierOrLoose = remaining.some(p => p.hasPuck) || Boolean(state.drill.initialPuck);
+      const players = !hasCarrierOrLoose && remaining.length > 0
+        ? remaining.map((p, index) => (index === 0 ? { ...p, hasPuck: true } : p))
+        : remaining;
       return {
         ...state,
         drill: {
           ...state.drill,
-          players: state.drill.players.filter(p => p.team !== 'away'),
+          players,
           skatePaths: state.drill.skatePaths.filter(p => p.team !== 'away' && !awayIds.has(p.ownerId)),
-          events: state.drill.events.filter(e => !awayIds.has(e.fromPlayerId)),
+          events: state.drill.events.filter(
+            e => !awayIds.has(e.fromPlayerId) && !(e.type === 'pass' && awayIds.has(e.toPlayerId))
+          ),
           updatedAt: Date.now(),
         },
         selection: awayIds.has(state.selection.selectedPlayerId ?? '')

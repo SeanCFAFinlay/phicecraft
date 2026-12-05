@@ -87,16 +87,28 @@ export function EditorRuntimeProvider({ children }: { children: ReactNode }) {
     runtime.playback.setDrill(state.drill);
   }, [runtime, state.drill]);
 
+  const speedRef = useRef(state.playback.speed);
+  speedRef.current = state.playback.speed;
+
   // Start and stop the clock from the coarse lifecycle flag only.
+  // Resume from wherever the playhead was scrubbed unless at the end or idle.
   useEffect(() => {
     if (state.playback.isPlaying) {
-      runtime.playback.seek(0);
-      runtime.controller.start(state.playback.speed);
+      const currentProgress = runtime.playback.getFrame().progress;
+      if (!runtime.playback.isScrubbed || currentProgress >= 0.999) {
+        runtime.playback.seek(0);
+      }
+      runtime.controller.start(speedRef.current);
     } else {
       runtime.controller.stop();
     }
     return () => runtime.controller.stop();
-  }, [runtime, state.playback.isPlaying, state.playback.speed]);
+  }, [runtime, state.playback.isPlaying]);
+
+  // Changing playback speed mid-run smoothly re-seeds the clock without restarting.
+  useEffect(() => {
+    runtime.controller.setSpeed(state.playback.speed);
+  }, [runtime, state.playback.speed]);
 
   return <RuntimeContext.Provider value={runtime}>{children}</RuntimeContext.Provider>;
 }

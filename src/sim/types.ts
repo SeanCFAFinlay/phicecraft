@@ -50,6 +50,7 @@ export interface CompiledRoute {
   segmentLengths: number[];
   cumulativeLengths: number[];
   totalLength: number;
+  startAtSeconds?: number;
   durationSeconds: number;
   motion: MotionProfile;
   warnings: string[];

@@ -19,13 +19,10 @@
 import type { Player, Point, Team } from '@/core/types';
 import { FT, RINK } from '@/core/constants';
 import type { DrillDocumentV3 } from '@/domain/v3/types';
-import { projectToV2 } from '@/domain/v3/projectToV2';
-import { compileDrill } from '@/sim/compileDrill';
-import { sampleRawFrame } from '@/sim/sampleFrame';
-import type { CompiledDrill, SimulationFrame } from '@/sim/types';
+import type { CompiledDrill } from '@/sim/types';
 import type { DrillValidationIssue } from './coachIntelligence';
+import { getAnalysisTimeline, type AnalysisTimeline } from './analysisTimeline';
 
-const STEP_SECONDS = 0.1;
 /** Both skates over the line: the centre of the player this far past it. */
 const OFFSIDE_MARGIN = 1.5 * FT;
 /**
@@ -68,44 +65,28 @@ function label(player: Player | undefined): string {
   return player ? `#${player.number}` : 'A player';
 }
 
-interface Timeline {
-  compiled: CompiledDrill;
-  times: number[];
-  frames: SimulationFrame[];
-}
-
-function buildTimeline(drill: DrillDocumentV3): Timeline | null {
-  try {
-    const compiled = compileDrill(projectToV2(drill).drill);
-    const times: number[] = [];
-    const frames: SimulationFrame[] = [];
-    for (let t = 0; t <= compiled.durationSeconds + 1e-6; t += STEP_SECONDS) {
-      times.push(t);
-      frames.push(sampleRawFrame(compiled, t));
-    }
-    return { compiled, times, frames };
-  } catch {
-    return null;
-  }
-}
-
 function skatersOf(compiled: CompiledDrill, team: Team): Player[] {
   return [...compiled.players.values()].filter(player => player.team === team && player.role !== 'G');
 }
 
 /** The team in control of the puck at each frame: carrier, or whoever last released it. */
-function puckTeams(timeline: Timeline): (Team | null)[] {
+function puckTeams(timeline: AnalysisTimeline): (Team | null)[] {
   const { compiled, frames, times } = timeline;
   let last: Team | null = null;
+  let eventCursor = 0;
   return frames.map((frame, index) => {
     const carrier = frame.puck?.carrierId ? compiled.players.get(frame.puck.carrierId) : undefined;
     if (carrier) {
       last = carrier.team;
       return last;
     }
-    const released = compiled.events
-      .filter(event => event.departureSeconds <= times[index])
-      .sort((a, b) => b.departureSeconds - a.departureSeconds)[0];
+    while (eventCursor + 1 < compiled.events.length && compiled.events[eventCursor + 1].departureSeconds <= times[index]) {
+      eventCursor++;
+    }
+    const released =
+      compiled.events[eventCursor] && compiled.events[eventCursor].departureSeconds <= times[index]
+        ? compiled.events[eventCursor]
+        : undefined;
     const passer = released ? compiled.players.get(released.source.fromPlayerId) : undefined;
     return passer?.team ?? last;
   });
@@ -124,9 +105,22 @@ function delayActor(drill: DrillDocumentV3, actorId: string, seconds: number): D
   return clone;
 }
 
-function checkOffside(timeline: Timeline, issues: DrillValidationIssue[]): void {
+/** Pull a player who starts already inside the offensive zone back behind the blue line. */
+function startOnside(drill: DrillDocumentV3, actorId: string, side: Side): DrillDocumentV3 {
+  const clone = structuredClone(drill);
+  const safeX = side.blueLine - side.direction * 3 * FT;
+  const actor = clone.actors.find(item => item.id === actorId);
+  if (actor) actor.position.x = safeX;
+  for (const track of clone.actorTracks) {
+    if (track.actorId !== actorId) continue;
+    const first = track.segments[0];
+    if (first && first.points.length > 0) first.points[0].x = safeX;
+  }
+  return clone;
+}
+
+function checkOffside(timeline: AnalysisTimeline, teams: (Team | null)[], issues: DrillValidationIssue[]): void {
   const { compiled, frames, times } = timeline;
-  const teams = puckTeams(timeline);
   const flagged = new Set<string>();
 
   for (let index = 1; index < frames.length; index++) {
@@ -141,12 +135,20 @@ function checkOffside(timeline: Timeline, issues: DrillValidationIssue[]): void 
     const opponents = skatersOf(compiled, team === 'home' ? 'away' : 'home');
     if (opponents.length === 0) continue;
 
+    // A puck carrier skating across the blue line in control (e.g. protecting
+    // the puck / entering backwards) is legal under hockey control-entry rules.
+    const carrierId = now.carrierId ?? before.carrierId;
+
     for (const player of skatersOf(compiled, team)) {
+      if (player.id === carrierId) continue;
       // Each player is judged a step before the puck crosses.
       const position = frames[index - 1].players[player.id]?.position;
       if (!position || flagged.has(player.id)) continue;
       if (depthInZone(position.x, side) <= OFFSIDE_MARGIN) continue;
       flagged.add(player.id);
+
+      const initialPos = frames[0].players[player.id]?.position;
+      const startedOffside = Boolean(initialPos && depthInZone(initialPos.x, side) > 0);
 
       // When they crossed the line: the fix holds them back by that much.
       let crossedAt = times[index - 1];
@@ -155,7 +157,7 @@ function checkOffside(timeline: Timeline, issues: DrillValidationIssue[]): void 
         if (!p || depthInZone(p.x, side) <= 0) break;
         crossedAt = times[back];
       }
-      const hold = Math.max(0.3, times[index] - crossedAt + 0.3);
+      const hold = Math.max(0.3, (times[index] - crossedAt + 0.3) * timeline.paceFactor);
       const who = label(player);
       issues.push({
         id: `offside-${player.id}-${index}`,
@@ -165,12 +167,19 @@ function checkOffside(timeline: Timeline, issues: DrillValidationIssue[]): void 
         message: `${who} is over the blue line before the puck enters the zone at ${times[index].toFixed(1)}s. The puck has to cross the line first.`,
         affectedActorIds: [player.id],
         timestamp: times[index],
-        proposal: {
-          id: `hold-onside-${player.id}`,
-          label: 'Hold Onside',
-          description: `Holds ${who} back ${hold.toFixed(1)}s so they cross the line after the puck.`,
-          apply: document => delayActor(document, player.id, hold),
-        },
+        proposal: startedOffside
+          ? {
+              id: `start-onside-${player.id}`,
+              label: 'Start Onside',
+              description: `Pulls ${who}'s starting spot just behind the blue line so they enter after the puck.`,
+              apply: document => startOnside(document, player.id, side),
+            }
+          : {
+              id: `hold-onside-${player.id}`,
+              label: 'Hold Onside',
+              description: `Holds ${who} back ${hold.toFixed(1)}s so they cross the line after the puck.`,
+              apply: document => delayActor(document, player.id, hold),
+            },
       });
     }
   }
@@ -184,7 +193,7 @@ function netFrontSpot(side: Side): Point {
 /** Drills whose shots are for the goalie or the shooter, not a team play. */
 const SOLO_SHOT_CATEGORIES = new Set(['goalie', 'warm-up', 'skating', 'small-area-game', 'conditioning']);
 
-function checkNetFront(drill: DrillDocumentV3, timeline: Timeline, issues: DrillValidationIssue[]): void {
+function checkNetFront(drill: DrillDocumentV3, timeline: AnalysisTimeline, issues: DrillValidationIssue[]): void {
   const { compiled } = timeline;
   if (drill.metadata.categories.some(category => SOLO_SHOT_CATEGORIES.has(category))) return;
   for (const event of compiled.events) {
@@ -195,7 +204,7 @@ function checkNetFront(drill: DrillDocumentV3, timeline: Timeline, issues: Drill
     if (teammates.length + 1 < TEAM_PLAY_SKATERS) continue;
 
     const side = sideFor(shooter.team);
-    const frame = sampleRawFrame(compiled, event.departureSeconds);
+    const frame = timeline.frameAt(event.departureSeconds);
     const from = frame.players[shooter.id]?.position;
     if (!from || Math.hypot(from.x - side.net.x, from.y - side.net.y) < SCREEN_SHOT_DISTANCE) continue;
 
@@ -257,9 +266,14 @@ function sendToNetFront(drill: DrillDocumentV3, actorId: string, spot: Point, by
   return clone;
 }
 
-function checkPointCoverage(timeline: Timeline, issues: DrillValidationIssue[]): void {
+function checkPointCoverage(
+  drill: DrillDocumentV3,
+  timeline: AnalysisTimeline,
+  teams: (Team | null)[],
+  issues: DrillValidationIssue[]
+): void {
+  if (drill.metadata.categories.some(category => SOLO_SHOT_CATEGORIES.has(category))) return;
   const { compiled, frames, times } = timeline;
-  const teams = puckTeams(timeline);
   for (const team of ['home', 'away'] as const) {
     const skaters = skatersOf(compiled, team);
     if (skaters.length < POINT_TEAM_SKATERS) continue;
@@ -297,10 +311,15 @@ function checkPointCoverage(timeline: Timeline, issues: DrillValidationIssue[]):
   }
 }
 
-export function validatePositioning(drill: DrillDocumentV3, issues: DrillValidationIssue[]): void {
-  const timeline = buildTimeline(drill);
+export function validatePositioning(
+  drill: DrillDocumentV3,
+  issues: DrillValidationIssue[],
+  sharedTimeline?: AnalysisTimeline | null
+): void {
+  const timeline = sharedTimeline !== undefined ? sharedTimeline : getAnalysisTimeline(drill);
   if (!timeline) return;
-  checkOffside(timeline, issues);
+  const teams = puckTeams(timeline);
+  checkOffside(timeline, teams, issues);
   checkNetFront(drill, timeline, issues);
-  checkPointCoverage(timeline, issues);
+  checkPointCoverage(drill, timeline, teams, issues);
 }

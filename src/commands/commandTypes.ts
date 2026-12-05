@@ -11,12 +11,16 @@ import type {
   AppMode,
   AppState,
   CurveShape,
+  Drill,
+  DrillAnnotation,
   EquipmentKind,
   FinishPolicy,
   ID,
+  PassStyle,
   PendingEditorAction,
   PlaybackPace,
   Point,
+  ShotStyle,
   ToastType,
 } from '@/core/types';
 import type {
@@ -31,8 +35,9 @@ import type { CameraStore } from '@/camera/CameraStore';
 import type { Zone } from '@/camera/cameraMath';
 import type { PlaybackStore } from '@/playback/PlaybackStore';
 import type { PlayFormationPreset } from '@/engine/formations';
+import type { TacticalStampId } from '@/engine/drillVariations';
 
-export type { PlayFormationPreset };
+export type { PlayFormationPreset, TacticalStampId };
 
 // ----------------------------------------------------------------------------
 // Results
@@ -218,6 +223,11 @@ export interface AuthoringCommands {
   removeEvent(eventId: ID): CommandResult;
   updatePassResult(eventId: ID, result: 'caught' | 'missed' | undefined): void;
   updateShotResult(eventId: ID, result: 'goal' | 'save' | 'rebound' | 'wide' | 'post' | undefined): void;
+  updatePassStyle(eventId: ID, style: PassStyle): void;
+  updateShotStyle(eventId: ID, style: ShotStyle): void;
+  addAnnotation(annotation: Omit<DrillAnnotation, 'id'>): CommandResult<ID>;
+  removeAnnotation(id: ID): CommandResult;
+  clearAnnotations(): CommandResult<number>;
   // Reshaping a puck line. Every one of these re-times the event's arrival
   // from the new arc length, because the puck follows the drawn curve.
   moveEventWaypoint(eventId: ID, index: number, to: Point): CommandResult;
@@ -244,6 +254,23 @@ export interface AuthoringCommands {
   clearMovementRoutes(): Promise<CommandResult>;
   resetBoard(): Promise<CommandResult>;
   loadFormation(preset: PlayFormationPreset, skipConfirm?: boolean): Promise<CommandResult>;
+
+  /** One-click auto-sync & polish: clamps bounds, separates overlaps, and syncs pass/shot timing. */
+  polishDrill(): CommandResult<number>;
+  /** Synthesizes a complete animated drill from a plain-English description (lazy-loads generator). */
+  generateDrillFromPrompt(prompt: string): Promise<CommandResult<string>>;
+  /** Applies a fully built Drill object (e.g. from LLM synthesis) as an undoable edit. */
+  applyGeneratedDrill(drill: Drill, summary?: string): CommandResult;
+  /** Stamps a composable animated hockey pattern onto the rink. */
+  applyTacticalStamp(stampId: TacticalStampId): Promise<CommandResult>;
+  /** Inserts an active angling defender into the primary passing/shooting lane. */
+  addDefenderPressure(): CommandResult<string>;
+  /** Adds a simultaneous mirrored second wave for continuous-flow drills. */
+  addContinuousSecondWave(): CommandResult;
+  /** Converts the current drill into a half-ice station with red-line dividers. */
+  convertToHalfIceStation(): CommandResult;
+  /** Scales playback pace and age-appropriate coaching cues. */
+  scaleDrillTempo(pace: PlaybackPace): CommandResult;
 
   undo(): void;
   redo(): void;

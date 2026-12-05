@@ -107,6 +107,9 @@ export function scoreDrill(
       } else if (meta.goalieCount <= criteria.goalieCount) {
         score += 10;
         factors.push({ label: `Fits within available goalies (${meta.goalieCount} / ${criteria.goalieCount})`, points: 10, isPositive: true });
+      } else {
+        score -= 20;
+        factors.push({ label: `Needs ${meta.goalieCount} goalies (${criteria.goalieCount} available)`, points: -20, isPositive: false });
       }
     }
   }
@@ -117,22 +120,21 @@ export function scoreDrill(
       score += 25;
       factors.push({ label: `Matches target ice footprint (${criteria.rinkArea})`, points: 25, isPositive: true });
     } else {
-      // Station drills fit well on half or third ice
-      const areaFit =
-        (criteria.rinkArea === 'half' && meta.rinkArea === 'station') ||
-        (criteria.rinkArea === 'third' && meta.rinkArea === 'station');
-      if (areaFit) {
+      const footprintRank: Record<RinkArea, number> = { station: 1, quarter: 1, third: 2, half: 3, full: 4 };
+      const targetRank = footprintRank[criteria.rinkArea] ?? 4;
+      const drillRank = footprintRank[meta.rinkArea] ?? 4;
+      if (drillRank < targetRank) {
         score += 15;
-        factors.push({ label: `Station activity fits on ${criteria.rinkArea} ice`, points: 15, isPositive: true });
-      } else if (criteria.rinkArea === 'half' && meta.rinkArea === 'full') {
+        factors.push({ label: `${meta.rinkArea} drill fits on ${criteria.rinkArea} ice`, points: 15, isPositive: true });
+      } else if (drillRank > targetRank) {
         score -= 25;
-        factors.push({ label: 'Full ice drill does not fit half-sheet allotment', points: -25, isPositive: false });
+        factors.push({ label: `${meta.rinkArea} ice drill does not fit ${criteria.rinkArea}-sheet allotment`, points: -25, isPositive: false });
       }
     }
   }
 
   // 4. Age Band Match
-  if (criteria.ageBand) {
+  if (criteria.ageBand && meta.ageBands.length > 0) {
     if (meta.ageBands.includes(criteria.ageBand)) {
       score += 20;
       factors.push({ label: `Designed for ${criteria.ageBand.toUpperCase()} age group`, points: 20, isPositive: true });
@@ -218,15 +220,16 @@ export function scoreDrill(
     }
   }
 
-  // Bound score and calculate match percentage
-  const boundedScore = Math.min(100, Math.max(0, score));
+  // Preserve unclamped score for ranking, cap matchPercentage to [0, 100]
+  const rawScore = Math.max(0, score);
+  const boundedScore = Math.min(100, rawScore);
   const matchPercentage = Math.min(100, Math.round((boundedScore / maxPossibleScore) * 100));
 
   const reasons = factors.map(f => (f.isPositive ? `+${f.points} ${f.label}` : `${f.points} ${f.label}`));
 
   return {
     drill,
-    score: boundedScore,
+    score: rawScore,
     matchPercentage,
     factors,
     reasons,

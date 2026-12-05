@@ -431,7 +431,7 @@ export function normalizeDrillCandidate(
   const drill: Drill = {
     schemaVersion: CURRENT_DRILL_SCHEMA_VERSION,
     id: asNonEmptyString(candidate.id, options.fallbackId ?? ''),
-    name: asNonEmptyString(candidate.name, options.fallbackName ?? 'Untitled Drill').slice(
+    name: asNonEmptyString(candidate.name, options.fallbackName ?? 'Untitled drill').slice(
       0,
       IMPORT_LIMITS.maxNameLength
     ),

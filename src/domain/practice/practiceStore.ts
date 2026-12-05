@@ -16,7 +16,7 @@ export const PRACTICE_INITIALIZED_KEY = 'phicecraft:practice_sessions_initialize
 export const PRESET_PRACTICE_SESSIONS: PracticeSession[] = [
   {
     id: 'preset-60-team-pace',
-    title: '60-Min Team Pace, Breakout & Neutral Zone Flow',
+    title: '60-min team pace, breakout and neutral-zone flow',
     team: 'U13 / U15 Rep',
     targetMinutes: 60,
     focus: 'Fast puck movement, D-to-D regroup support, and transition speed',
@@ -86,7 +86,7 @@ export const PRESET_PRACTICE_SESSIONS: PracticeSession[] = [
         id: 'blk-5',
         drillId: 'tpl-3v3-add-defender',
         title: '3v3 Small-Area Game with Trailer Option',
-        durationMinutes: 12,
+        durationMinutes: 11,
         rinkArea: 'half',
         stationSplit: 'full',
         drillSummary: 'Cross-ice small-area scrimmage emphasizing rapid transition and quick shots.',
@@ -100,7 +100,7 @@ export const PRESET_PRACTICE_SESSIONS: PracticeSession[] = [
   },
   {
     id: 'preset-50-adm-stations',
-    title: '50-Min Skills & Small-Area Stations (ADM Model)',
+    title: '50-min skills and small-area stations',
     team: 'U11 / U13 Development',
     targetMinutes: 50,
     focus: 'High repetitions, station circuits, puck protection & small-area competition',
@@ -156,7 +156,7 @@ export const PRESET_PRACTICE_SESSIONS: PracticeSession[] = [
         id: 'blk-50-5',
         drillId: 'tpl-puck-race',
         title: 'Puck Race Battle & Shootout Relay',
-        durationMinutes: 10,
+        durationMinutes: 9,
         rinkArea: 'full',
         stationSplit: 'full',
         drillSummary: 'Full-ice competitive puck races with finish on net.',
@@ -167,8 +167,8 @@ export const PRESET_PRACTICE_SESSIONS: PracticeSession[] = [
   },
   {
     id: 'preset-80-comprehensive',
-    title: '80-Min Comprehensive High-Performance Camp',
-    team: 'U15 / U18 High Performance',
+    title: '80-min skills and systems practice',
+    team: 'U15 / U18',
     targetMinutes: 80,
     focus: 'Full ice flow, forecheck pressure, special teams and situational scrimmage',
     date: new Date().toISOString().slice(0, 10),

@@ -196,10 +196,25 @@ interface BaseEvent {
   shape?: CurveShape;
 }
 
+export type PassStyle = 'tape' | 'rim' | 'saucer';
+export type ShotStyle = 'standard' | 'one-timer' | 'screen-tip';
+
+export interface DrillAnnotation {
+  id: ID;
+  kind: 'zone' | 'callout';
+  x: number;
+  y: number;
+  width?: number;
+  height?: number;
+  label: string;
+  color?: string;
+}
+
 // Pass event - puck goes from one player to another
 export interface PassEvent extends BaseEvent {
   type: 'pass';
   toPlayerId: ID;
+  passStyle?: PassStyle;
   catchResult?: 'caught' | 'missed';
   catchQuality?: 'good' | 'assisted' | 'unreachable';
 }
@@ -208,6 +223,7 @@ export interface PassEvent extends BaseEvent {
 export interface ShotEvent extends BaseEvent {
   type: 'shot';
   targetNet: NetSide;
+  shotStyle?: ShotStyle;
   result?: 'goal' | 'save' | 'rebound' | 'wide' | 'post';
   /**
    * True for the shot the app maintains at the end of every play.
@@ -264,6 +280,8 @@ export interface Drill {
   coaches?: CoachMarker[];
   /** On-ice training equipment: cones, tires, mini-nets, dividers, puck piles. */
   equipment?: EquipmentItem[];
+  /** Whiteboard zones and text callouts rendered in 2D and 3D. */
+  annotations?: DrillAnnotation[];
   settings?: DrillSettings;
 }
 
@@ -521,6 +539,8 @@ export type SheetKind =
   | 'diagnostics'
   | 'import-preview'
   | 'formations'
+  | 'drill-studio'
+  | 'player-view'
   | 'print-preview'
   | 'share';
 
@@ -574,6 +594,7 @@ export interface UndoSnapshot {
   events: DrillEvent[];
   coaches: CoachMarker[];
   equipment?: EquipmentItem[];
+  annotations?: DrillAnnotation[];
   settings: DrillSettings | undefined;
 }
 
@@ -676,8 +697,9 @@ export interface RinkDimensions {
 
 export type AppAction =
   // Drill management
-  | { type: 'NEW_DRILL' }
+  | { type: 'NEW_DRILL'; drill?: Drill }
   | { type: 'LOAD_DRILL'; drill: Drill }
+  | { type: 'APPLY_DRILL_PATCH'; drill: Drill }
   | { type: 'RENAME_DRILL'; name: string }
   | { type: 'DELETE_DRILL'; id: ID }
   | { type: 'SET_DRILL_LIST'; drills: DrillMeta[] }

@@ -102,19 +102,40 @@ function toActor(player: Player, duration: number): Actor {
   };
 }
 
-function toSegment(path: SkatePath, duration: number): MovementSegment {
-  return {
-    id: path.id,
-    phaseId: MIGRATED_PHASE_ID,
-    startAtSeconds: path.startAtSeconds ?? 0,
-    // A v2 route had no authored duration; it took as long as the drill did.
-    durationSeconds: Math.max(0.001, duration - (path.startAtSeconds ?? 0)),
-    points: path.points.map(point => ({ ...point })),
-    curve: path.shape ?? 'spline',
-    movement:
-      path.mode === 'backward' ? 'backward' : path.mode === 'glide' ? 'glide' : 'forward',
-    finish: path.finish,
-  };
+function toSegments(path: SkatePath, duration: number): MovementSegment[] {
+  if (path.legs && path.legs.length > 0) {
+    return path.legs
+      .filter(leg => leg.points && leg.points.length >= 2)
+      .map((leg, index, legs) => {
+        const startAtSeconds = index === 0 ? (leg.startAtSeconds ?? path.startAtSeconds ?? 0) : leg.startAtSeconds;
+        const nextStart = legs[index + 1]?.startAtSeconds ?? duration;
+        return {
+          id: index === 0 ? path.id : `${path.id}-leg-${index}`,
+          phaseId: MIGRATED_PHASE_ID,
+          startAtSeconds,
+          durationSeconds: Math.max(0.001, nextStart - startAtSeconds),
+          points: leg.points.map(point => ({ ...point })),
+          curve: path.shape ?? 'spline',
+          movement: leg.mode === 'backward' ? 'backward' : leg.mode === 'glide' ? 'glide' : 'forward',
+          finish: leg.finish ?? path.finish,
+        };
+      });
+  }
+
+  return [
+    {
+      id: path.id,
+      phaseId: MIGRATED_PHASE_ID,
+      startAtSeconds: path.startAtSeconds ?? 0,
+      // A v2 route had no authored duration; it took as long as the drill did.
+      durationSeconds: Math.max(0.001, duration - (path.startAtSeconds ?? 0)),
+      points: path.points.map(point => ({ ...point })),
+      curve: path.shape ?? 'spline',
+      movement:
+        path.mode === 'backward' ? 'backward' : path.mode === 'glide' ? 'glide' : 'forward',
+      finish: path.finish,
+    },
+  ];
 }
 
 function seconds(fraction: number | undefined, duration: number, fallback: number): number {
@@ -261,15 +282,15 @@ export function migrateV2ToV3(input: Drill | DrillDocumentV3): DrillDocumentV3 {
     finishPolicy,
   };
 
-  // One route per player becomes one track with one segment. The point of v3
-  // is that a second segment can now be added; the migration does not add one.
+  // Preserve multi-leg routes as separate MovementSegments so V2 -> V3 -> V2
+  // round-trips and live intelligence analysis keep pauses and leg modes intact.
   const trackByActor = new Map<string, ActorTrack>();
   for (const path of drill.skatePaths) {
     if (!path.points || path.points.length < 2) continue;
     const existing = trackByActor.get(path.ownerId);
-    const segment = toSegment(path, duration);
-    if (existing) existing.segments.push(segment);
-    else trackByActor.set(path.ownerId, { actorId: path.ownerId, segments: [segment] });
+    const segments = toSegments(path, duration);
+    if (existing) existing.segments.push(...segments);
+    else trackByActor.set(path.ownerId, { actorId: path.ownerId, segments });
   }
 
   // The single linear event chain becomes exactly one puck track. A drill with
@@ -286,12 +307,20 @@ export function migrateV2ToV3(input: Drill | DrillDocumentV3): DrillDocumentV3 {
   const skaters = countSkaters(actors);
   const goalies = actors.filter(actor => actor.kind === 'goalie').length;
 
+  const rawCues = drill.settings?.coaching?.cues?.trim() ?? '';
+  const coachingPoints = rawCues
+    ? rawCues
+        .split(/(?:\r?\n|·|\u2022|;)+/)
+        .map(item => item.trim())
+        .filter(Boolean)
+    : [];
+
   return {
     schemaVersion: DRILL_SCHEMA_VERSION_3,
     id: drill.id,
     metadata: {
       title: drill.name,
-      summary: '',
+      summary: drill.settings?.coaching?.objective?.trim() ?? '',
       categories: [],
       tags: [],
       ageBands: [],
@@ -302,7 +331,7 @@ export function migrateV2ToV3(input: Drill | DrillDocumentV3): DrillDocumentV3 {
       goalieCount: goalies,
       equipmentSummary: [],
       setupNotes: [],
-      coachingPoints: [],
+      coachingPoints,
       progressions: [],
       variations: [],
     },

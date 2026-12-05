@@ -117,58 +117,129 @@ function puckFromStableState(
   };
 }
 
+interface LoosePuckSample {
+  time: number;
+  position: Point;
+  velocity: Point;
+}
+
+interface LoosePuckTrack {
+  samples: LoosePuckSample[];
+  collected?: { time: number; carrierId: ID };
+}
+
+const loosePuckTracks = new WeakMap<CompiledDrill, Map<string, LoosePuckTrack>>();
+
+function looseTrackKey(state: Extract<StablePuckState, { mode: 'loose' }>): string {
+  return `${state.sinceSeconds.toFixed(4)}|${state.pickupAvailableAt.toFixed(4)}|${state.position.x.toFixed(2)},${state.position.y.toFixed(2)}|${state.velocity.x.toFixed(2)},${state.velocity.y.toFixed(2)}|${state.excludedCollectorId ?? ''}`;
+}
+
 /**
  * Advance a loose puck through fixed steps and grant control only when a
- * skater's blade actually enters the pickup radius. A short post-release
- * lockout prevents the passer or missed receiver from instantly snapping the
- * puck back onto their stick.
+ * skater's blade actually enters the pickup radius. Results are cached
+ * incrementally per CompiledDrill so repeated sampling (40Hz turn integration,
+ * 60fps playback, and intelligence timeline sweeps) stays O(T) instead of O(T^2).
  */
 function advanceStableState(
   compiled: CompiledDrill,
   state: StablePuckState,
-  targetSeconds: number
+  targetSeconds: number,
+  allowAutoRecovery = true
 ): StablePuckState {
-  if (
-    state.mode !== 'loose' ||
-    compiled.config.recovery !== 'nearest-teammate' ||
-    targetSeconds <= state.sinceSeconds
-  ) {
+  if (state.mode !== 'loose' || targetSeconds <= state.sinceSeconds) {
     return state;
   }
 
-  let position = { ...state.position };
-  let velocity = { ...state.velocity };
-  let time = state.sinceSeconds;
+  if (!allowAutoRecovery || compiled.config.recovery !== 'nearest-teammate') {
+    const motion = solveLoosePuck(
+      state.position,
+      state.velocity,
+      Math.max(0, targetSeconds - state.sinceSeconds),
+      compiled.config
+    );
+    return {
+      ...state,
+      position: motion.position,
+      velocity: motion.velocity,
+      sinceSeconds: targetSeconds,
+    };
+  }
+
+  let trackMap = loosePuckTracks.get(compiled);
+  if (!trackMap) {
+    trackMap = new Map();
+    loosePuckTracks.set(compiled, trackMap);
+  }
+  const key = looseTrackKey(state);
+  let track = trackMap.get(key);
+  if (!track) {
+    track = {
+      samples: [{ time: state.sinceSeconds, position: { ...state.position }, velocity: { ...state.velocity } }],
+    };
+    trackMap.set(key, track);
+  }
+
   const collectionStep = 1 / 30;
-  const skaterIds = compiled.source.players
-    .filter(player => player.role !== 'G')
-    .map(player => player.id);
+  const last = track.samples[track.samples.length - 1];
 
-  while (time < targetSeconds - 0.000001) {
-    const dt = Math.min(collectionStep, targetSeconds - time);
-    const motion = solveLoosePuck(position, velocity, dt, compiled.config);
-    position = motion.position;
-    velocity = motion.velocity;
-    time += dt;
+  if (!track.collected && last.time < targetSeconds - 0.000001) {
+    const skaterIds = compiled.source.players
+      .filter(player => player.role !== 'G')
+      .map(player => player.id);
+    const eligibleIds = state.excludedCollectorId
+      ? skaterIds.filter(id => id !== state.excludedCollectorId)
+      : skaterIds;
 
-    if (time + 0.000001 < state.pickupAvailableAt) continue;
-    const frames: Record<ID, PlaybackPlayerFrame> = {};
-    for (const id of skaterIds) {
-      const frame = playerFrameAt(compiled, id, time);
-      if (frame) frames[id] = frame;
-    }
-    const eligibleIds = skaterIds.filter(id => id !== state.excludedCollectorId);
-    const pursuerId = chooseNearestPursuer(frames, eligibleIds, position);
-    const pursuer = pursuerId ? frames[pursuerId] : null;
-    if (pursuer && canCollectPuck(pursuer, position, compiled.config.pickupRadius)) {
-      return { mode: 'possessed', carrierId: pursuer.id, result: 'caught' };
+    let position = last.position;
+    let velocity = last.velocity;
+    let time = last.time;
+
+    while (time < targetSeconds - 0.000001) {
+      const dt = collectionStep;
+      const motion = solveLoosePuck(position, velocity, dt, compiled.config);
+      position = motion.position;
+      velocity = motion.velocity;
+      time += dt;
+      track.samples.push({ time, position, velocity });
+
+      if (time + 0.000001 < state.pickupAvailableAt) continue;
+      const frames: Record<ID, PlaybackPlayerFrame> = {};
+      for (const id of eligibleIds) {
+        const frame = playerFrameAt(compiled, id, time);
+        if (frame) frames[id] = frame;
+      }
+      const pursuerId = chooseNearestPursuer(frames, eligibleIds, position);
+      const pursuer = pursuerId ? frames[pursuerId] : null;
+      if (pursuer && canCollectPuck(pursuer, position, compiled.config.pickupRadius)) {
+        track.collected = { time, carrierId: pursuer.id };
+        break;
+      }
     }
   }
 
+  if (track.collected && track.collected.time <= targetSeconds + 0.000001) {
+    return { mode: 'possessed', carrierId: track.collected.carrierId, result: 'caught' };
+  }
+
+  // Locate the latest cached sample at or before targetSeconds and step the short remainder.
+  const samples = track.samples;
+  let lo = 0;
+  let hi = samples.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (samples[mid].time <= targetSeconds + 0.000001) lo = mid;
+    else hi = mid - 1;
+  }
+  const base = samples[lo];
+  const rem = Math.max(0, targetSeconds - base.time);
+  const finalMotion = rem > 0.000001
+    ? solveLoosePuck(base.position, base.velocity, rem, compiled.config)
+    : { position: base.position, velocity: base.velocity };
+
   return {
     ...state,
-    position,
-    velocity,
+    position: finalMotion.position,
+    velocity: finalMotion.velocity,
     sinceSeconds: targetSeconds,
   };
 }
@@ -299,7 +370,9 @@ function samplePuck(compiled: CompiledDrill, timeSeconds: number): PuckResolutio
       continue;
     }
 
-    state = advanceStableState(compiled, state, event.departureSeconds);
+    // Don't let automatic loose-puck recovery steal a puck right before an
+    // explicitly authored pickup event is scheduled to collect it.
+    state = advanceStableState(compiled, state, event.departureSeconds, event.source.type !== 'pickup');
 
     if (event.source.type === 'pickup') {
       if (state.mode !== 'loose') {

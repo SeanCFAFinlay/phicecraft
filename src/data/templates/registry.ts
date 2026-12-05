@@ -25,8 +25,10 @@ import { TOP_TEN_TEMPLATES } from './topTen';
 import { SYSTEM_TEMPLATES } from './systems';
 import { CYCLE_TEMPLATES } from './cycle';
 import { FUNDAMENTAL_TEMPLATES } from './fundamentals';
+import { PRO_DRILL_TEMPLATES } from './proDrills';
 
 export const DRILL_TEMPLATES: DrillTemplate[] = [
+  ...PRO_DRILL_TEMPLATES,
   ...TOP_TEN_TEMPLATES,
   ...PLAY_TEMPLATES,
   ...PASSING_TEMPLATES,

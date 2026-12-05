@@ -133,7 +133,7 @@ export function createDefaultPlayers(): Player[] {
 /**
  * Create a new empty drill
  */
-export function createNewDrill(name: string = 'Neutral Zone Entry'): Drill {
+export function createNewDrill(name: string = 'Untitled drill'): Drill {
   const now = Date.now();
 
   return {

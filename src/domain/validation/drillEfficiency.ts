@@ -17,11 +17,9 @@
 // ============================================================================
 
 import { FT } from '@/core/constants';
-import type { Point } from '@/core/types';
-import { projectToV2 } from '@/domain/v3/projectToV2';
+import type { Drill, Point } from '@/core/types';
 import { isGoalie, isOnIce, isSkater, type DrillCategory, type DrillDocumentV3, type RinkArea } from '@/domain/v3/types';
-import { compileDrill } from '@/sim/compileDrill';
-import { sampleRawFrame } from '@/sim/sampleFrame';
+import { getAnalysisTimeline, type AnalysisTimeline } from './analysisTimeline';
 
 export type EfficiencyGrade = 'A' | 'B' | 'C' | 'D';
 
@@ -85,7 +83,10 @@ function clamp01(value: number): number {
   return Math.max(0, Math.min(1, value));
 }
 
-export function analyzeDrillEfficiency(drill: DrillDocumentV3, options: { roster?: number } = {}): DrillEfficiency {
+export function analyzeDrillEfficiency(
+  drill: DrillDocumentV3,
+  options: { roster?: number; timeline?: AnalysisTimeline | null; v2Drill?: Drill } = {}
+): DrillEfficiency {
   const roster = Math.max(1, options.roster ?? DEFAULT_ROSTER);
   const skaters = drill.actors.filter(actor => isSkater(actor) && isOnIce(actor));
   const goalies = drill.actors.filter(isGoalie).length;
@@ -105,19 +106,24 @@ export function analyzeDrillEfficiency(drill: DrillDocumentV3, options: { roster
   };
   const moved = new Set<string>();
   let shotsPerRep = 0;
-  try {
-    const compiled = compileDrill(projectToV2(drill).drill);
+  const timeline = options.timeline !== undefined ? options.timeline : getAnalysisTimeline(drill, options.v2Drill);
+  if (timeline) {
+    const { compiled, times, frames, finalFrame } = timeline;
     repSeconds = Math.max(1, compiled.durationSeconds);
+    const executions = new Map(finalFrame.eventExecutions.map(e => [e.eventId, e]));
     for (const event of compiled.events) {
+      const exec = executions.get(event.source.id);
+      if (exec?.status === 'blocked') continue;
       touch(event.source.fromPlayerId, event.source.type === 'pickup' ? event.arrivalSeconds : event.departureSeconds);
-      if (event.source.type === 'pass') touch(event.source.toPlayerId, event.arrivalSeconds);
+      if (event.source.type === 'pass' && exec?.outcome !== 'missed') touch(event.source.toPlayerId, event.arrivalSeconds);
       if (event.source.type === 'shot') shotsPerRep++;
     }
     let movingSamples = 0;
     let samples = 0;
     let previous: Record<string, Point> = {};
-    for (let t = 0; t <= compiled.durationSeconds + 1e-9; t += STEP_SECONDS) {
-      const frame = sampleRawFrame(compiled, t);
+    for (let idx = 0; idx < frames.length; idx++) {
+      const t = times[idx];
+      const frame = frames[idx];
       const now: Record<string, Point> = {};
       for (const skater of skaters) {
         const position = frame.players[skater.id]?.position;
@@ -135,8 +141,6 @@ export function analyzeDrillEfficiency(drill: DrillDocumentV3, options: { roster
       previous = now;
     }
     movingShare = samples > 0 ? movingSamples / samples : 0;
-  } catch {
-    // A drill the engine cannot compile is measured from its metadata alone.
   }
 
   const skatersPerRep = Math.max(1, skaters.length || drill.metadata.skaterCount.max);

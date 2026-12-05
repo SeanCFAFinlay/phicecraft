@@ -1,6 +1,6 @@
 import type { Drill, ID } from '@/core/types';
 import { compileDrill } from '@/sim/compileDrill';
-import { sampleFrame } from '@/sim/sampleFrame';
+import { sampleRawFrame } from '@/sim/sampleFrame';
 
 export interface MechanicsIssue {
   severity: 'error' | 'warning';
@@ -37,7 +37,7 @@ export function validateDrillMechanics(drill: Drill): MechanicsIssue[] {
       });
     }
   }
-  const finalFrame = sampleFrame(compiled, compiled.durationSeconds);
+  const finalFrame = sampleRawFrame(compiled, compiled.durationSeconds);
   for (const execution of finalFrame.eventExecutions) {
     if (execution.status === 'blocked') {
       issues.push({

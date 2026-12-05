@@ -18,11 +18,9 @@ import type {
   SkaterActor,
 } from '@/domain/v3/types';
 import { isSkater, isGoalie, isOnIce } from '@/domain/v3/types';
-import type { Point } from '@/core/types';
-import { FT, NET_LEFT, NET_RIGHT } from '@/core/constants';
-import { projectToV2 } from '@/domain/v3/projectToV2';
-import { compileDrill } from '@/sim/compileDrill';
-import { sampleRawFrame } from '@/sim/sampleFrame';
+import type { Drill, Point } from '@/core/types';
+import { FT, NET_LEFT, NET_RIGHT, RINK } from '@/core/constants';
+import { getAnalysisTimeline, type AnalysisTimeline } from './analysisTimeline';
 import { validatePositioning } from './positioningIntelligence';
 
 // Documents are stored in board units (FT of them to one foot of real ice).
@@ -156,30 +154,24 @@ type Locator = (actor: Actor, timeSec: number) => Point;
  * is measured. The authored segment is only the fallback for a document the
  * simulator cannot compile.
  */
-function createLocator(drill: DrillDocumentV3): Locator {
+function createLocator(drill: DrillDocumentV3, timeline: AnalysisTimeline | null): Locator {
   const authored: Locator = (actor, timeSec) => {
     const segments = drill.actorTracks.find(t => t.actorId === actor.id)?.segments ?? [];
     return estimateActorPositionAtTime(actor, segments, timeSec).position;
   };
 
-  try {
-    const compiled = compileDrill(projectToV2(drill).drill);
-    const frames = new Map<number, ReturnType<typeof sampleRawFrame>>();
-    return (actor, timeSec) => {
-      const key = Math.round(timeSec * 100);
-      let frame = frames.get(key);
-      if (!frame) {
-        frame = sampleRawFrame(compiled, Math.max(0, Math.min(compiled.durationSeconds, timeSec)));
-        frames.set(key, frame);
-      }
-      const position = frame.players[actor.id]?.position;
-      return position && Number.isFinite(position.x) && Number.isFinite(position.y)
-        ? position
-        : authored(actor, timeSec);
-    };
-  } catch {
-    return authored;
-  }
+  if (!timeline) return authored;
+
+  // Convert unscaled V3 document seconds to pace-scaled simulation seconds.
+  const toSimSeconds = (docSeconds: number) => docSeconds / timeline.paceFactor;
+
+  return (actor, docTimeSec) => {
+    const frame = timeline.frameAt(toSimSeconds(docTimeSec));
+    const position = frame.players[actor.id]?.position;
+    return position && Number.isFinite(position.x) && Number.isFinite(position.y)
+      ? position
+      : authored(actor, docTimeSec);
+  };
 }
 
 /**
@@ -209,13 +201,14 @@ function validatePassTiming(
           proposal: {
             id: `fix-pass-arrival-${pass.id}`,
             label: 'Set Standard Pass Flight Duration',
-            description: `Adjust arrival time to ${Math.max(pass.releaseAt + 0.5, pass.arrivalAt).toFixed(1)}s (+0.8s flight time).`,
+            description: `Adjust arrival time to ${Math.min(drill.presentation.durationSeconds, pass.releaseAt + 0.8).toFixed(1)}s (+0.8s flight time).`,
             apply: (d) => {
               const clone = structuredClone(d);
+              const maxDur = clone.presentation.durationSeconds || 12;
               for (const trk of clone.puckTracks) {
                 for (const act of trk.actions) {
                   if (act.id === pass.id) {
-                    act.arrivalAt = act.releaseAt + 0.8;
+                    act.arrivalAt = Math.min(maxDur, act.releaseAt + 0.8);
                   }
                 }
               }
@@ -240,8 +233,10 @@ function validatePassTiming(
           let bestTimeSec = pass.arrivalAt;
           let minDistance = distToTarget;
 
-          // Sample along receiver route
-          for (let t = pass.releaseAt; t <= pass.arrivalAt + 5; t += 0.25) {
+          // Sample along receiver route within drill duration
+          const maxDocSec = drill.presentation.durationSeconds || 12;
+          const searchEnd = Math.min(maxDocSec, pass.arrivalAt + 5);
+          for (let t = Math.max(0, pass.releaseAt - 2); t <= searchEnd; t += 0.25) {
             const pos = locate(receiver, t);
             const d = distance(pos, pass.target);
             if (d < minDistance) {
@@ -252,8 +247,8 @@ function validatePassTiming(
 
           const mismatchSec = Math.abs(pass.arrivalAt - bestTimeSec);
           const receiverName = (receiver as SkaterActor).number || receiver.label || receiver.id;
-          if (mismatchSec < 0.5 && minDistance > RECEPTION_REACH) {
-            // Not a timing problem: the receiver never gets there at all.
+          if (minDistance > RECEPTION_REACH) {
+            // Not a timing problem: the receiver never gets within reach of the target.
             const reception = locate(receiver, pass.arrivalAt);
             issues.push({
               id: `pass-target-${pass.id}`,
@@ -279,8 +274,7 @@ function validatePassTiming(
                 },
               },
             });
-          }
-          if (mismatchSec >= 0.5) {
+          } else if (mismatchSec >= 0.5) {
             const receiverLabel = (receiver as SkaterActor).number || receiver.label || receiver.id;
             const arrivalDiffStr =
               pass.arrivalAt < bestTimeSec
@@ -302,12 +296,17 @@ function validatePassTiming(
                 description: `Adjust pass release and arrival so puck arrives right as #${receiverLabel} reaches the reception zone.`,
                 apply: (d) => {
                   const clone = structuredClone(d);
+                  const maxDur = clone.presentation.durationSeconds || 12;
                   for (const trk of clone.puckTracks) {
-                    for (const act of trk.actions) {
+                    for (let idx = 0; idx < trk.actions.length; idx++) {
+                      const act = trk.actions[idx];
                       if (act.id === pass.id) {
+                        const prevArrival = idx > 0 ? trk.actions[idx - 1].arrivalAt : 0;
+                        const nextRelease = idx + 1 < trk.actions.length ? trk.actions[idx + 1].releaseAt : maxDur;
                         const flightDuration = Math.max(0.4, act.arrivalAt - act.releaseAt);
-                        act.arrivalAt = bestTimeSec;
-                        act.releaseAt = Math.max(0, bestTimeSec - flightDuration);
+                        const clampedArrival = Math.min(nextRelease, Math.max(prevArrival + 0.4, bestTimeSec));
+                        act.arrivalAt = clampedArrival;
+                        act.releaseAt = Math.max(prevArrival, clampedArrival - flightDuration);
                       }
                     }
                   }
@@ -351,7 +350,7 @@ function validateRolesAndAttendance(
           const newGoalie: Actor = {
             id: `act-goalie-${Date.now()}`,
             kind: 'goalie',
-            team: 'home',
+            team: 'away',
             number: '31',
             label: 'G31',
             position: { x: NET_RIGHT.x - GOALIE_DEPTH, y: NET_RIGHT.y },
@@ -409,6 +408,7 @@ function validateSpatialConflicts(
           title: 'Overlapping Starting Positions',
           message: `${a1.label || a1.id} and ${a2.label || a2.id} are placed at nearly the same starting spot (${feet(d).toFixed(1)} ft apart).`,
           affectedActorIds: [a1.id, a2.id],
+          timestamp: 0,
           proposal: {
             id: `separate-actors-${a1.id}-${a2.id}`,
             label: 'Offset Starting Positions',
@@ -417,7 +417,12 @@ function validateSpatialConflicts(
               const clone = structuredClone(dDoc);
               const target = clone.actors.find(a => a.id === a2.id);
               if (target) {
-                target.position.x += 5 * FT;
+                const offsetX = target.position.x + 5 * FT <= RINK.width - 6 * FT ? 5 * FT : -5 * FT;
+                target.position.x = Math.max(6 * FT, Math.min(RINK.width - 6 * FT, target.position.x + offsetX));
+                const trk = clone.actorTracks.find(t => t.actorId === a2.id);
+                if (trk?.segments[0]?.points[0]) {
+                  trk.segments[0].points[0].x = target.position.x;
+                }
               }
               return clone;
             },
@@ -501,6 +506,7 @@ function validateTacticalLaneAndNetAngles(
     for (const action of track.actions) {
       if (action.type === 'pass') {
         const pass = action as PassAction;
+        if (pass.passType === 'saucer' || pass.passType === 'bank' || pass.passType === 'rim') continue;
         const passer = actorsById.get(pass.fromActorId);
         if (!passer || !isOnIce(passer)) continue;
 
@@ -532,12 +538,16 @@ function validateTacticalLaneAndNetAngles(
       } else if (action.type === 'shot') {
         // Goalie angle bisector coverage
         const shot = action;
+        const shooter = actorsById.get(shot.fromActorId);
+        const shooterTeam = shooter && isOnIce(shooter) ? shooter.team : null;
         const netCenter: Point = shot.targetNet === 'left' ? NET_LEFT : NET_RIGHT;
         const defendingGoalie = goalies
-          .filter(g => distance(g.position, netCenter) <= GOALIE_NET_RANGE)
+          .filter(g => (!shooterTeam || g.team !== shooterTeam) && distance(g.position, netCenter) <= GOALIE_NET_RANGE)
           .sort((g1, g2) => distance(g1.position, netCenter) - distance(g2.position, netCenter))[0];
         if (defendingGoalie) {
-          const distFromBisector = distToSegment(defendingGoalie.position, netCenter, shot.fromPoint);
+          const hasAuthoredRoute = drill.actorTracks.some(t => t.actorId === defendingGoalie.id && t.segments.length > 0);
+          const goaliePos = hasAuthoredRoute ? locate(defendingGoalie, shot.releaseAt) : defendingGoalie.position;
+          const distFromBisector = distToSegment(goaliePos, netCenter, shot.fromPoint);
           if (distFromBisector > GOALIE_OFF_ANGLE) {
             issues.push({
               id: `goalie-angle-${shot.id}-${defendingGoalie.id}`,
@@ -589,18 +599,20 @@ const PUCK_THROUGH_BODY = 1.5 * FT;
  * whose route takes them through a goal. Each problem is reported once, at
  * the first moment it happens.
  */
-function validateTimelineConflicts(drill: DrillDocumentV3, issues: DrillValidationIssue[]): void {
-  let compiled: ReturnType<typeof compileDrill>;
-  try {
-    compiled = compileDrill(projectToV2(drill).drill);
-  } catch {
-    return;
-  }
+function validateTimelineConflicts(
+  drill: DrillDocumentV3,
+  timeline: AnalysisTimeline | null,
+  issues: DrillValidationIssue[]
+): void {
+  if (!timeline) return;
+  const { compiled, times, frames } = timeline;
   const skaters = drill.actors.filter(actor => isSkater(actor) && isOnIce(actor)) as SkaterActor[];
   if (skaters.length === 0 || compiled.durationSeconds <= 0) return;
   const label = (actor: Actor) => actor.label || actor.id;
   const reported = new Set<string>();
   let previous: Record<string, Point> = {};
+  let prevPuck: Point | null = null;
+  let prevPassId: string | null = null;
 
   // The goal frame on each line, padded a little: 6 ft mouth, ~3.3 ft deep behind the line.
   const nets = [
@@ -609,8 +621,9 @@ function validateTimelineConflicts(drill: DrillDocumentV3, issues: DrillValidati
   ];
   const pad = 0.8 * FT;
 
-  for (let t = 0; t <= compiled.durationSeconds + 1e-9; t += TIMELINE_STEP_SECONDS) {
-    const frame = sampleRawFrame(compiled, t);
+  for (let idx = 0; idx < frames.length; idx++) {
+    const t = times[idx];
+    const frame = frames[idx];
     const activePass = compiled.events.find(event =>
       event.source.type === 'pass' && event.departureSeconds < t && t < event.arrivalSeconds - TIMELINE_STEP_SECONDS);
     const puckInFlight = frame.puck && frame.puck.state === 'in_flight' && activePass ? { x: frame.puck.x, y: frame.puck.y } : null;
@@ -651,9 +664,13 @@ function validateTimelineConflicts(drill: DrillDocumentV3, issues: DrillValidati
         }
       }
       // A pass in flight that runs through a player the drill did not send it to.
+      // Check swept segment from previous puck position to prevent fast-pass tunneling.
       if (puckInFlight && activePass && a.id !== activePass.source.fromPlayerId && a.id !== passReceiver) {
         const key = `through-${activePass.source.id}-${a.id}`;
-        const gap = distance(pa, puckInFlight);
+        const gap =
+          prevPuck && prevPassId === activePass.source.id
+            ? distToSegment(pa, prevPuck, puckInFlight)
+            : distance(pa, puckInFlight);
         if (!reported.has(key) && gap < PUCK_THROUGH_BODY) {
           reported.add(key);
           const passer = drill.actors.find(actor => actor.id === activePass.source.fromPlayerId);
@@ -688,6 +705,8 @@ function validateTimelineConflicts(drill: DrillDocumentV3, issues: DrillValidati
       }
     }
     previous = now;
+    prevPuck = puckInFlight;
+    prevPassId = puckInFlight && activePass ? activePass.source.id : null;
   }
 }
 
@@ -744,22 +763,72 @@ function validatePassLengths(drill: DrillDocumentV3, issues: DrillValidationIssu
 
 const AGE_NAMES: Record<AgeBand, string> = { u7: 'U7', u9: 'U9', u11: 'U11', u13: 'U13', u15: 'U15', u18: 'U18', adult: 'adult' };
 
+function validateExecutionIssues(timeline: AnalysisTimeline | null, issues: DrillValidationIssue[]): void {
+  if (!timeline) return;
+  const { compiled, finalFrame } = timeline;
+  const seenActions = new Set(issues.flatMap(issue => issue.affectedActionIds ?? []));
+
+  for (const execution of finalFrame.eventExecutions) {
+    if (execution.status === 'blocked') {
+      const ev = compiled.events.find(item => item.source.id === execution.eventId);
+      issues.push({
+        id: `exec-blocked-${execution.eventId}`,
+        kind: 'duration_mismatch',
+        severity: 'error',
+        title: `Action ${execution.index + 1} Cannot Execute`,
+        message: execution.reason ?? `Puck action ${execution.index + 1} cannot execute because possession does not match.`,
+        affectedActorIds: ev ? [ev.source.fromPlayerId] : undefined,
+        affectedActionIds: [execution.eventId],
+        timestamp: ev?.departureSeconds,
+      });
+    } else if (execution.outcome === 'missed' && !seenActions.has(execution.eventId)) {
+      const ev = compiled.events.find(item => item.source.id === execution.eventId);
+      issues.push({
+        id: `exec-missed-${execution.eventId}`,
+        kind: 'duration_mismatch',
+        severity: 'warning',
+        title: `Action ${execution.index + 1} Missed`,
+        message: execution.reason ?? `Puck action ${execution.index + 1} ends without possession.`,
+        affectedActorIds: ev ? [ev.source.fromPlayerId] : undefined,
+        affectedActionIds: [execution.eventId],
+        timestamp: ev?.arrivalSeconds,
+      });
+    }
+  }
+}
+
+const SEVERITY_RANK: Record<ValidationIssueSeverity, number> = {
+  error: 0,
+  warning: 1,
+  suggestion: 2,
+};
+
 export function validateDrillIntelligence(
   drill: DrillDocumentV3,
-  context?: TeamSessionContext
+  context?: TeamSessionContext,
+  existingV2?: Drill
 ): DrillValidationReport {
   const issues: DrillValidationIssue[] = [];
 
-  const locate = createLocator(drill);
+  // Compile and walk the timeline ONCE across all intelligence checks.
+  const timeline = getAnalysisTimeline(drill, existingV2);
+  const locate = createLocator(drill, timeline);
 
   validatePassTiming(drill, locate, issues);
   validateRolesAndAttendance(drill, context, issues);
   validateSpatialConflicts(drill, issues);
-  validateTimelineConflicts(drill, issues);
+  validateTimelineConflicts(drill, timeline, issues);
   validatePassLengths(drill, issues);
   validateEquipmentSufficiency(drill, context, issues);
   validateTacticalLaneAndNetAngles(drill, locate, issues);
-  validatePositioning(drill, issues);
+  validatePositioning(drill, issues, timeline);
+  validateExecutionIssues(timeline, issues);
+
+  issues.sort(
+    (a, b) =>
+      SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity] ||
+      (a.timestamp ?? Infinity) - (b.timestamp ?? Infinity)
+  );
 
   const errorCount = issues.filter(i => i.severity === 'error').length;
   const warningCount = issues.filter(i => i.severity === 'warning').length;

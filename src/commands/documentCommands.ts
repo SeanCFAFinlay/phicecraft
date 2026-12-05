@@ -143,12 +143,12 @@ export function createDocumentCommands(host: CommandHost): DocumentCommands {
     async newDrill() {
       if (!(await host.confirm(CONFIRMATIONS.newDrill))) return cancelled();
 
+      const drill = createNewDrill();
       dispatch({ type: 'STOP_PLAYBACK' });
-      dispatch({ type: 'NEW_DRILL' });
+      dispatch({ type: 'NEW_DRILL', drill });
       dispatch({ type: 'CLOSE_MENU' });
       coordinator.reset();
 
-      const drill = getState().drill;
       const saved = await coordinator.save(drill);
       if (!saved.ok) return reportFailure('New drill could not be saved', saved.error);
 
@@ -337,8 +337,9 @@ export function createDocumentCommands(host: CommandHost): DocumentCommands {
       const trimmed = name.trim();
       if (!trimmed) return rejected('A play needs a name.');
 
+      const renamed = { ...getState().drill, name: trimmed, updatedAt: Date.now() };
       dispatch({ type: 'RENAME_DRILL', name: trimmed });
-      const saved = await coordinator.save(getState().drill);
+      const saved = await coordinator.save(renamed);
       if (!saved.ok) return reportFailure('The new name could not be saved', saved.error);
 
       await refreshDrillList();

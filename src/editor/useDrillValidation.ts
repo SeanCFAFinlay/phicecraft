@@ -13,7 +13,7 @@ import { useMemo } from 'react';
 import type { Drill, ID } from '@/core/types';
 import { validateDrillMechanics, type MechanicsIssue } from '@/engine/drillValidation';
 import { compileDrill } from '@/sim/compileDrill';
-import { sampleFrame } from '@/sim/sampleFrame';
+import { sampleRawFrame } from '@/sim/sampleFrame';
 import { useAppState } from '@/hooks/useAppState';
 
 interface RevisionCache<T> {
@@ -59,7 +59,7 @@ export function useEventOutcomes(): Map<ID, string> {
     () =>
       readCache(outcomeCache, documentRevision, drill, () => {
         const compiled = compileDrill(drill);
-        const final = sampleFrame(compiled, compiled.durationSeconds);
+        const final = sampleRawFrame(compiled, compiled.durationSeconds);
         const outcomes = new Map<ID, string>();
         for (const execution of final.eventExecutions) {
           if (execution.outcome) outcomes.set(execution.eventId, execution.outcome);

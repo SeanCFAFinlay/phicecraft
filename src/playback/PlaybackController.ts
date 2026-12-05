@@ -15,6 +15,7 @@ export interface PlaybackControllerEvents {
 export class PlaybackController {
   private rafHandle: number | null = null;
   private startedAt: number | null = null;
+  private lastDrivenProgress = -1;
   private speed = 1;
   private running = false;
 
@@ -33,6 +34,7 @@ export class PlaybackController {
     this.speed = speed > 0 ? speed : 1;
     this.running = true;
     this.startedAt = null;
+    this.lastDrivenProgress = this.store.getFrame().progress;
     this.store.setPlaying(true);
     this.rafHandle = requestAnimationFrame(this.step);
   }
@@ -43,10 +45,8 @@ export class PlaybackController {
       return;
     }
     // Re-seed the clock so a mid-play speed change does not jump the playhead.
-    const progress = this.store.getFrame().progress;
     this.speed = speed > 0 ? speed : 1;
     this.startedAt = null;
-    void progress;
   }
 
   stop(): void {
@@ -56,6 +56,7 @@ export class PlaybackController {
     }
     this.running = false;
     this.startedAt = null;
+    this.lastDrivenProgress = -1;
     this.store.setPlaying(false);
   }
 
@@ -67,14 +68,16 @@ export class PlaybackController {
     const total = duration / this.speed;
 
     // Seed from wherever the playhead already is, so pressing play after
-    // scrubbing resumes instead of jumping back to zero.
-    if (this.startedAt === null) {
+    // scrubbing resumes instead of jumping back to zero — and if the user
+    // scrubs or jumps steps mid-play, re-seed cleanly instead of snapping back.
+    if (this.startedAt === null || Math.abs(frame.progress - this.lastDrivenProgress) > 1e-6) {
       this.startedAt = timestamp - frame.progress * total * 1000;
     }
 
     const elapsed = (timestamp - this.startedAt) / 1000;
     const progress = Math.min(elapsed / total, 1);
 
+    this.lastDrivenProgress = progress;
     this.store.seek(progress);
 
     if (progress >= 1) {

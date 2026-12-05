@@ -201,7 +201,7 @@ function compileLegs(
       offset,
       mode: leg.mode ?? 'skate',
       finish: leg.finish ?? path.finish,
-      requested: index === 0 ? leg.startAtSeconds ?? path.startAtSeconds ?? 0 : leg.startAtSeconds,
+      requested: (index === 0 ? leg.startAtSeconds ?? path.startAtSeconds ?? 0 : leg.startAtSeconds) * (config.timeScale ?? 1),
     });
     offset += totalLength;
     cursor = expanded[expanded.length - 1];
@@ -256,12 +256,15 @@ export function compileRoute(
   const nominalTotal = nominalDistance({ turnWarp: warp }, polyline.totalLength);
   const motion = motionFor(nominalTotal, path?.mode ?? 'skate', path?.finish, config);
 
+  const startAtSeconds = (path?.startAtSeconds ?? 0) * (config.timeScale ?? 1);
+
   return {
     ownerId: player.id,
     source: path,
     ...polyline,
     ...(warp ? { turnWarp: warp } : {}),
-    durationSeconds: motion.duration + (path?.startAtSeconds ?? 0),
+    startAtSeconds,
+    durationSeconds: motion.duration + startAtSeconds,
     motion,
     warnings: validateRoute(authoredPoints),
   };
@@ -283,7 +286,8 @@ export interface RouteMotionSample {
 export function sampleRouteMotion(route: CompiledRoute, timeSeconds: number): RouteMotionSample {
   const legs = route.legs;
   if (!legs || legs.length === 0) {
-    const motion = sampleMotionProfile(route.motion, Math.max(0, timeSeconds - (route.source?.startAtSeconds ?? 0)));
+    const startAt = route.startAtSeconds ?? route.source?.startAtSeconds ?? 0;
+    const motion = sampleMotionProfile(route.motion, Math.max(0, timeSeconds - startAt));
     const actual = actualDistance(route, motion.distance);
     return { ...motion, distance: actual.distance, speed: motion.speed * actual.factor, mode: route.source?.mode ?? 'skate' };
   }
@@ -329,10 +333,11 @@ export function timeAtRouteDistance(route: CompiledRoute, requestedDistance: num
   const legs = route.legs;
   const nominal = nominalDistance(route, requestedDistance);
   if (!legs || legs.length === 0) {
-    return (route.source?.startAtSeconds ?? 0) + timeAtProfileDistance(route.motion, nominal);
+    const startAt = route.startAtSeconds ?? route.source?.startAtSeconds ?? 0;
+    return startAt + timeAtProfileDistance(route.motion, nominal);
   }
   let leg = legs[0];
-  for (const candidate of legs) if (requestedDistance >= candidate.distanceOffset) leg = candidate;
+  for (const candidate of legs) if (requestedDistance > candidate.distanceOffset + 1e-6) leg = candidate;
   return leg.startAtSeconds + timeAtProfileDistance(leg.motion, nominal - (leg.nominalOffset ?? leg.distanceOffset));
 }
 

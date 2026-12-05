@@ -45,7 +45,7 @@ import {
 } from '@/domain/v3/types';
 import { projectToV2 } from '@/domain/v3/projectToV2';
 import { compileDrill } from '@/sim/compileDrill';
-import { sampleFrame } from '@/sim/sampleFrame';
+import { sampleRawFrame } from '@/sim/sampleFrame';
 
 export const RINK_LANDMARKS = {
   goalLineLeft: 55,
@@ -371,7 +371,7 @@ function aimPassesInStride(document: DrillDocumentV3, pinned: ReadonlySet<string
   const compiled = compileDrill(projectToV2(document).drill);
   const whereIs = (actorId: string, seconds: number): Point | null => {
     const clamped = Math.max(0, Math.min(compiled.durationSeconds, seconds));
-    const position = sampleFrame(compiled, clamped).players[actorId]?.position;
+    const position = sampleRawFrame(compiled, clamped).players[actorId]?.position;
     return position && Number.isFinite(position.x) && Number.isFinite(position.y)
       ? { x: position.x, y: position.y }
       : null;

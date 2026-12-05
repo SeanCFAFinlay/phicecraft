@@ -2,7 +2,7 @@ import type { Drill, ID, PlaybackPlayerFrame, Point } from '@/core/types';
 import { closestPointOnPolyline } from '@/utils/geometry';
 import { compileDrill } from './compileDrill';
 import { solvePassInterception } from './passSolver';
-import { sampleFrame } from './sampleFrame';
+import { sampleRawFrame } from './sampleFrame';
 import { sampleSkater } from './skaterMotor';
 import { sampleRouteMotion, timeAtRouteDistance } from './routeCompiler';
 
@@ -110,7 +110,7 @@ export function predictPassInterceptions(
 
 export function getAuthoredPuck(drill: Drill, progress: number) {
   const compiled = compileDrill(drill);
-  return sampleFrame(compiled, progress * compiled.durationSeconds).puck;
+  return sampleRawFrame(compiled, progress * compiled.durationSeconds).puck;
 }
 
 /** Useful in tests and tuning tools that need the physical route clock. */
