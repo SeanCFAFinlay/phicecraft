@@ -132,20 +132,20 @@ export const goalieLateralTracking: DrillTemplate = template({
     'Vary between quick one-timers and pump-fake holds.',
   ],
   actors: [
-    skater('s1', 'home', '9', { x: 765, y: 115 }, 'LW'),
-    skater('s2', 'home', '88', { x: 765, y: 310 }, 'RW'),
-    skater('low', 'home', '19', { x: 878, y: 358 }, 'C'),
+    skater('s1', 'home', '9', { x: 705, y: 105 }, 'LW'),
+    skater('s2', 'home', '88', { x: 710, y: 320 }, 'RW'),
+    skater('low', 'home', '19', { x: 882, y: 368 }, 'C'),
     awayGoalieRight,
   ],
   equipment: [
-    gear('g-pucks', 'puck-pile', { x: 735, y: 88 }, { count: 15 }),
+    gear('g-pucks', 'puck-pile', { x: 685, y: 78 }, { count: 15 }),
     gear('g-cone-1', 'cone', { x: 812, y: 145 }),
     gear('g-cone-2', 'cone', { x: 812, y: 280 }),
   ],
   routes: [
-    route('s1', [{ x: 765, y: 115 }, { x: 795, y: 128 }], { durationSeconds: 2.2 }),
-    route('s2', [{ x: 765, y: 310 }, { x: 805, y: 295 }], { startAt: 1.5, durationSeconds: 2.8 }),
-    route('low', [{ x: 878, y: 358 }, { x: 868, y: 332 }], { startAt: 2.0, durationSeconds: 2.4 }),
+    route('s1', [{ x: 705, y: 105 }, { x: 765, y: 112 }, { x: 818, y: 138 }], { durationSeconds: 4.8 }),
+    route('s2', [{ x: 710, y: 320 }, { x: 775, y: 312 }, { x: 822, y: 292 }], { startAt: 0.6, durationSeconds: 3.6 }),
+    route('low', [{ x: 882, y: 368 }, { x: 878, y: 335 }, { x: 868, y: 295 }], { startAt: 1.6, durationSeconds: 3.2 }),
   ],
   puck: {
     from: 's1',
@@ -313,10 +313,10 @@ export const threeVThreeMiniNetGame: DrillTemplate = template({
   routes: [
     route('h1', [{ x: 645, y: 135 }, { x: 690, y: 112 }, { x: 765, y: 120 }], { durationSeconds: 4.5 }),
     route('h2', [{ x: 735, y: 325 }, { x: 790, y: 328 }, { x: 845, y: 295 }], { durationSeconds: 4.8 }),
-    route('h3', [{ x: 830, y: 165 }, { x: 855, y: 185 }], { startAt: 1.2, durationSeconds: 3.4 }),
-    route('a1', [{ x: 635, y: 255 }, { x: 650, y: 250 }], { durationSeconds: 3.5 }),
-    route('a2', [{ x: 645, y: 345 }, { x: 668, y: 348 }], { durationSeconds: 3.8 }),
-    route('a3', [{ x: 855, y: 102 }, { x: 868, y: 118 }], { durationSeconds: 3.5 }),
+    route('h3', [{ x: 830, y: 165 }, { x: 855, y: 185 }, { x: 862, y: 205 }], { startAt: 1.0, durationSeconds: 3.6 }),
+    route('a1', [{ x: 635, y: 255 }, { x: 665, y: 245 }, { x: 705, y: 235 }], { durationSeconds: 4.2 }),
+    route('a2', [{ x: 645, y: 345 }, { x: 705, y: 352 }, { x: 765, y: 348 }], { durationSeconds: 4.5 }),
+    route('a3', [{ x: 855, y: 102 }, { x: 865, y: 132 }, { x: 872, y: 158 }], { durationSeconds: 4.2 }),
   ],
   puck: {
     from: 'h1',

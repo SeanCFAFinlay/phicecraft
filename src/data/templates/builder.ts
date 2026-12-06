@@ -390,6 +390,53 @@ function aimPassesInStride(document: DrillDocumentV3, pinned: ReadonlySet<string
   }
 }
 
+/**
+ * Remove trailing frozen air from a template timeline.
+ *
+ * `template()` defaults unspecified durations to 9s (half-ice) or 12s
+ * (full-ice), which leaves many shorter patterns frozen for 4-7 seconds after
+ * the last skater stops and the last pass or shot lands. Sample the compiled
+ * drill to find the real end of action and tighten the timeline around it.
+ */
+function trimDeadTail(document: DrillDocumentV3): void {
+  const phase = document.phases[0];
+  if (!phase) return;
+  const compiled = compileDrill(projectToV2(document).drill);
+  const currentDuration = compiled.durationSeconds;
+  if (currentDuration <= 4.5) return;
+
+  let lastActive = 0;
+  for (const ev of compiled.events) {
+    lastActive = Math.max(lastActive, ev.arrivalSeconds);
+  }
+  for (const [actorId, route] of compiled.routes) {
+    if (route.totalLength < 10) continue;
+    const start = route.startAtSeconds ?? 0;
+    const end = route.legs?.length
+      ? Math.max(...route.legs.map(leg => leg.startAtSeconds + leg.motion.duration))
+      : start + route.motion.duration;
+    // Only count non-goalie skaters so goalie crease tracking doesn't skew timing.
+    const actor = document.actors.find(a => a.id === actorId);
+    if (actor && actor.kind === 'skater') {
+      lastActive = Math.max(lastActive, Math.min(currentDuration, end));
+    }
+  }
+
+  if (lastActive <= 0) return;
+  const target = Math.max(4, Math.ceil((lastActive + 0.7) * 2) / 2);
+  if (currentDuration - target < 1.0) return;
+
+  phase.durationSeconds = target;
+  document.presentation.durationSeconds = target;
+  for (const track of document.actorTracks) {
+    for (const seg of track.segments) {
+      if (seg.startAtSeconds + seg.durationSeconds > target) {
+        seg.durationSeconds = Math.max(0.5, Number((target - seg.startAtSeconds).toFixed(2)));
+      }
+    }
+  }
+}
+
 export function template(spec: TemplateSpec): DrillTemplate {
   const duration = spec.durationSeconds ?? (spec.rinkArea === 'full' ? 12 : 9);
   const skaters = spec.actors.filter(actor => actor.kind === 'skater').length;
@@ -467,6 +514,7 @@ export function template(spec: TemplateSpec): DrillTemplate {
   };
 
   aimPassesInStride(document, pinned);
+  trimDeadTail(document);
 
   return { id: spec.id, document };
 }

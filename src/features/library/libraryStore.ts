@@ -23,6 +23,7 @@ import type {
   SkillLevel,
 } from '@/domain/v3/types';
 import { TOP_TEN_TEMPLATES } from '@/data/templates/topTen';
+import { PRO_DRILL_TEMPLATES } from '@/data/templates/proDrills';
 
 export type LibrarySort = 'featured' | 'newest' | 'shortest' | 'title';
 
@@ -204,12 +205,16 @@ export function matchesFilters(entry: LibraryEntry, filters: LibraryFilters): bo
  * before elite, less equipment before more, shorter before longer.
  */
 function featuredRank(entry: LibraryEntry): number {
+  // Lead with the beginner-friendly 3v3 mini-net game, followed by the full
+  // Pro Drills pack and the Top Ten scoring pack so coaches immediately see
+  // high-tempo, game-realistic animated hockey drills on the first screen.
+  if (entry.id === 'tpl-pro-3v3-mininet-compete') return 0;
+  const proIndex = PRO_DRILL_TEMPLATES.findIndex(item => item.id === entry.id);
+  if (proIndex >= 0) return 10 + proIndex;
   const topTenIndex = TOP_TEN_TEMPLATES.findIndex(item => item.id === entry.id);
+  if (topTenIndex >= 0) return 20 + topTenIndex;
   const skill = { beginner: 0, developing: 1, advanced: 2, elite: 3 }[entry.skillLevel];
-  // Keep the easiest existing drills first for a brand-new coach, then show
-  // the curated pack in its authored order before the remaining catalogue.
-  if (topTenIndex >= 0) return 50 + topTenIndex;
-  return skill * 100 + Math.min(entry.equipmentCount, 9) * 10 + Math.min(entry.durationMinutes, 9);
+  return 100 + skill * 100 + Math.min(entry.equipmentCount, 9) * 10 + Math.min(entry.durationMinutes, 9);
 }
 
 export function sortEntries(entries: LibraryEntry[], sort: LibrarySort): LibraryEntry[] {

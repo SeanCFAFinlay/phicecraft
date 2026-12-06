@@ -390,6 +390,12 @@ const pp5v3Triangle = template({
     route('k1', [{ x: 760, y: 215 }, { x: 738, y: 262 }], { startAt: 0.6, durationSeconds: 1 }),
     // ...and has to slide all the way back across on the D-to-D.
     route('k1', [{ x: 738, y: 262 }, { x: 728, y: 180 }], { startAt: 1.8, durationSeconds: 1.2 }),
+    route('k2', [{ x: 860, y: 268 }, { x: 872, y: 245 }], { startAt: 1.6, durationSeconds: 1.4 }),
+    route('k3', [{ x: 858, y: 165 }, { x: 852, y: 190 }], { startAt: 2.0, durationSeconds: 1.4 }),
+    // Point players walk the blue line to open the seam.
+    route('p2', [{ x: 655, y: 305 }, { x: 675, y: 278 }], { startAt: 0.6, durationSeconds: 1.4 }),
+    route('p1', [{ x: 655, y: 120 }, { x: 685, y: 138 }], { startAt: 1.6, durationSeconds: 1.4 }),
+    route('hw', [{ x: 770, y: 352 }, { x: 795, y: 335 }], { startAt: 0.8, durationSeconds: 1.4 }),
     // The goal-line forward goes to the net.
     route('gl', [{ x: 910, y: 330 }, { x: 900, y: 272 }, { x: 893, y: 240 }], { startAt: 2, durationSeconds: 1.2 }),
     // The weak-side forward steps into the low slot.

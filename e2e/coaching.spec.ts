@@ -106,7 +106,7 @@ test('quick commands place special teams, a chosen faceoff and a playable dump-i
   await applyQuick(builder, /Zone faceoff/);
   await expect.poll(async () => (await storedDrill(page)).initialPuck).toEqual({ x: 155, y: 102.5 });
   await page.reload();
-  await expect(page.getByRole('button', { name: 'Puck loose', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Puck loose/ })).toBeVisible();
   builder = await openBuilder();
   await applyQuick(builder, /Dump-in/);
   await expect.poll(async () => (await storedDrill(page)).events[0]?.type).toBe('dump');

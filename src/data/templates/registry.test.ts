@@ -136,6 +136,29 @@ describe('every template', () => {
         // must not have a shot bolted onto it.
         if (policy === 'finish-with-shot') expect(hasShot).toBe(true);
       });
+
+      it('has active skater movement and no long dead-air tail', () => {
+        const { drill } = projectToV2(item.document);
+        const compiled = compileDrill(drill);
+        const movingRoutes = drill.skatePaths.filter(path => path.points.length >= 2);
+        expect(movingRoutes.length, 'every template must have moving skaters').toBeGreaterThan(0);
+
+        let lastActive = 0;
+        for (const ev of compiled.events) {
+          lastActive = Math.max(lastActive, ev.arrivalSeconds);
+        }
+        for (const [id, r] of compiled.routes) {
+          if (r.totalLength < 10) continue;
+          const player = compiled.players.get(id);
+          if (!player || player.role === 'G') continue;
+          const end = r.legs?.length
+            ? Math.max(...r.legs.map(leg => leg.startAtSeconds + leg.motion.duration))
+            : (r.startAtSeconds ?? 0) + r.motion.duration;
+          lastActive = Math.max(lastActive, Math.min(compiled.durationSeconds, end));
+        }
+        const deadTail = Math.max(0, compiled.durationSeconds - lastActive);
+        expect(deadTail, `dead tail ${deadTail.toFixed(1)}s`).toBeLessThanOrEqual(2.2);
+      });
     });
   }
 });

@@ -262,18 +262,19 @@ const netFrontBoxOut = template({
   variations: ['Two forwards against one defender to teach who the defender picks up.'],
   actors: [
     skater('w', 'home', '17', { x: 760, y: 372 }, 'RW'),
-    skater('pt', 'home', '4', { x: 660, y: 262 }, 'D'),
-    skater('f', 'home', '9', { x: 838, y: 245 }, 'F'),
-    skater('x', 'away', '5', { x: 885, y: 210 }, 'D'),
+    skater('pt', 'home', '4', { x: 660, y: 288 }, 'D'),
+    skater('f', 'home', '9', { x: 825, y: 255 }, 'F'),
+    skater('x', 'away', '5', { x: 875, y: 192 }, 'D'),
     rightGoalie,
   ],
   routes: [
+    route('w', [{ x: 760, y: 372 }, { x: 815, y: 358 }, { x: 855, y: 325 }], { startAt: 0.6, durationSeconds: 2.2 }),
     // The forward fights through to the top of the crease.
-    route('f', [{ x: 838, y: 245 }, { x: 862, y: 236 }, { x: 878, y: 230 }], { startAt: 0.4, durationSeconds: 1.6 }),
+    route('f', [{ x: 825, y: 255 }, { x: 855, y: 242 }, { x: 878, y: 230 }], { startAt: 0.4, durationSeconds: 1.8 }),
     // The defender holds inside position, between the forward and the net.
-    route('x', [{ x: 885, y: 210 }, { x: 893, y: 222 }], { startAt: 0.6, durationSeconds: 1.2 }),
+    route('x', [{ x: 875, y: 192 }, { x: 886, y: 212 }, { x: 893, y: 222 }], { startAt: 0.5, durationSeconds: 1.5 }),
     // The point walks the line toward the middle for a lane.
-    route('pt', [{ x: 660, y: 262 }, { x: 668, y: 228 }], { startAt: 1.1, durationSeconds: 1 }),
+    route('pt', [{ x: 660, y: 288 }, { x: 668, y: 222 }], { startAt: 0.9, durationSeconds: 1.4 }),
   ],
   puck: {
     from: 'w',

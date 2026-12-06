@@ -103,11 +103,21 @@ export const cornerHalfWall2v1: DrillTemplate = template({
     { kind: 'goalie' as const, id: 'gk', team: 'away' as const, number: '35', position: { x: 80, y: L.centreY } },
   ],
   routes: [
+    route('a1', [
+      { x: 190, y: 330 },
+      { x: 225, y: 355 },
+      { x: 255, y: 325 },
+    ]),
     route('a2', [
       { x: 260, y: 250 },
-      { x: 200, y: 200 },
-      { x: 140, y: 190 },
+      { x: 205, y: 205 },
+      { x: 145, y: 192 },
     ]),
+    route('x1', [
+      { x: 130, y: 275 },
+      { x: 165, y: 305 },
+      { x: 195, y: 315 },
+    ], { startAt: 0.3 }),
   ],
   puck: {
     from: 'a1',
@@ -158,6 +168,11 @@ export const crossIce2v1: DrillTemplate = template({
       { x: 310, y: 220 },
       { x: 270, y: 120 },
     ]),
+    route('cd', [
+      { x: 240, y: 230 },
+      { x: 225, y: 165 },
+      { x: 220, y: 110 },
+    ], { movement: 'backward', startAt: 0.4 }),
   ],
   puck: {
     from: 'c1',
@@ -190,14 +205,37 @@ export const picketFences: DrillTemplate = template({
   progressions: ['Narrow the lane.', 'Make it 3v3.'],
   variations: ['Two-touch limit.'],
   actors: [
-    skater('pf1', 'home', '10', { x: 180, y: 170 }),
-    skater('pf2', 'home', '21', { x: 300, y: 200 }),
-    skater('pf3', 'away', '10', { x: 240, y: 230 }),
-    skater('pf4', 'away', '21', { x: 360, y: 190 }),
+    skater('pf1', 'home', '10', { x: 165, y: 168 }),
+    skater('pf2', 'home', '21', { x: 285, y: 165 }),
+    skater('pf3', 'away', '10', { x: 235, y: 245 }),
+    skater('pf4', 'away', '21', { x: 355, y: 245 }),
   ],
   equipment: [
     ...coneLine('lane-top', { x: 120, y: 130 }, { x: 420, y: 130 }, 4),
     ...coneLine('lane-bottom', { x: 120, y: 290 }, { x: 420, y: 290 }, 4),
+  ],
+  routes: [
+    route('pf1', [
+      { x: 165, y: 168 },
+      { x: 215, y: 182 },
+      { x: 300, y: 258 },
+      { x: 385, y: 255 },
+    ]),
+    route('pf2', [
+      { x: 285, y: 165 },
+      { x: 335, y: 162 },
+      { x: 390, y: 175 },
+    ]),
+    route('pf3', [
+      { x: 235, y: 245 },
+      { x: 210, y: 218 },
+      { x: 245, y: 205 },
+    ]),
+    route('pf4', [
+      { x: 355, y: 245 },
+      { x: 365, y: 255 },
+      { x: 345, y: 230 },
+    ], { startAt: 0.6 }),
   ],
   puck: {
     from: 'pf1',
@@ -302,11 +340,36 @@ export const threeOnThreeEmptyNet: DrillTemplate = template({
     gear('mn-2', 'mini-net', { x: 760, y: L.centreY }),
   ],
   routes: [
+    route('e1', [
+      { x: 300, y: 140 },
+      { x: 440, y: 118 },
+      { x: 590, y: 132 },
+    ]),
     route('e2', [
       { x: 380, y: 250 },
       { x: 500, y: 220 },
-      { x: 620, y: 200 },
+      { x: 635, y: 205 },
     ]),
+    route('e3', [
+      { x: 260, y: 330 },
+      { x: 430, y: 325 },
+      { x: 585, y: 298 },
+    ]),
+    route('f1', [
+      { x: 560, y: 160 },
+      { x: 650, y: 155 },
+      { x: 700, y: 168 },
+    ], { movement: 'backward', startAt: 0.4 }),
+    route('f2', [
+      { x: 620, y: 260 },
+      { x: 685, y: 248 },
+      { x: 715, y: 232 },
+    ], { movement: 'backward', startAt: 0.4 }),
+    route('f3', [
+      { x: 540, y: 350 },
+      { x: 630, y: 320 },
+      { x: 685, y: 295 },
+    ], { startAt: 0.5 }),
   ],
   puck: {
     from: 'e1',
@@ -350,11 +413,31 @@ export const threeOnThreeRace: DrillTemplate = template({
       { x: 320, y: 190 },
       { x: 470, y: 212 },
     ]),
+    route('g2', [
+      { x: 120, y: 220 },
+      { x: 280, y: 265 },
+      { x: 440, y: 315 },
+    ], { startAt: 0.4 }),
+    route('g3', [
+      { x: 120, y: 290 },
+      { x: 270, y: 345 },
+      { x: 420, y: 365 },
+    ], { startAt: 0.5 }),
     route('h1', [
       { x: 780, y: 150 },
       { x: 620, y: 190 },
       { x: 530, y: 212 },
     ]),
+    route('h2', [
+      { x: 780, y: 220 },
+      { x: 660, y: 245 },
+      { x: 575, y: 285 },
+    ], { startAt: 0.5 }),
+    route('h3', [
+      { x: 780, y: 290 },
+      { x: 660, y: 320 },
+      { x: 580, y: 350 },
+    ], { startAt: 0.6 }),
   ],
   puck: {
     from: { x: L.centreX, y: L.centreY },
@@ -366,7 +449,7 @@ export const threeOnThreeRace: DrillTemplate = template({
 export const tireTargetGame: DrillTemplate = template({
   id: 'tpl-tire-target',
   title: 'Tire Target Passing Game',
-  summary: 'Teams score by hitting targets placed on the ice rather than by shooting on a net.',
+  summary: 'Skaters weave around four tires to open passing lanes and score by threading flat passes to moving teammates.',
   categories: ['small-area-game', 'passing', 'shooting'],
   tags: ['accuracy', 'targets', 'no goalie'],
   ageBands: ['u9', 'u11', 'u13'],
@@ -375,8 +458,8 @@ export const tireTargetGame: DrillTemplate = template({
   durationMinutes: 8,
   equipmentSummary: ['4 tires or targets', 'pucks'],
   setupNotes: [
-    'Place four targets around a quarter-ice box.',
-    'A team scores by hitting a target with a pass, not a shot.',
+    'Place four tires around a quarter-ice box.',
+    'Skaters work around the obstacles to open clean passing windows under light pressure.',
   ],
   coachingPoints: [
     'Accuracy before power - a hard miss scores nothing.',
@@ -386,16 +469,39 @@ export const tireTargetGame: DrillTemplate = template({
   progressions: ['Targets must be hit in order.'],
   variations: ['One-touch passes only.'],
   actors: [
-    skater('tt1', 'home', '3', { x: 160, y: 160 }),
-    skater('tt2', 'home', '14', { x: 320, y: 200 }),
-    skater('tt3', 'away', '3', { x: 240, y: 300 }),
-    skater('tt4', 'away', '14', { x: 380, y: 130 }),
+    skater('tt1', 'home', '3', { x: 165, y: 155 }),
+    skater('tt2', 'home', '14', { x: 335, y: 160 }),
+    skater('tt3', 'away', '3', { x: 245, y: 290 }),
+    skater('tt4', 'away', '14', { x: 375, y: 280 }),
   ],
   equipment: [
     gear('tire-1', 'tire', { x: 130, y: 90 }),
     gear('tire-2', 'tire', { x: 400, y: 90 }),
     gear('tire-3', 'tire', { x: 400, y: 330 }),
     gear('tire-4', 'tire', { x: 130, y: 330 }),
+  ],
+  routes: [
+    route('tt1', [
+      { x: 165, y: 155 },
+      { x: 215, y: 135 },
+      { x: 265, y: 205 },
+      { x: 210, y: 255 },
+    ]),
+    route('tt2', [
+      { x: 335, y: 160 },
+      { x: 365, y: 125 },
+      { x: 320, y: 215 },
+    ]),
+    route('tt3', [
+      { x: 245, y: 290 },
+      { x: 270, y: 260 },
+      { x: 295, y: 268 },
+    ], { startAt: 0.4 }),
+    route('tt4', [
+      { x: 375, y: 280 },
+      { x: 360, y: 240 },
+      { x: 345, y: 252 },
+    ], { startAt: 0.4 }),
   ],
   puck: {
     from: 'tt1',

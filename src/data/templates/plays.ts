@@ -62,35 +62,49 @@ export const powerPlay131: DrillTemplate = template({
   routes: [
     route('qb', [
       { x: 650, y: L.centreY },
-      { x: 670, y: 185 },
-      { x: 655, y: 210 },
+      { x: 668, y: 162 },
+      { x: 655, y: 218 },
     ]),
     route('lw', [
       { x: 740, y: 110 },
-      { x: 755, y: 125 },
-      { x: 745, y: 135 },
+      { x: 765, y: 125 },
+      { x: 785, y: 145 },
     ]),
     route('bump', [
       { x: 765, y: L.centreY },
-      { x: 780, y: 205 },
+      { x: 788, y: 195 },
+      { x: 805, y: 222 },
     ]),
     route('rw', [
       { x: 740, y: 315 },
-      { x: 755, y: 300 },
+      { x: 775, y: 308 },
+      { x: 808, y: 288 },
     ]),
     route('net', [
       { x: 890, y: 200 },
-      { x: 885, y: 220 },
+      { x: 882, y: 228 },
+      { x: 888, y: 205 },
     ]),
-    // PK movement
-    // The high forward pressures the point and gives up the flank pass.
+    // PK box shifts cohesively with every pass
     route('pk_lw', [
       { x: 700, y: 205 },
-      { x: 685, y: 212 },
+      { x: 690, y: 218 },
+      { x: 715, y: 205 },
+    ]),
+    route('pk_rw', [
+      { x: 710, y: 260 },
+      { x: 722, y: 238 },
+      { x: 748, y: 278 },
     ]),
     route('pk_ld', [
       { x: 830, y: 160 },
-      { x: 835, y: 180 },
+      { x: 838, y: 185 },
+      { x: 842, y: 205 },
+    ]),
+    route('pk_rd', [
+      { x: 830, y: 265 },
+      { x: 840, y: 245 },
+      { x: 845, y: 268 },
     ]),
   ],
   puck: {
@@ -324,12 +338,13 @@ export const offensiveZoneFaceoff: DrillTemplate = template({
   routes: [
     route('c', [
       { x: L.faceoffRightX - 9, y: L.faceoffBottomY },
-      { x: 842, y: 320 },
+      { x: 848, y: 290 },
+      { x: 862, y: 258 },
     ]),
     route('lw', [
       { x: 790, y: 280 },
       { x: 822, y: 300 },
-      { x: 805, y: 296 },
+      { x: 785, y: 280 },
     ]),
     route('rw', [
       { x: 880, y: 375 },
@@ -337,12 +352,28 @@ export const offensiveZoneFaceoff: DrillTemplate = template({
     ]),
     route('rd', [
       { x: 645, y: 340 },
-      { x: 685, y: 315 },
+      { x: 685, y: 300 },
+      { x: 705, y: 278 },
     ]),
     route('ld', [
       { x: 645, y: 240 },
-      { x: 655, y: 250 },
+      { x: 668, y: 198 },
     ]),
+    route('ac', [
+      { x: L.faceoffRightX + 9, y: L.faceoffBottomY },
+      { x: 865, y: 300 },
+      { x: 878, y: 270 },
+    ], { startAt: 0.4 }),
+    route('ad1', [
+      { x: 870, y: 290 },
+      { x: 885, y: 250 },
+      { x: 892, y: 235 },
+    ], { startAt: 0.4 }),
+    route('ad2', [
+      { x: 800, y: 360 },
+      { x: 775, y: 335 },
+      { x: 750, y: 315 },
+    ], { startAt: 0.5 }),
   ],
   puck: {
     from: 'lw',
@@ -403,20 +434,38 @@ export const penaltyKillBox: DrillTemplate = template({
   routes: [
     route('f1', [
       { x: 260, y: 160 },
-      { x: 320, y: 185 },
-      { x: 280, y: 160 },
+      { x: 310, y: 185 },
+      { x: 280, y: 155 },
     ]),
     route('f2', [
       { x: 260, y: 265 },
       { x: 235, y: 225 },
+      { x: 270, y: 210 },
     ]),
     route('d1', [
       { x: 170, y: 150 },
-      { x: 190, y: 160 },
+      { x: 195, y: 145 },
+      { x: 225, y: 155 },
     ]),
     route('d2', [
       { x: 170, y: 275 },
-      { x: 150, y: 245 },
+      { x: 155, y: 245 },
+      { x: 185, y: 225 },
+    ]),
+    route('qb', [
+      { x: 360, y: L.centreY },
+      { x: 350, y: 170 },
+      { x: 365, y: 185 },
+    ]),
+    route('flank1', [
+      { x: 280, y: 90 },
+      { x: 258, y: 102 },
+      { x: 248, y: 118 },
+    ]),
+    route('flank2', [
+      { x: 280, y: 335 },
+      { x: 260, y: 310 },
+      { x: 242, y: 295 },
     ]),
   ],
   puck: {
