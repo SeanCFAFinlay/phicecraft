@@ -6,6 +6,16 @@ import { afterEach, vi } from 'vitest';
 
 const isDom = typeof window !== 'undefined' && typeof document !== 'undefined';
 
+// Node 20 lacks global `navigator`, which pixi.js v8 reads at module import
+// time (`isSafari()`). Provide a minimal stub in non-DOM tests so Node 20 CI
+// matches Node 22+ behavior.
+if (!isDom && typeof globalThis.navigator === 'undefined') {
+  Object.defineProperty(globalThis, 'navigator', {
+    value: { userAgent: 'node' },
+    configurable: true,
+  });
+}
+
 if (isDom) {
   // Only the DOM projects need Testing Library's matchers and auto-cleanup.
   // The `/vitest` entry point both extends `expect` and augments its types.
