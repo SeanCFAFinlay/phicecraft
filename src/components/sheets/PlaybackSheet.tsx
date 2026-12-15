@@ -15,7 +15,13 @@ import { usePlaybackSnapshot } from '@/playback/usePlaybackSnapshot';
 import { useDrillValidation } from '@/editor/useDrillValidation';
 import { SpeedControl } from '../shell/SpeedControl';
 import { isReviewComplete } from '@/commands';
-import { PauseIcon, PlayIcon, StepBackIcon, StepForwardIcon } from '@/ui/icons';
+import { PauseIcon, PlayIcon, RepeatIcon, StepBackIcon, StepForwardIcon } from '@/ui/icons';
+
+const LOOP_PAUSE_OPTIONS = [
+  { ms: 0, label: 'Seamless (0s)' },
+  { ms: 500, label: 'Quick beat (0.5s)' },
+  { ms: 1200, label: 'Coach pause (1.2s)' },
+] as const;
 
 export function PlaybackSheet() {
   const { state, dispatch } = useAppState();
@@ -85,6 +91,53 @@ export function PlaybackSheet() {
       <SheetSection title="Speed">
         <div className="px-3 pb-2">
           <SpeedControl />
+        </div>
+      </SheetSection>
+
+      <SheetSection title="Repeat / Loop">
+        <div className="space-y-2.5 px-3 pb-2">
+          <button
+            type="button"
+            onClick={commands.togglePlaybackLoop}
+            aria-pressed={state.playback.loop}
+            className={`ui-btn touch-target w-full justify-between px-3.5 ${
+              state.playback.loop
+                ? 'border-sky-400/50 bg-sky-400/20 text-sky-100'
+                : ''
+            }`}
+          >
+            <span className="flex items-center gap-2 font-semibold">
+              <RepeatIcon size={15} />
+              Loop drill continuously
+            </span>
+            <span className="font-mono text-[12px] font-bold">
+              {state.playback.loop
+                ? state.playback.isPlaying && snapshot.loopCount > 1
+                  ? `ON · Rep ${snapshot.loopCount}`
+                  : 'ON'
+                : 'OFF'}
+            </span>
+          </button>
+
+          <div role="radiogroup" aria-label="Pause between loop reps" className="grid grid-cols-3 gap-1.5">
+            {LOOP_PAUSE_OPTIONS.map(option => {
+              const selected = state.playback.loopPauseMs === option.ms;
+              return (
+                <button
+                  key={option.ms}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  onClick={() => commands.setPlaybackLoopPause(option.ms)}
+                  className={`ui-chip touch-target min-h-[40px] rounded-xl text-[12px] ${
+                    selected ? 'border-sky-400/50 bg-sky-400/20 text-sky-100' : ''
+                  }`}
+                >
+                  {option.label}
+                </button>
+              );
+            })}
+          </div>
         </div>
       </SheetSection>
 

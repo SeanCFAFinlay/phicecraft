@@ -106,6 +106,18 @@ export function StopIcon(props: IconProps) {
   );
 }
 
+/** Repeat / continuous loop arrows. */
+export function RepeatIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M17 2.5l3 3-3 3" />
+      <path d="M4 11V9a3.5 3.5 0 0 1 3.5-3.5H20" />
+      <path d="M7 21.5l-3-3 3-3" />
+      <path d="M20 13v2a3.5 3.5 0 0 1-3.5 3.5H4" />
+    </Icon>
+  );
+}
+
 /** A skater token, for the Add sheet. */
 export function SkaterIcon(props: IconProps) {
   return (

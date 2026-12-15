@@ -41,6 +41,15 @@ const FALLBACK_SETTINGS = {
   reducedEffects: false,
 };
 
+function resetPlaybackState(state: AppState, loop: boolean = state.playback.loop): AppState['playback'] {
+  return {
+    ...DEFAULT_PLAYBACK,
+    speed: state.playback.speed,
+    loop,
+    loopPauseMs: state.playback.loopPauseMs,
+  };
+}
+
 /**
  * Create initial application state
  */
@@ -305,7 +314,7 @@ function reduce(state: AppState, action: AppAction): AppState {
         drill,
         selection: { ...DEFAULT_SELECTION },
         pendingAction: { kind: 'none' },
-        playback: { ...DEFAULT_PLAYBACK, speed: state.playback.speed },
+        playback: resetPlaybackState(state, drill.settings?.finishPolicy === 'loop'),
         undoStack: [],
         redoStack: [],
         currentDrillId: drill.id,
@@ -356,7 +365,7 @@ function reduce(state: AppState, action: AppAction): AppState {
         drill: action.drill,
         selection: { ...DEFAULT_SELECTION },
         pendingAction: { kind: 'none' },
-        playback: { ...DEFAULT_PLAYBACK, speed: state.playback.speed },
+        playback: resetPlaybackState(state, action.drill.settings?.finishPolicy === 'loop'),
         undoStack: [],
         redoStack: [],
         currentDrillId: action.drill.id,
@@ -472,8 +481,11 @@ function reduce(state: AppState, action: AppAction): AppState {
 
     case 'SET_FINISH_POLICY': {
       if ((state.drill.settings?.finishPolicy ?? 'none') === action.policy) return state;
+      const wasLoop = state.drill.settings?.finishPolicy === 'loop';
+      const nextLoop = action.policy === 'loop' ? true : wasLoop ? false : state.playback.loop;
       return {
         ...state,
+        playback: nextLoop === state.playback.loop ? state.playback : { ...state.playback, loop: nextLoop },
         drill: {
           ...state.drill,
           settings: {
@@ -849,7 +861,7 @@ function reduce(state: AppState, action: AppAction): AppState {
         },
         selection: { ...DEFAULT_SELECTION },
         pendingAction: { kind: 'none' },
-        playback: { ...DEFAULT_PLAYBACK, speed: state.playback.speed },
+        playback: resetPlaybackState(state),
       };
     }
 
@@ -859,7 +871,7 @@ function reduce(state: AppState, action: AppAction): AppState {
         drill: { ...state.drill, skatePaths: [], updatedAt: Date.now() },
         selection: { ...DEFAULT_SELECTION },
         pendingAction: { kind: 'none' },
-        playback: { ...DEFAULT_PLAYBACK, speed: state.playback.speed },
+        playback: resetPlaybackState(state),
       };
     }
 
@@ -877,7 +889,7 @@ function reduce(state: AppState, action: AppAction): AppState {
         },
         selection: { ...DEFAULT_SELECTION },
         pendingAction: { kind: 'none' },
-        playback: { ...DEFAULT_PLAYBACK, speed: state.playback.speed },
+        playback: resetPlaybackState(state),
       };
     }
 
@@ -896,7 +908,7 @@ function reduce(state: AppState, action: AppAction): AppState {
         },
         selection: { ...DEFAULT_SELECTION },
         pendingAction: { kind: 'none' },
-        playback: { ...DEFAULT_PLAYBACK, speed: state.playback.speed },
+        playback: resetPlaybackState(state),
       };
     }
 
@@ -991,8 +1003,27 @@ function reduce(state: AppState, action: AppAction): AppState {
       return { ...state, playback: { ...state.playback, speed: action.speed } };
     }
 
+    case 'SET_PLAYBACK_LOOP': {
+      if (state.playback.loop === action.loop) return state;
+      return { ...state, playback: { ...state.playback, loop: action.loop } };
+    }
+
+    case 'SET_PLAYBACK_LOOP_PAUSE': {
+      const pauseMs = Math.max(0, Math.min(3000, Math.round(action.pauseMs)));
+      if (state.playback.loopPauseMs === pauseMs) return state;
+      return { ...state, playback: { ...state.playback, loopPauseMs: pauseMs } };
+    }
+
     case 'RESET_PLAYBACK': {
-      return { ...state, playback: { ...DEFAULT_PLAYBACK, speed: state.playback.speed } };
+      return {
+        ...state,
+        playback: {
+          ...DEFAULT_PLAYBACK,
+          speed: state.playback.speed,
+          loop: state.playback.loop,
+          loopPauseMs: state.playback.loopPauseMs,
+        },
+      };
     }
 
     case 'SET_PLAYBACK_LIFECYCLE': {
@@ -1189,7 +1220,7 @@ function reduce(state: AppState, action: AppAction): AppState {
         drill: applySnapshot(state, snapshot),
         undoStack: state.undoStack.slice(0, -1),
         redoStack: [...state.redoStack, createUndoSnapshot(state.drill)],
-        playback: { ...DEFAULT_PLAYBACK, speed: state.playback.speed },
+        playback: resetPlaybackState(state),
         selection: { ...DEFAULT_SELECTION },
         pendingAction: { kind: 'none' },
       };
@@ -1204,7 +1235,7 @@ function reduce(state: AppState, action: AppAction): AppState {
         drill: applySnapshot(state, snapshot),
         redoStack: state.redoStack.slice(0, -1),
         undoStack: [...state.undoStack, createUndoSnapshot(state.drill)],
-        playback: { ...DEFAULT_PLAYBACK, speed: state.playback.speed },
+        playback: resetPlaybackState(state),
         selection: { ...DEFAULT_SELECTION },
         pendingAction: { kind: 'none' },
       };

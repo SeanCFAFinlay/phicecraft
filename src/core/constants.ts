@@ -279,6 +279,8 @@ export const DEFAULT_PLAYBACK: PlaybackState = {
   isPlaying: false,
   speed: 1,
   lifecycle: 'ready',
+  loop: false,
+  loopPauseMs: 500,
 };
 
 export const DEFAULT_SELECTION: SelectionState = {

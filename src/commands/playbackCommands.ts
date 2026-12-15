@@ -102,6 +102,43 @@ export function createPlaybackCommands(host: CommandHost): PlaybackCommands {
       });
     },
 
+    setPlaybackLoop(loop) {
+      dispatch({ type: 'SET_PLAYBACK_LOOP', loop });
+      const msg = loop ? 'Loop on — drill repeats continuously' : 'Loop off — plays once';
+      notify.toast({
+        message: msg,
+        type: 'info',
+        duration: 1800,
+        dedupeKey: 'playback-loop',
+      });
+      host.announce(msg);
+    },
+
+    togglePlaybackLoop() {
+      const next = !getState().playback.loop;
+      dispatch({ type: 'SET_PLAYBACK_LOOP', loop: next });
+      const msg = next ? 'Loop on — drill repeats continuously' : 'Loop off — plays once';
+      notify.toast({
+        message: msg,
+        type: 'info',
+        duration: 1800,
+        dedupeKey: 'playback-loop',
+      });
+      host.announce(msg);
+    },
+
+    setPlaybackLoopPause(pauseMs) {
+      const clamped = Math.max(0, Math.min(3000, Math.round(pauseMs)));
+      dispatch({ type: 'SET_PLAYBACK_LOOP_PAUSE', pauseMs: clamped });
+      const label = clamped === 0 ? 'Seamless (0s)' : `${(clamped / 1000).toFixed(1)}s beat`;
+      notify.toast({
+        message: `Loop reset: ${label}`,
+        type: 'info',
+        duration: 1600,
+        dedupeKey: 'playback-loop-pause',
+      });
+    },
+
     resetPlayback,
 
     stepPlayback() {

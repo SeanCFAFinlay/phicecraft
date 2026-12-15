@@ -71,6 +71,11 @@ export function EditorRuntimeProvider({ children }: { children: ReactNode }) {
           lifecycle: scored ? 'success' : 'review',
         });
       },
+      onLoopComplete: () => {
+        // Reaching the end of the first rep still satisfies Review without
+        // interrupting continuous loop playback.
+        commands.completeReview({ announce: false });
+      },
     });
 
     return {
@@ -89,6 +94,10 @@ export function EditorRuntimeProvider({ children }: { children: ReactNode }) {
 
   const speedRef = useRef(state.playback.speed);
   speedRef.current = state.playback.speed;
+  const loopRef = useRef(state.playback.loop);
+  loopRef.current = state.playback.loop;
+  const loopPauseRef = useRef(state.playback.loopPauseMs);
+  loopPauseRef.current = state.playback.loopPauseMs;
 
   // Start and stop the clock from the coarse lifecycle flag only.
   // Resume from wherever the playhead was scrubbed unless at the end or idle.
@@ -98,17 +107,29 @@ export function EditorRuntimeProvider({ children }: { children: ReactNode }) {
       if (!runtime.playback.isScrubbed || currentProgress >= 0.999) {
         runtime.playback.seek(0);
       }
-      runtime.controller.start(speedRef.current);
+      runtime.controller.start(speedRef.current, {
+        loop: loopRef.current,
+        loopPauseMs: loopPauseRef.current,
+      });
     } else {
       runtime.controller.stop();
     }
     return () => runtime.controller.stop();
   }, [runtime, state.playback.isPlaying]);
 
-  // Changing playback speed mid-run smoothly re-seeds the clock without restarting.
+  // Changing playback speed, loop mode, or between-rep pause mid-run takes
+  // effect seamlessly without stopping or restarting playback.
   useEffect(() => {
     runtime.controller.setSpeed(state.playback.speed);
   }, [runtime, state.playback.speed]);
+
+  useEffect(() => {
+    runtime.controller.setLoop(state.playback.loop);
+  }, [runtime, state.playback.loop]);
+
+  useEffect(() => {
+    runtime.controller.setLoopPause(state.playback.loopPauseMs);
+  }, [runtime, state.playback.loopPauseMs]);
 
   return <RuntimeContext.Provider value={runtime}>{children}</RuntimeContext.Provider>;
 }

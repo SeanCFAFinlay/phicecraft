@@ -31,10 +31,11 @@ export function PlayerViewSheet({ onClose }: { onClose: () => void }) {
     onClose();
   };
 
-  const watchShift = (playerId: string) => {
+  const watchShift = (playerId: string, loop = false) => {
     commands.selectPlayer(playerId);
     onClose();
     commands.setMode('preview');
+    commands.setPlaybackLoop(loop);
     playback.seek(0);
     commands.requestPlaybackStart();
   };
@@ -100,13 +101,22 @@ export function PlayerViewSheet({ onClose }: { onClose: () => void }) {
                     <p className="ui-label text-sky-300">{activeCard.teamName}</p>
                     <h3 className="ui-title text-[20px]">{activeCard.label}</h3>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => watchShift(activeCard.playerId)}
-                    className="ui-btn ui-btn-primary touch-target px-5"
-                  >
-                    ▶ Watch my shift
-                  </button>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => watchShift(activeCard.playerId, false)}
+                      className="ui-btn ui-btn-primary touch-target px-4"
+                    >
+                      ▶ Watch my shift
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => watchShift(activeCard.playerId, true)}
+                      className="ui-btn touch-target px-4"
+                    >
+                      ⟲ Loop my shift
+                    </button>
+                  </div>
                 </div>
 
                 <div className="rounded-xl border border-slate-400/15 bg-slate-950/60 p-3">

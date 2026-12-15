@@ -395,6 +395,10 @@ export interface PlaybackState {
   isPlaying: boolean;
   speed: number; // Multiplier (0.5, 1, 2)
   lifecycle: DrillLifecycleState;
+  /** When true, playback repeats seamlessly from 0 after each completed rep. */
+  loop: boolean;
+  /** Pause duration (ms) held on the final frame before starting the next rep. */
+  loopPauseMs: number;
 }
 
 export type DrillLifecycleState =
@@ -781,6 +785,8 @@ export type AppAction =
   | { type: 'START_PLAYBACK' }
   | { type: 'STOP_PLAYBACK' }
   | { type: 'SET_PLAYBACK_SPEED'; speed: number }
+  | { type: 'SET_PLAYBACK_LOOP'; loop: boolean }
+  | { type: 'SET_PLAYBACK_LOOP_PAUSE'; pauseMs: number }
   | { type: 'RESET_PLAYBACK' }
   | { type: 'SET_PLAYBACK_LIFECYCLE'; lifecycle: DrillLifecycleState }
   /** The user has reviewed the current document revision. */

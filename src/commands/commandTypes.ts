@@ -291,6 +291,9 @@ export interface PlaybackCommands {
   stopPlayback(): void;
   setPlaybackProgress(progress: number): void;
   setPlaybackSpeed(speed: number): void;
+  setPlaybackLoop(loop: boolean): void;
+  togglePlaybackLoop(): void;
+  setPlaybackLoopPause(pauseMs: number): void;
   resetPlayback(): void;
   stepPlayback(): void;
   /** Called when playback reaches the end, and by the explicit Review action. */

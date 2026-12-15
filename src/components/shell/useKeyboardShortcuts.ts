@@ -123,8 +123,13 @@ export function useKeyboardShortcuts(): void {
         }
       }
 
-      // Formations Quick Picker shortcut (F)
+      // Formations Quick Picker shortcut (F) and Continuous Loop toggle (L)
       const key = event.key.toLowerCase();
+      if (!meta && key === 'l' && state.ui.mode !== 'present') {
+        event.preventDefault();
+        commands.togglePlaybackLoop();
+        return;
+      }
       if (!meta && key === 'f') {
         event.preventDefault();
         dispatch({ type: 'OPEN_SHEET', sheet: 'formations' });

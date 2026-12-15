@@ -126,8 +126,17 @@ export function PresentOverlay() {
   );
 
   const toggleLoop = useCallback(() => {
-    setLoopStep(value => (value === null ? current?.number ?? null : null));
-  }, [current]);
+    setLoopStep(value => {
+      const next = value === null ? current?.number ?? null : null;
+      if (next !== null && state.playback.loop) commands.setPlaybackLoop(false);
+      return next;
+    });
+  }, [commands, current, state.playback.loop]);
+
+  const toggleDrillLoop = useCallback(() => {
+    if (!state.playback.loop) setLoopStep(null);
+    commands.togglePlaybackLoop();
+  }, [commands, state.playback.loop]);
 
   // Loop: when the looped step runs out, jump back to its start directly from
   // the exact frame clock (not 1%-quantized React state, which can overshoot).
@@ -190,7 +199,13 @@ export function PresentOverlay() {
             <div className="pointer-events-none absolute inset-x-10 top-0 h-[2px] bg-gradient-to-r from-transparent via-sky-400/70 to-transparent" />
             <p className="font-mono text-[12px] font-bold uppercase tracking-[0.2em] text-sky-300">
               Step {current.number} of {steps.length}
-              {loopStep === current.number && ' · looping'}
+              {loopStep === current.number
+                ? ' · looping'
+                : state.playback.loop
+                  ? snapshot.loopCount > 1
+                    ? ` · looping rep ${snapshot.loopCount}`
+                    : ' · looping'
+                  : ''}
             </p>
             <p className="mt-1 text-[22px] font-extrabold tracking-tight leading-tight text-white sm:text-[28px]">{current.title}</p>
             <p className="mt-1 text-[15px] leading-snug text-slate-300 sm:text-[17px]">{current.detail}</p>
@@ -278,7 +293,17 @@ export function PresentOverlay() {
             aria-label="Loop this step"
             className={`${button} ${loopStep !== null ? toggled : ''}`}
           >
-            ⟲ Loop
+            ⟲ Step
+          </button>
+
+          <button
+            type="button"
+            onClick={toggleDrillLoop}
+            aria-pressed={state.playback.loop && loopStep === null}
+            aria-label="Loop whole drill"
+            className={`${button} ${state.playback.loop && loopStep === null ? toggled : ''}`}
+          >
+            ⟲ Drill
           </button>
 
           <input

@@ -26,7 +26,7 @@ import { usePlaybackSnapshot } from '@/playback/usePlaybackSnapshot';
 import { usePuckActions } from '@/hooks/usePuckActions';
 import { useResponsive } from '@/ui/useResponsive';
 import { PLAYBACK_SPEEDS } from '@/core/constants';
-import { ExpandIcon, PauseIcon, PlayIcon, StepBackIcon } from '@/ui/icons';
+import { ExpandIcon, PauseIcon, PlayIcon, RepeatIcon, StepBackIcon } from '@/ui/icons';
 import type { DrillEvent, Player } from '@/core/types';
 
 function formatClock(progress: number, duration: number): string {
@@ -74,6 +74,7 @@ export function Transport({
   const { carrier, passesUsed } = usePuckActions();
 
   const isPlaying = state.playback.isPlaying;
+  const isLooping = state.playback.loop;
   const progress = snapshot.progressPercent / 100;
   const trackRef = useRef<HTMLDivElement>(null);
   const [draggingEventId, setDraggingEventId] = useState<string | null>(null);
@@ -128,6 +129,26 @@ export function Transport({
       >
         <StepBackIcon size={16} />
       </button>
+
+      {!inline && (
+        <button
+          type="button"
+          onClick={commands.togglePlaybackLoop}
+          aria-pressed={isLooping}
+          aria-label={isLooping ? 'Loop playback on' : 'Loop playback off'}
+          title={isLooping ? 'Looping continuously (L to disable)' : 'Repeat drill on a loop (L)'}
+          className={`touch-target flex shrink-0 items-center justify-center gap-1 rounded-lg border px-2 text-[12px] font-bold transition-all ${
+            isLooping
+              ? 'border-sky-400/50 bg-sky-400/20 text-sky-200 shadow-[0_0_12px_rgba(56,189,248,0.22)]'
+              : 'border-white/10 bg-white/[0.04] text-slate-300 hover:bg-white/[0.08] hover:text-white'
+          }`}
+        >
+          <RepeatIcon size={15} />
+          <span className="hidden sm:inline">
+            {isLooping && isPlaying && snapshot.loopCount > 1 ? `Rep ${snapshot.loopCount}` : 'Loop'}
+          </span>
+        </button>
+      )}
 
       {/* In Build the dock's Play, right below, is the one play button. A
           second round Play beside the timeline did exactly the same thing. */}

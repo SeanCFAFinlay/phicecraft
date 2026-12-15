@@ -19,6 +19,8 @@ export interface PlaybackDisplaySnapshot {
   durationSeconds: number;
   lifecycle: PlaybackFrame['lifecycle'];
   firedEventCount: number;
+  /** Current 1-based repetition number when looping continuously. */
+  loopCount: number;
 }
 
 export class PlaybackStore {
@@ -26,6 +28,7 @@ export class PlaybackStore {
   private drill: Drill | null = null;
   private playing = false;
   private routeOwners: ID[] = [];
+  private loopCount = 1;
 
   /** Canvas-level subscribers: called on every frame. */
   private frameListeners = new Set<() => void>();
@@ -37,6 +40,7 @@ export class PlaybackStore {
     durationSeconds: 0,
     lifecycle: 'ready',
     firedEventCount: 0,
+    loopCount: 1,
   };
 
   readonly trails = new GhostTrailBuffer(GHOST_TRAIL_MAX_LENGTH);
@@ -90,6 +94,14 @@ export class PlaybackStore {
     this.trails.clear();
   }
 
+  /** Advance to the next loop repetition and wipe ghost trails for a clean start. */
+  advanceLoop(): number {
+    this.loopCount += 1;
+    this.trails.clear();
+    this.publishDisplay(this.frame);
+    return this.loopCount;
+  }
+
   /**
    * Sample the deterministic engine at `progress` and publish the frame.
    * Called by the rAF loop and by scrubbing; both take the same path.
@@ -97,8 +109,15 @@ export class PlaybackStore {
   seek(progress: number): PlaybackFrame {
     if (!this.drill) return this.frame;
 
+    const previousProgress = this.frame.progress;
     const frame = derivePlaybackFrame(this.drill, progress, this.playing);
     this.frame = frame;
+
+    // Clear trails whenever jumping backward (scrub or loop wrap 1 -> 0) so
+    // no stretched streak line snaps across the ice.
+    if (frame.progress < previousProgress - 0.05) {
+      this.trails.clear();
+    }
 
     // Trails accumulate only while actually playing - scrubbing must not smear.
     if (this.playing) {
@@ -119,13 +138,15 @@ export class PlaybackStore {
       durationSeconds: frame.durationSeconds,
       lifecycle: frame.lifecycle,
       firedEventCount: frame.firedEventIndices.length,
+      loopCount: this.loopCount,
     };
 
     const changed =
       next.progressPercent !== this.display.progressPercent ||
       next.durationSeconds !== this.display.durationSeconds ||
       next.lifecycle !== this.display.lifecycle ||
-      next.firedEventCount !== this.display.firedEventCount;
+      next.firedEventCount !== this.display.firedEventCount ||
+      next.loopCount !== this.display.loopCount;
 
     if (!changed) return;
     this.display = next;
@@ -134,11 +155,18 @@ export class PlaybackStore {
 
   reset(): void {
     this.frame = EMPTY_FRAME;
+    this.loopCount = 1;
     this.trails.clear();
     // The clock shows the drill's real length before the first Play, not
     // "0.0s / 0.0s" - a coach reads that as an empty or broken drill.
     const durationSeconds = this.drill ? getMechanicsConfig(this.drill).durationSeconds : 0;
-    this.display = { progressPercent: 0, durationSeconds, lifecycle: 'ready', firedEventCount: 0 };
+    this.display = {
+      progressPercent: 0,
+      durationSeconds,
+      lifecycle: 'ready',
+      firedEventCount: 0,
+      loopCount: 1,
+    };
     for (const listener of this.frameListeners) listener();
     for (const listener of this.displayListeners) listener();
   }
