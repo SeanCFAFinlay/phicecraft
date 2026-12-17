@@ -359,9 +359,27 @@ export function polishDrill(source: Drill): DrillPolishResult {
     }
   }
 
-  // Ensure sensible time limit for drills with routes/events.
+  // Ensure sensible time limit and trim excessive idle dead tail so polished
+  // drills loop crisply without long pauses after the final pass or shot.
   const currentLimit = source.settings?.timeLimitSeconds ?? DEFAULT_DRILL_DURATION;
-  const targetLimit = Math.max(5.5, Math.min(16, currentLimit));
+  let targetLimit = Math.max(5.5, Math.min(16, currentLimit));
+  if (events.length > 0) {
+    const previewCompiled = compileDrill({ ...baseDrill, players, skatePaths, events });
+    const lastEventSec = previewCompiled.events.reduce(
+      (max, ev) => Math.max(max, ev.arrivalSeconds),
+      0
+    );
+    let lastRouteSec = 0;
+    for (const r of previewCompiled.routes.values()) {
+      const endSec = (r.startAtSeconds ?? 0) + r.durationSeconds;
+      if (endSec > lastRouteSec) lastRouteSec = endSec;
+    }
+    const activeEndSec = Math.max(lastEventSec, lastRouteSec);
+    if (activeEndSec >= 3.2 && targetLimit - activeEndSec > 2.2) {
+      targetLimit = Math.max(5.5, Math.ceil((activeEndSec + 1.2) * 10) / 10);
+      changes.push('Trimmed idle dead time at end of drill for snappy continuous looping');
+    }
+  }
   const nextSettings = source.settings
     ? { ...source.settings, timeLimitSeconds: targetLimit }
     : {

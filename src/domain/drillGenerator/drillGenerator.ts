@@ -18,6 +18,7 @@ import { projectToV2 } from '@/domain/v3/projectToV2';
 import { polishDrill } from '@/engine/drillPolish';
 import {
   TACTICAL_STAMPS,
+  addContinuousSecondWave,
   addDefenderPressure,
   convertToHalfIceStation,
   mirrorDrillWings,
@@ -66,6 +67,22 @@ export const DRILL_PROMPT_EXAMPLES: PromptExample[] = [
     label: '2-1-2 Forecheck Turnover',
     prompt: '2-1-2 aggressive forecheck rim dump turnover to high slot shot',
   },
+  {
+    label: 'NZ Hinge & Regroup 3v2',
+    prompt: 'U15 neutral zone D-to-D hinge regroup into 3-on-2 zone entry',
+  },
+  {
+    label: '3v2 High-Slot Trailer',
+    prompt: '3-on-2 middle lane drive with drop pass to high-slot trailer one-timer',
+  },
+  {
+    label: '1v1 Corner Escape',
+    prompt: '1-on-1 corner battle escape turn and net drive with cones',
+  },
+  {
+    label: 'PP Bumper Backdoor',
+    prompt: '1-3-1 power play bumper to backdoor tic-tac-toe one-timer',
+  },
 ];
 
 interface ParsedIntent {
@@ -74,6 +91,9 @@ interface ParsedIntent {
   mirrorWings: boolean;
   addPressure: boolean;
   halfIce: boolean;
+  continuousLoop: boolean;
+  secondWave: boolean;
+  noGoalie: boolean;
   addCones: boolean;
   addTires: boolean;
   addMiniNets: boolean;
@@ -81,6 +101,8 @@ interface ParsedIntent {
   emphasizeRebound: boolean;
   emphasizeOneTimer: boolean;
   emphasizeScreen: boolean;
+  emphasizeSaucer: boolean;
+  emphasizeRim: boolean;
   customTitle: string;
   tags: string[];
 }
@@ -139,15 +161,45 @@ const ARCHETYPE_RULES: ArchetypeRule[] = [
     weight: 2,
   },
   {
+    key: 'tpl-pro-pp-bumper-backdoor',
+    label: 'Power Play Bumper-to-Backdoor One-Timer',
+    patterns: [/bumper.*backdoor/, /backdoor.*one.?timer/, /tic.?tac.?toe/, /bumper.*one.?timer/],
+    weight: 5,
+  },
+  {
     key: 'tpl-play-131-power-play',
     label: '1-3-1 Power Play',
     patterns: [/1.?3.?1/, /power.?play/, /\bpp\b/, /umbrella/, /bumper/],
     weight: 4,
   },
   {
+    key: 'tpl-sys-pk-diamond',
+    label: 'Penalty Kill Diamond',
+    patterns: [/penalty.?kill/, /\bpk\b/, /diamond/, /shorthanded/],
+    weight: 4,
+  },
+  {
+    key: 'tpl-pro-nz-hinge-regroup',
+    label: 'Neutral Zone Hinge & Regroup 3v2',
+    patterns: [/hinge/, /regroup/, /neutral.?zone.*transition/, /nz.*regroup/],
+    weight: 5,
+  },
+  {
+    key: 'tpl-pro-3v2-trailer-drive',
+    label: '3-on-2 Middle Drive & High-Slot Trailer',
+    patterns: [/3.?(on|v).?2/, /trailer/, /middle.?drive/, /drop.?pass.*slot/],
+    weight: 4,
+  },
+  {
+    key: 'tpl-pro-1v1-corner-escape',
+    label: '1-on-1 Corner Escape & Net Drive',
+    patterns: [/1.?(on|v).?1/, /corner.?battle/, /escape.?turn/, /puck.?protect/, /board.?battle/],
+    weight: 4,
+  },
+  {
     key: 'tpl-pro-royal-road-onetimer',
     label: 'Royal Road One-Timer',
-    patterns: [/royal.?road/, /high.?low/, /backdoor.*one.?timer/, /cross.?crease.*one.?timer/],
+    patterns: [/royal.?road/, /high.?low/, /cross.?crease.*one.?timer/],
     weight: 3,
   },
   {
@@ -230,6 +282,9 @@ function parsePrompt(rawPrompt: string): ParsedIntent {
   const mirrorWings = /\b(left side|other side|mirror|top wing|weak side flip)\b/.test(lower);
   const addPressure = /\b(add defender|with defender|with pressure|active d|under pressure|contested)\b/.test(lower);
   const halfIce = /\b(half.?ice|station|one end|tight space)\b/.test(lower) && bestRule.key !== 'tpl-pro-3v3-mininet-compete';
+  const continuousLoop = /\b(loop|continuous|repeat|non.?stop|endless)\b/.test(lower);
+  const secondWave = /\b(2.?wave|two.?wave|both sides|double.?wave|simultaneous)\b/.test(lower);
+  const noGoalie = /\b(no goalie|without goalie|empty net)\b/.test(lower);
   const addCones = /\b(cone|cones|pylon|pylons|weave)\b/.test(lower);
   const addTires = /\b(tire|tires)\b/.test(lower);
   const addMiniNets = /\b(mini.?net|small net)\b/.test(lower);
@@ -237,16 +292,23 @@ function parsePrompt(rawPrompt: string): ParsedIntent {
   const emphasizeRebound = /\b(rebound|second chance)\b/.test(lower);
   const emphasizeOneTimer = /\b(one.?timer|1t|clap bomb)\b/.test(lower);
   const emphasizeScreen = /\b(screen|tip|deflect|traffic)\b/.test(lower);
+  const emphasizeSaucer = /\b(saucer|sauce)\b/.test(lower);
+  const emphasizeRim = /\b(rim|hard around|ring the boards)\b/.test(lower);
 
   const tags: string[] = [bestRule.label];
   if (ageBand) tags.push(ageBand.toUpperCase());
   if (halfIce) tags.push('Half-Ice Station');
   if (addPressure) tags.push('+Defender Pressure');
+  if (continuousLoop) tags.push('Continuous Loop');
+  if (secondWave) tags.push('2-Wave Flow');
+  if (noGoalie) tags.push('No Goalie');
   if (mirrorWings) tags.push('Mirrored Side');
   if (addCones) tags.push('Cones');
   if (addTires) tags.push('Tires');
   if (addMiniNets) tags.push('Mini-Nets');
   if (emphasizeOneTimer) tags.push('One-Timer');
+  if (emphasizeSaucer) tags.push('Saucer Pass');
+  if (emphasizeRim) tags.push('Rim Pass');
   if (emphasizeRebound) tags.push('Rebound');
   if (emphasizeScreen) tags.push('Net-Front Screen');
 
@@ -261,6 +323,9 @@ function parsePrompt(rawPrompt: string): ParsedIntent {
     mirrorWings,
     addPressure,
     halfIce,
+    continuousLoop,
+    secondWave,
+    noGoalie,
     addCones,
     addTires,
     addMiniNets,
@@ -268,6 +333,8 @@ function parsePrompt(rawPrompt: string): ParsedIntent {
     emphasizeRebound,
     emphasizeOneTimer,
     emphasizeScreen,
+    emphasizeSaucer,
+    emphasizeRim,
     customTitle,
     tags,
   };
@@ -346,6 +413,18 @@ export function generateDrillFromPrompt(prompt: string): GeneratedDrillResult {
   if (intent.addPressure) {
     drill = addDefenderPressure(drill).drill;
   }
+  if (intent.secondWave) {
+    drill = addContinuousSecondWave(drill);
+  }
+  if (intent.noGoalie) {
+    const keptIds = new Set(drill.players.filter(p => p.role !== 'G').map(p => p.id));
+    drill = {
+      ...drill,
+      players: drill.players.filter(p => keptIds.has(p.id)),
+      skatePaths: drill.skatePaths.filter(r => keptIds.has(r.ownerId)),
+      events: drill.events.filter(ev => keptIds.has(ev.fromPlayerId) && (ev.type !== 'pass' || keptIds.has(ev.toPlayerId))),
+    };
+  }
   if (intent.ageBand) {
     drill = scaleDrillTempo(drill, intent.ageBand);
   }
@@ -381,16 +460,36 @@ export function generateDrillFromPrompt(prompt: string): GeneratedDrillResult {
     });
   }
 
-  // Apply finishing intent modifiers (e.g. rebound shot result or coaching cues).
+  // Apply finishing & pass-style intent modifiers.
+  let firstPassTagged = false;
   const events = drill.events.map((ev, idx) => {
-    if (ev.type === 'shot' && idx === drill.events.length - 1 && intent.emphasizeRebound) {
-      return { ...ev, result: 'rebound' as const };
+    if (ev.type === 'pass') {
+      if (intent.emphasizeRim && !firstPassTagged) {
+        firstPassTagged = true;
+        return { ...ev, passStyle: 'rim' as const };
+      }
+      if (intent.emphasizeSaucer) {
+        return { ...ev, passStyle: 'saucer' as const };
+      }
+    }
+    if (ev.type === 'shot' && idx === drill.events.length - 1) {
+      return {
+        ...ev,
+        ...(intent.emphasizeRebound ? { result: 'rebound' as const } : {}),
+        ...(intent.emphasizeOneTimer
+          ? { shotStyle: 'one-timer' as const }
+          : intent.emphasizeScreen
+            ? { shotStyle: 'screen-tip' as const }
+            : {}),
+      };
     }
     return ev;
   });
 
   const extraCues: string[] = [];
   if (intent.emphasizeOneTimer) extraCues.push('Load weight early and snap the one-timer cleanly in stride.');
+  if (intent.emphasizeSaucer) extraCues.push('Cushion the saucer pass smoothly and keep the puck flat through the seam.');
+  if (intent.emphasizeRim) extraCues.push('Snap the rim hard along the dasher boards so support wins the race cleanly.');
   if (intent.emphasizeRebound) extraCues.push('Crash the crease hard for second-chance rebounds.');
   if (intent.emphasizeScreen) extraCues.push('Establish eyes-taking net-front traffic right before the shot release.');
 
@@ -404,6 +503,7 @@ export function generateDrillFromPrompt(prompt: string): GeneratedDrillResult {
       timeLimitSeconds: drill.settings?.timeLimitSeconds ?? 8,
       reducedEffects: drill.settings?.reducedEffects ?? false,
       ...drill.settings,
+      ...(intent.continuousLoop ? { finishPolicy: 'loop' as const } : {}),
       coaching: {
         teams: drill.settings?.coaching?.teams ?? { home: 'Home', away: 'Away' },
         objective: prompt.trim() || drill.settings?.coaching?.objective || label,

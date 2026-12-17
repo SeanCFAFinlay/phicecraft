@@ -41,11 +41,15 @@ export function squaredGoaliePosition(rest: Point, puck: Point): Point {
   const depth = Math.max(MIN_DEPTH, Math.hypot(rest.x - net.x, rest.y - net.y));
   const ahead = (puck.x - net.x) * outward;
   const across = puck.y - net.y;
+  const puckDist = Math.hypot(ahead, across);
   const limit = Math.PI / 2;
   const angle = Math.max(-limit, Math.min(limit, Math.atan2(across, ahead)));
-  // Full depth straight out front, about half of it on the post.
+  // Full depth straight out front from mid/high slot, tucking up to 24% tighter
+  // to the goal line on close-in net-front threats (< 21 ft) to protect against
+  // dekes and backdoor passes, and sealing to the post at sharp angles.
   const share = Math.abs(angle) / limit;
-  const radius = depth * (1 - 0.45 * share * share);
+  const closeInTuck = puckDist < 105 ? 0.76 + 0.24 * Math.max(0, puckDist / 105) : 1;
+  const radius = Math.max(MIN_DEPTH * 0.75, depth * closeInTuck * (1 - 0.45 * share * share));
 
   return {
     x: net.x + outward * Math.cos(angle) * radius,

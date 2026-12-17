@@ -28,11 +28,25 @@ describe('generateDrillFromPrompt', () => {
     expect(lastShot?.result).toBe('rebound');
     expect(validateDrillMechanics(result.drill).filter(i => i.severity === 'error')).toEqual([]);
   });
+
+  it('supports continuous loop, one-timer, saucer pass, two-wave, and no-goalie modifiers', () => {
+    const loopResult = generateDrillFromPrompt(
+      'Continuous loop 3-on-2 trailer with saucer pass and one-timer'
+    );
+    expect(loopResult.drill.settings?.finishPolicy).toBe('loop');
+    expect(loopResult.drill.events.some(e => e.type === 'pass' && e.passStyle === 'saucer')).toBe(true);
+    expect(loopResult.drill.events.some(e => e.type === 'shot' && e.shotStyle === 'one-timer')).toBe(true);
+    expect(validateDrillMechanics(loopResult.drill).filter(i => i.severity === 'error')).toEqual([]);
+
+    const noGoalieResult = generateDrillFromPrompt('U13 neutral zone hinge regroup no goalie');
+    expect(noGoalieResult.drill.players.some(p => p.role === 'G')).toBe(false);
+    expect(validateDrillMechanics(noGoalieResult.drill).filter(i => i.severity === 'error')).toEqual([]);
+  });
 });
 
 describe('PRO_DRILL_TEMPLATES', () => {
-  it('ships 6 valid V3 pro drill documents', () => {
-    expect(PRO_DRILL_TEMPLATES).toHaveLength(6);
+  it('ships 10 valid V3 pro drill documents', () => {
+    expect(PRO_DRILL_TEMPLATES).toHaveLength(10);
     for (const tpl of PRO_DRILL_TEMPLATES) {
       const validation = validateV3Document(tpl.document);
       expect(validation.valid, `template ${tpl.id} should be valid`).toBe(true);

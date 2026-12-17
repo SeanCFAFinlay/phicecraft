@@ -155,6 +155,20 @@ export function sampleSkater(
     ? { x: -Math.cos(heading), y: -Math.sin(heading) }
     : { x: Math.cos(heading), y: Math.sin(heading) };
 
+  const stridePhase = (motion.distance / Math.max(PLAYER_RADIUS * 1.5, 1)) % 1;
+  const baseBlade = getBladePosition(player, constrainedPosition, heading);
+  // Subtle natural stickhandling sweep while cruising/striding at speed;
+  // stays locked to exact authored socket during pass/shot/receive contact.
+  let bladePosition = baseBlade;
+  if (actionPhase === undefined && motion.speed > 18 && !backward) {
+    const sweepWeight = smoothstep(18, 65, motion.speed);
+    const lateralSweep = Math.sin(stridePhase * Math.PI * 2) * PLAYER_RADIUS * 0.14 * sweepWeight;
+    bladePosition = {
+      x: baseBlade.x - Math.sin(heading) * lateralSweep,
+      y: baseBlade.y + Math.cos(heading) * lateralSweep,
+    };
+  }
+
   return {
     id: player.id,
     position: constrainedPosition,
@@ -163,10 +177,10 @@ export function sampleSkater(
     angularVelocity,
     speed: motion.speed,
     routeProgress: sampled.progress,
-    stridePhase: (motion.distance / Math.max(PLAYER_RADIUS * 1.5, 1)) % 1,
+    stridePhase,
     action,
     animationTimeSeconds: timeSeconds,
     ...(actionPhase === undefined ? {} : { actionPhase }),
-    bladePosition: getBladePosition(player, constrainedPosition, heading),
+    bladePosition,
   };
 }

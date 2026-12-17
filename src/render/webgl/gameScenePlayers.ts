@@ -451,6 +451,14 @@ function drawBody(g: Graphics, bodyR: number, isGoalie: boolean, palette: Skater
   const depth = 0.72;
   const width = 0.94;
 
+  // Subtle skate boot toes + steel blade tips peeking beneath the skating stance
+  g.roundRect(bodyR * 0.42, -bodyR * 0.56, bodyR * 0.46, bodyR * 0.16, bodyR * 0.07)
+    .fill(0x0f172a)
+    .stroke({ color: 0xe2e8f0, alpha: 0.8, width: 0.8 });
+  g.roundRect(-bodyR * 0.54, bodyR * 0.38, bodyR * 0.44, bodyR * 0.16, bodyR * 0.07)
+    .fill(0x0f172a)
+    .stroke({ color: 0xe2e8f0, alpha: 0.8, width: 0.8 });
+
   // Crisp broadcast outer halo + dark micro-outline for instant pop on white ice
   g.ellipse(0, 0, bodyR * (depth + 0.1), bodyR * (width + 0.1))
     .fill({ color: 0xffffff, alpha: 0.97 })
@@ -462,15 +470,18 @@ function drawBody(g: Graphics, bodyR: number, isGoalie: boolean, palette: Skater
     .stroke({ color: dark, width: 1.4 });
 
   // Contoured shoulder pad caps (top & bottom in local space)
-  g.ellipse(bodyR * 0.04, -bodyR * 0.56, bodyR * 0.44, bodyR * 0.34).fill({ color: light, alpha: 0.24 });
-  g.ellipse(bodyR * 0.04, bodyR * 0.56, bodyR * 0.44, bodyR * 0.34).fill({ color: light, alpha: 0.24 });
+  g.ellipse(bodyR * 0.04, -bodyR * 0.56, bodyR * 0.44, bodyR * 0.34).fill({ color: light, alpha: 0.26 });
+  g.ellipse(bodyR * 0.04, bodyR * 0.56, bodyR * 0.44, bodyR * 0.34).fill({ color: light, alpha: 0.26 });
 
   // Classic hockey jersey sleeve trim stripes
-  g.roundRect(-bodyR * 0.26, -bodyR * 0.88, bodyR * 0.52, bodyR * 0.13, bodyR * 0.06).fill({ color: 0xffffff, alpha: 0.78 });
-  g.roundRect(-bodyR * 0.26, bodyR * 0.75, bodyR * 0.52, bodyR * 0.13, bodyR * 0.06).fill({ color: 0xffffff, alpha: 0.78 });
+  g.roundRect(-bodyR * 0.26, -bodyR * 0.88, bodyR * 0.52, bodyR * 0.13, bodyR * 0.06).fill({ color: 0xffffff, alpha: 0.82 });
+  g.roundRect(-bodyR * 0.26, bodyR * 0.75, bodyR * 0.52, bodyR * 0.13, bodyR * 0.06).fill({ color: 0xffffff, alpha: 0.82 });
 
   // Back-hem depth shade (gives 3D overhead volume)
   g.ellipse(-bodyR * 0.32, 0, bodyR * 0.3, bodyR * 0.72).fill({ color: dark, alpha: 0.38 });
+
+  // Crisp collar trim ring behind helmet
+  g.ellipse(bodyR * 0.24, 0, bodyR * 0.16, bodyR * 0.28).fill({ color: 0xffffff, alpha: 0.78 });
 
   // Pro helmet with specular sheen and crisp tinted visor
   const helmetX = bodyR * 0.48;
@@ -478,9 +489,9 @@ function drawBody(g: Graphics, bodyR: number, isGoalie: boolean, palette: Skater
   g.circle(helmetX, 0, helmetR)
     .fill(shadeToNumber(palette.helmet))
     .stroke({ color: 0x07111a, width: 1.3 });
-  g.circle(helmetX - helmetR * 0.28, -helmetR * 0.28, helmetR * 0.3).fill({ color: 0xffffff, alpha: 0.34 });
+  g.circle(helmetX - helmetR * 0.28, -helmetR * 0.28, helmetR * 0.32).fill({ color: 0xffffff, alpha: 0.38 });
   g.arc(helmetX + helmetR * 0.08, 0, helmetR * 0.82, -0.78, 0.78)
-    .stroke({ color: 0x7dd3fc, alpha: 0.95, width: 1.6, cap: 'round' });
+    .stroke({ color: 0x7dd3fc, alpha: 0.96, width: 1.7, cap: 'round' });
 }
 
 /** Most of a stride's sway, in radians, at full skating speed. */

@@ -25,6 +25,7 @@ export interface RouteOverlay3D {
 }
 
 const LINE_ELEVATION = 0.018;
+const HALO_ELEVATION = 0.0155;
 const SHADOW_ELEVATION = 0.013;
 const NO_REFLECT_LAYER = 1;
 
@@ -169,7 +170,7 @@ function createFlatArrow(
 
 function createStepBadgeSprite(label: string, colorHex: string, position: THREE.Vector3, bag: DisposableBag): THREE.Sprite | null {
   if (typeof document === 'undefined') return null;
-  const size = 112;
+  const size = 160;
   const canvas = document.createElement('canvas');
   canvas.width = size;
   canvas.height = size;
@@ -182,9 +183,9 @@ function createStepBadgeSprite(label: string, colorHex: string, position: THREE.
 
     // Broadcast obsidian-glass medallion with soft elevation shadow
     ctx.save();
-    ctx.shadowColor = 'rgba(2, 6, 14, 0.6)';
-    ctx.shadowBlur = 10;
-    ctx.shadowOffsetY = 4;
+    ctx.shadowColor = 'rgba(2, 6, 14, 0.62)';
+    ctx.shadowBlur = 14;
+    ctx.shadowOffsetY = 5;
     ctx.beginPath();
     ctx.arc(cx, cy, r, 0, Math.PI * 2);
     const grad = ctx.createLinearGradient(cx, cy - r, cx, cy + r);
@@ -197,35 +198,36 @@ function createStepBadgeSprite(label: string, colorHex: string, position: THREE.
     // Subtle top glass sheen clipped inside medallion
     ctx.save();
     ctx.beginPath();
-    ctx.arc(cx, cy, r - 3, 0, Math.PI * 2);
+    ctx.arc(cx, cy, r - 4, 0, Math.PI * 2);
     ctx.clip();
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.11)';
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.13)';
     ctx.fillRect(cx - r, cy - r, r * 2, r * 0.72);
     ctx.restore();
 
     // Vibrant broadcast accent ring
     ctx.beginPath();
     ctx.arc(cx, cy, r, 0, Math.PI * 2);
-    ctx.lineWidth = 7.5;
+    ctx.lineWidth = 10.5;
     ctx.strokeStyle = colorHex;
     ctx.stroke();
 
     // Crisp micro outer rim
     ctx.beginPath();
-    ctx.arc(cx, cy, r + 3.5, 0, Math.PI * 2);
-    ctx.lineWidth = 1.6;
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
+    ctx.arc(cx, cy, r + 5, 0, Math.PI * 2);
+    ctx.lineWidth = 2.2;
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.3)';
     ctx.stroke();
 
     // High-contrast luminous step number
     ctx.fillStyle = '#f8fafc';
-    ctx.font = '800 44px "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif';
+    ctx.font = '800 62px "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(label, cx, cy + 2);
+    ctx.fillText(label, cx, cy + 3);
   }
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 8;
   bag.textures.add(texture);
   const material = new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false, depthWrite: false });
   bag.materials.add(material);
@@ -245,15 +247,24 @@ function addRibbon(
   shadowMaterial: THREE.Material,
   dashed: { dash: number; gap: number } | null,
   bag: DisposableBag,
-  name: string
+  name: string,
+  haloMaterial?: THREE.Material
 ): void {
   const runs = dashed ? splitDashedRuns(points, dashed.dash, dashed.gap) : [points];
   for (const run of runs) {
     const shadowPts = run.map(p => new THREE.Vector3(p.x, SHADOW_ELEVATION, p.z));
-    const shadowGeo = buildRibbonGeometry(shadowPts, halfWidth + 0.035);
+    const shadowGeo = buildRibbonGeometry(shadowPts, halfWidth + 0.05);
     if (shadowGeo) {
       bag.geometries.add(shadowGeo);
       group.add(new THREE.Mesh(shadowGeo, shadowMaterial));
+    }
+    if (haloMaterial) {
+      const haloPts = run.map(p => new THREE.Vector3(p.x, HALO_ELEVATION, p.z));
+      const haloGeo = buildRibbonGeometry(haloPts, halfWidth + 0.032);
+      if (haloGeo) {
+        bag.geometries.add(haloGeo);
+        group.add(new THREE.Mesh(haloGeo, haloMaterial));
+      }
     }
     const geo = buildRibbonGeometry(run, halfWidth);
     if (geo) {
@@ -290,6 +301,15 @@ function createSkateSegmentGroup(
   });
   bag.materials.add(material);
 
+  const haloMaterial = new THREE.MeshBasicMaterial({
+    color: 0xf8fbff,
+    transparent: true,
+    opacity: 0.72,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  bag.materials.add(haloMaterial);
+
   const group = new THREE.Group();
   const dashed =
     mode === 'backward'
@@ -297,7 +317,7 @@ function createSkateSegmentGroup(
       : mode === 'glide'
         ? { dash: 0.28, gap: 0.34 }
         : null;
-  addRibbon(group, worldPoints, 0.085, material, shadowMaterial, dashed, bag, name);
+  addRibbon(group, worldPoints, 0.088, material, shadowMaterial, dashed, bag, name, haloMaterial);
 
   for (const t of [0.3, 0.65]) {
     const sample = pointAndDirAtFraction(worldPoints, t);

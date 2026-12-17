@@ -47,4 +47,13 @@ describe('a goalie playing the angle', () => {
     const skatingOut = { x: 600, y: 200 };
     expect(squaredGoaliePosition(skatingOut, { x: 700, y: 90 })).toEqual(skatingOut);
   });
+
+  it('tucks slightly tighter toward the goal line on close-in net-front threats while staying square', () => {
+    const farPuck = { x: 740, y: net.y };
+    const closePuck = { x: net.x - 40, y: net.y };
+    const atFar = squaredGoaliePosition(rest, farPuck);
+    const atClose = squaredGoaliePosition(rest, closePuck);
+    expect(net.x - atClose.x).toBeLessThan(net.x - atFar.x);
+    expect(atClose.y).toBeCloseTo(net.y);
+  });
 });
