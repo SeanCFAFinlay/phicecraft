@@ -44,19 +44,19 @@ import { Container, Graphics, Sprite, Text, Texture, FillGradient, type TextStyl
 import { fitInCircle } from '@/render/teamLogo';
 import { RINK, RINK_MARKS as M, COLORS, FT } from '@/core/constants';
 
-/** Text is baked into the static scene at this resolution so labels and the centre crest stay crisp when zoomed. */
-const TEXT_RESOLUTION = 2;
+/** Text is baked into the static scene at high resolution so labels and the centre crest stay razor-sharp when zoomed. */
+const TEXT_RESOLUTION = 3;
 
 // ----------------------------------------------------------------------------
 // Ice surface
 // ----------------------------------------------------------------------------
 
 function buildIceSurface(): Graphics {
-  const { x, y, width, height, cornerRadius } = RINK;
+  const { x, y, width, height, cornerRadius, centerX, centerY } = RINK;
   const gradient = new FillGradient({
     colorStops: [
-      { offset: 0, color: '#f3f8fc' },
-      { offset: 0.48, color: '#eaf3fa' },
+      { offset: 0, color: '#f4f9fd' },
+      { offset: 0.48, color: '#ebf4fb' },
       { offset: 1, color: '#e1eef8' },
     ],
   });
@@ -67,12 +67,18 @@ function buildIceSurface(): Graphics {
   for (let i = 1; i < 8; i += 2) {
     const by = y + i * bandHeight;
     const inset = i === 1 || i === 7 ? cornerRadius * 0.35 : 4;
-    g.rect(x + inset, by, width - inset * 2, bandHeight).fill({ color: 0xffffff, alpha: 0.22 });
+    g.rect(x + inset, by, width - inset * 2, bandHeight).fill({ color: 0xffffff, alpha: 0.24 });
+  }
+
+  // Soft overhead broadcast arena light pools baked once into the static sheet (0ms per frame)
+  for (const lx of [x + width * 0.22, centerX, x + width * 0.78]) {
+    g.ellipse(lx, centerY, width * 0.14, height * 0.32).fill({ color: 0xffffff, alpha: 0.16 });
+    g.ellipse(lx, centerY, width * 0.08, height * 0.18).fill({ color: 0xffffff, alpha: 0.12 });
   }
 
   // Subtle recessed inner-board shadow for realistic ice depth
   g.roundRect(x + 2, y + 2, width - 4, height - 4, Math.max(0, cornerRadius - 2)).stroke({
-    color: 'rgba(15, 35, 58, 0.14)',
+    color: 'rgba(15, 35, 58, 0.15)',
     width: 6,
   });
 

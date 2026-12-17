@@ -62,10 +62,13 @@ export class QualityStore {
 
   /**
    * Report frame pacing directly using performance timestamp.
+   * Ignores long idle gaps (> 250ms, e.g. tab switch or pause/resume) so
+   * returning to an active session never counts as a dropped frame.
    */
   reportFrameTimestamp = (now: number, drawDurationMs: number): void => {
-    const interval = this.lastFrameTimestamp > 0 ? now - this.lastFrameTimestamp : 16.6;
+    const rawInterval = this.lastFrameTimestamp > 0 ? now - this.lastFrameTimestamp : 16.6;
     this.lastFrameTimestamp = now;
+    const interval = rawInterval > 250 ? 16.6 : rawInterval;
     this.reportFrameTime(drawDurationMs, interval);
   };
 

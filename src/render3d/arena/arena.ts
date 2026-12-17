@@ -53,10 +53,10 @@ export interface Arena {
 function buildLights(quality: RenderQuality): THREE.Group {
   const group = new THREE.Group();
   group.name = 'lights';
-  const hemisphere = new THREE.HemisphereLight(0xeaf3ff, 0x16202e, 0.68);
+  const hemisphere = new THREE.HemisphereLight(0xf0f6ff, 0x162231, 0.74);
   group.add(hemisphere);
 
-  const key = new THREE.DirectionalLight(0xfdfeff, 1.38);
+  const key = new THREE.DirectionalLight(0xffffff, 1.44);
   key.name = 'key-light';
   key.position.set(ICE_LENGTH * 0.08, 40, ICE_WIDTH * 0.12);
   key.target.position.set(0, 0, 0);

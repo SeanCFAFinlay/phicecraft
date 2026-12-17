@@ -125,7 +125,7 @@ export function createCoachToken(): CoachToken {
   const container = new Container({ label: 'coach' });
   const selectionRing = new Graphics();
   const body = new Graphics();
-  const label = new Text({ text: 'COACH', resolution: 2, style: COACH_LABEL_STYLE });
+  const label = new Text({ text: 'COACH', resolution: 3, style: COACH_LABEL_STYLE });
   label.anchor.set(0.5, 0);
   label.position.set(0, COACH_RADIUS + 2);
   container.addChild(selectionRing, body, label);
@@ -339,7 +339,7 @@ export function updateEquipment(
     const token = pool.get(item.id);
     token.container.position.set(item.position.x, item.position.y);
     token.container.rotation = item.rotation ?? 0;
-    redraw(token.body, `${item.kind}|${JSON.stringify(item.size ?? null)}|${item.count ?? ''}`, g => drawEquipmentBody(g, item));
+    redraw(token.body, `${item.kind}|${item.size?.width ?? ''}|${item.size?.height ?? ''}|${item.count ?? ''}`, g => drawEquipmentBody(g, item));
     const selected = item.id === selectedEquipmentId;
     redraw(token.selectionRing, `${item.kind}|${selected}`, g => updateEquipmentSelectionRing(g, item, selected));
   }
@@ -366,7 +366,7 @@ const ANNOTATION_STYLE: TextStyleOptions = {
 export function createAnnotationToken(): AnnotationToken {
   const container = new Container({ label: 'annotation' });
   const shape = new Graphics();
-  const label = new Text({ text: '', resolution: 2, style: ANNOTATION_STYLE });
+  const label = new Text({ text: '', resolution: 3, style: ANNOTATION_STYLE });
   label.anchor.set(0.5);
   container.addChild(shape, label);
   return { container, shape, label };
@@ -417,14 +417,25 @@ export function updateGhostTrails(pool: GraphicsKeyedPool, input: DynamicLayerIn
   pool.begin();
   if (input.isPlaying) {
     input.ghostTrails.forEach((playerId, points) => {
-      if (points.length < 2) return;
+      const len = points.length;
+      if (len < 2) return;
       const g = pool.get(String(playerId));
       const player = players.find(p => p.id === playerId);
       const color = player ? (player.team === 'home' ? rgb(220, 57, 70) : rgb(58, 134, 255)) : rgb(180, 180, 180);
-      for (let i = 1; i < points.length; i++) {
-        const alpha = (i / points.length) * 0.26;
-        const width = Math.max(1, (i / points.length) * 5);
-        g.moveTo(points[i - 1].x, points[i - 1].y).lineTo(points[i].x, points[i].y).stroke({ color, alpha, width, cap: 'round' });
+      // Batch trail points into 4 tapered bands instead of 25+ individual stroke calls per player.
+      const bands = Math.min(4, len - 1);
+      for (let b = 0; b < bands; b++) {
+        const start = Math.floor((b * (len - 1)) / bands);
+        const end = Math.floor(((b + 1) * (len - 1)) / bands);
+        if (end <= start) continue;
+        const frac = (b + 1) / bands;
+        const alpha = frac * 0.25;
+        const width = Math.max(1.2, frac * 4.8);
+        g.moveTo(points[start].x, points[start].y);
+        for (let i = start + 1; i <= end; i++) {
+          g.lineTo(points[i].x, points[i].y);
+        }
+        g.stroke({ color, alpha, width, cap: 'round', join: 'round' });
       }
     });
   }
@@ -628,7 +639,7 @@ export interface EventPlaybackHighlight {
 export function createEventToken(): EventToken {
   const container = new Container();
   const line = new Graphics();
-  const badge = new Text({ text: '', resolution: 2, style: BADGE_STYLE });
+  const badge = new Text({ text: '', resolution: 3, style: BADGE_STYLE });
   badge.anchor.set(0.5);
   container.addChild(line, badge);
   return { container, line, badge };
@@ -743,6 +754,22 @@ function drawEventBody(
   }
 }
 
+function eventVisualKey(event: DrillEvent): string {
+  let wp = '';
+  if (event.waypoints && event.waypoints.length > 0) {
+    for (let i = 0; i < event.waypoints.length; i++) {
+      wp += `|${Math.round(event.waypoints[i].x * 4)},${Math.round(event.waypoints[i].y * 4)}`;
+    }
+  }
+  const style =
+    event.type === 'pass'
+      ? event.passStyle ?? ''
+      : event.type === 'shot'
+        ? event.shotStyle ?? ''
+        : '';
+  return `${event.type}|${event.team}|${style}|${event.shape ?? ''}|${Math.round(event.fromPoint.x * 4)},${Math.round(event.fromPoint.y * 4)}>${Math.round(event.toPoint.x * 4)},${Math.round(event.toPoint.y * 4)}${wp}`;
+}
+
 export function updateEvents(
   pool: TokenPool<EventToken>,
   events: DrillEvent[],
@@ -758,7 +785,7 @@ export function updateEvents(
     const isCompleted = playbackActive && Boolean(highlight?.completedEventIds.has(event.id));
     const alpha = !playbackActive ? 0.96 : isActive ? 1 : isCompleted ? 0.42 : 0.68;
     const stateTag = isActive ? 'act' : isCompleted ? 'done' : playbackActive ? 'fut' : 'rest';
-    redraw(token.line, `${index}|${selected}|${stateTag}|${JSON.stringify(event)}`, () => {
+    redraw(token.line, `${index}|${selected}|${stateTag}|${eventVisualKey(event)}`, () => {
       drawEventBody(token, event, index + 1, alpha, isActive);
       if (selected) {
         for (const point of [event.fromPoint, event.toPoint]) {
@@ -969,8 +996,10 @@ export function updateAnimatedPuck(g: Graphics, puck: AnimatedPuck | null): void
       .ellipse(1.6, 2.2, 7.4, 5.4)
       .fill({ color: 0x071520, alpha: 0.28 })
       .ellipse(0, 0, 7, 5)
-      .fill(0x111111)
-      .stroke({ color: 0xffffff, alpha: loose ? 1 : 0.62, width: loose ? 2.2 : 1.5 })
+      .fill(0x0b0f14)
+      .stroke({ color: 0xffffff, alpha: loose ? 1 : 0.7, width: loose ? 2.2 : 1.5 })
+      .ellipse(-1.8, -1.4, 2.2, 1.1)
+      .fill({ color: 0xffffff, alpha: 0.34 })
   );
   g.position.set(puck.x, puck.y);
 }
@@ -1023,12 +1052,17 @@ export function updateDiagnostics(
 }
 
 // ----------------------------------------------------------------------------
-// Glow layer — the ONLY container a BlurFilter is ever attached to, and only
-// at `quality === 'high'` (the brief's explicit rule). `'low'` sheds glow
-// entirely; `'medium'` keeps the plain (unblurred) rings/strokes the other
-// groups already draw, so nothing actually vanishes at 'medium' - only the
-// soft bloom on top of them does.
+// Glow layer — zero-FBO multi-ring luminous broadcast halos rendered directly
+// into the dynamic pass at `quality === 'high'`. Replaces the full-screen
+// BlurFilter offscreen FBO pass so every playback frame stays locked at 60fps
+// while keeping crisp, vibrant puck & carrier beacons.
 // ----------------------------------------------------------------------------
+
+function drawSoftHaloRing(g: Graphics, x: number, y: number, radius: number, color: number, peakAlpha: number): void {
+  g.circle(x, y, radius + 3).stroke({ color, alpha: peakAlpha * 0.28, width: 8 });
+  g.circle(x, y, radius + 1).stroke({ color, alpha: peakAlpha * 0.52, width: 4.5 });
+  g.circle(x, y, radius).stroke({ color, alpha: peakAlpha * 0.85, width: 2.2 });
+}
 
 export function updateGlow(
   g: Graphics,
@@ -1039,18 +1073,19 @@ export function updateGlow(
   g.clear();
   if (input.puck?.visible && (input.puck.state === 'in_flight' || input.puck.state === 'shot' || input.puck.state === 'loose')) {
     const color = input.puck.state === 'shot' ? rgb(255, 107, 15) : rgb(255, 214, 10);
-    g.circle(input.puck.x, input.puck.y, 10).fill({ color, alpha: 0.35 });
+    g.circle(input.puck.x, input.puck.y, 15).fill({ color, alpha: 0.14 });
+    g.circle(input.puck.x, input.puck.y, 10).fill({ color, alpha: 0.28 });
   }
 
   const liveCarrierId = input.puck?.carrierId;
   if (liveCarrierId) {
     const carrier = players.find(p => p.id === liveCarrierId);
-    if (carrier) g.circle(carrier.x, carrier.y, PLAYER_RADIUS + 6).stroke({ color: 0x00e5ff, alpha: 0.55, width: 6 });
+    if (carrier) drawSoftHaloRing(g, carrier.x, carrier.y, PLAYER_RADIUS + 6, 0x00e5ff, 0.55);
   } else {
     const holder = getCurrentPuckHolder(input.drill.players, input.drill.events);
     if (!input.puck && holder) {
       const carrier = players.find(p => p.id === holder.id);
-      if (carrier) g.circle(carrier.x, carrier.y, PLAYER_RADIUS + 5).stroke({ color: 0xffd60a, alpha: 0.5, width: 6 });
+      if (carrier) drawSoftHaloRing(g, carrier.x, carrier.y, PLAYER_RADIUS + 5, 0xffd60a, 0.5);
     }
   }
 
@@ -1058,7 +1093,7 @@ export function updateGlow(
     for (const candidate of passCandidates.candidates) {
       const at = players.find(p => p.id === candidate.actorId);
       if (!at) continue;
-      g.circle(at.x, at.y, PLAYER_RADIUS + 9).stroke({ color: CATCH_COLOR[candidate.predictedCatchQuality], alpha: 0.4, width: 6 });
+      drawSoftHaloRing(g, at.x, at.y, PLAYER_RADIUS + 9, CATCH_COLOR[candidate.predictedCatchQuality], 0.42);
     }
   }
 }

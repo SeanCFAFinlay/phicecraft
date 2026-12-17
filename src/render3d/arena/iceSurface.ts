@@ -415,12 +415,12 @@ export function createIceSurface(quality: RenderQuality): IceSurface {
     map,
     roughnessMap,
     // The roughness map's green channel is multiplied by this.
-    roughness: roughnessMap ? 0.9 : 0.34,
+    roughness: roughnessMap ? 0.86 : 0.32,
     metalness: 0,
-    clearcoat: quality === 'low' ? 0 : 0.52,
-    clearcoatRoughness: 0.22,
+    clearcoat: quality === 'low' ? 0 : 0.62,
+    clearcoatRoughness: 0.16,
     alphaTest: 0.5,
-    envMapIntensity: 0.88,
+    envMapIntensity: 0.96,
   });
   const mesh = new THREE.Mesh(geometry, material);
   mesh.name = 'ice';

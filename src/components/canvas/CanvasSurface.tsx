@@ -107,10 +107,15 @@ export function CanvasSurface() {
     if (!renderer || layers.width === 0) return;
 
     const started = performance.now();
-    const interval = lastFrameTimestampRef.current > 0 ? started - lastFrameTimestampRef.current : undefined;
-    lastFrameTimestampRef.current = started;
-
     const current = stateRef.current;
+    const isPlaying = current.playback.isPlaying;
+    const rawInterval = lastFrameTimestampRef.current > 0 ? started - lastFrameTimestampRef.current : undefined;
+    // Only feed inter-frame pacing during continuous playback and ignore idle gaps
+    // (> 250ms, e.g. pausing, switching tabs, or clicking between edits) so routine
+    // authoring never triggers false quality downgrades to blurry medium/low tiers.
+    const interval = isPlaying && rawInterval !== undefined && rawInterval < 250 ? rawInterval : undefined;
+    lastFrameTimestampRef.current = isPlaying ? started : 0;
+
     const frame = playback.getFrame();
     const puck = frame.puck ?? (
       current.drill.initialPuck && !current.drill.players.some(player => player.hasPuck)
@@ -156,7 +161,9 @@ export function CanvasSurface() {
     });
 
     const elapsed = performance.now() - started;
-    layers.reportFrameTime(elapsed, interval);
+    if (isPlaying || elapsed > 16.7) {
+      layers.reportFrameTime(elapsed, interval);
+    }
   }, [camera, playback, layers]);
 
   const drawStatic = useCallback(() => {

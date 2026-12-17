@@ -92,6 +92,7 @@ async function buildRenderer(
     // move. Tile-based phone GPUs resolve it almost for free.
     antialias: true,
     resolution: 1,
+    powerPreference: 'high-performance',
     preserveDrawingBuffer,
   });
   detachPixiPointerEvents(renderer);

@@ -115,7 +115,7 @@ export function createPlayerToken(): PlayerToken {
   const stick = new Graphics();
   const vectorBody = new Graphics();
   const sprite = new Sprite(Texture.EMPTY);
-  const number = new Text({ text: '', resolution: 2, style: NUMBER_STYLE });
+  const number = new Text({ text: '', resolution: 3, style: NUMBER_STYLE });
   number.anchor.set(0.5);
 
   bodyGroup.addChild(shadow, stick, vectorBody, sprite, number);

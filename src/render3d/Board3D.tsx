@@ -189,7 +189,7 @@ export default function Board3D({ quality: requestedQuality = 'high' }: Board3DP
     renderer.shadowMap.autoUpdate = false;
     renderer.shadowMap.needsUpdate = true;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.0;
+    renderer.toneMappingExposure = 1.06;
     renderer.setClearColor(ARENA_BACKGROUND, 1);
     // Draw calls and triangles are counted across every pass of a frame.
     renderer.info.autoReset = false;
@@ -298,22 +298,37 @@ export default function Board3D({ quality: requestedQuality = 'high' }: Board3DP
       perspectiveCamera.lookAt(target.x, target.y, target.z);
     };
 
+    let playbackRenderTick = 0;
+
     /** `cameraOnly`: nothing on the ice moved, so the shadow map can be reused. */
     const render = (cameraOnly = false) => {
-      if (!cameraOnly) renderer.shadowMap.needsUpdate = true;
+      const playing = playback.isPlaying;
+      // During continuous 60fps playback, interleave the soft shadow-map pass
+      // and the planar ice-reflection pass on alternating frames (30Hz each)
+      // so both never spike the same frame. Camera orbits, scrubs, and paused
+      // frames always update immediately for razor-sharp accuracy.
+      const shouldUpdateShadow = !cameraOnly && (!playing || playbackRenderTick % 2 === 0);
+      const shouldUpdateReflection = cameraOnly || !playing || playbackRenderTick % 2 === 1;
+      if (playing) playbackRenderTick += 1;
+
+      if (shouldUpdateShadow) renderer.shadowMap.needsUpdate = true;
       applyOrbit();
       perspectiveCamera.updateMatrixWorld();
       keepPuckVisible(puckRootRef.current, perspectiveCamera, puckBaseYRef.current);
       const start = performance.now();
       renderer.info.reset();
       arena.update(perspectiveCamera);
-      arena.renderReflection(renderer, scene, perspectiveCamera);
+      if (shouldUpdateReflection) {
+        arena.renderReflection(renderer, scene, perspectiveCamera);
+      }
       if (postFx) postFx.render();
       else renderer.render(scene, perspectiveCamera);
       const now = performance.now();
       recordBoard3DFrame(now - start, renderer.info.render.calls, renderer.info.render.triangles);
-      if (playback.isPlaying) {
+      if (playing) {
         qualityStore.reportFrameTimestamp(now, now - start);
+      } else {
+        qualityStore.resetPacing();
       }
     };
     renderRef.current = render;

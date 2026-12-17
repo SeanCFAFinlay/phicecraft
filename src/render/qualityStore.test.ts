@@ -63,4 +63,14 @@ describe('QualityStore', () => {
     }
     expect(store.getSnapshot()).toBe('high');
   });
+
+  it('ignores idle gaps (> 250ms) in reportFrameTimestamp so paused clicks or tab switches never downgrade quality', () => {
+    const store = new QualityStore();
+    let now = 1000;
+    for (let i = 0; i < DEGRADE_AFTER * 2; i++) {
+      now += 1500; // 1.5s between edits / clicks
+      store.reportFrameTimestamp(now, 3.5);
+    }
+    expect(store.getSnapshot()).toBe('high');
+  });
 });

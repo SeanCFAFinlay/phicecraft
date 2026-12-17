@@ -37,7 +37,7 @@
 // separate mount entirely, swapped in by AppShell instead of this renderer.
 // ============================================================================
 
-import { BlurFilter, Container, Graphics, Text } from 'pixi.js';
+import { Container, Graphics, Text } from 'pixi.js';
 import type { DrillEvent, ID, Player } from '@/core/types';
 import { jerseyColor } from '@/core/types';
 import type { DynamicLayerInput } from '@/components/canvas/renderDynamic';
@@ -114,9 +114,10 @@ interface InternalGameScene extends GameScene {
   diagnostics: Graphics;
   glowContainer: Container;
   glow: Graphics;
-  glowFilter: BlurFilter;
   compiledCacheKey: unknown;
   compiledCacheValue: ReturnType<typeof compileDrill> | null;
+  renderedEventsCacheKey: unknown;
+  renderedEventsCacheValue: DrillEvent[] | null;
 }
 
 /** Builds the dynamic scene graph ONCE. `updateGameScene` mutates it every frame. */
@@ -143,7 +144,6 @@ export function buildGameScene(): GameScene {
   const diagnostics = new Graphics({ label: 'diagnostics' });
   const glowContainer = new Container({ label: 'glow' });
   const glow = new Graphics();
-  const glowFilter = new BlurFilter({ strength: 6, quality: 2 });
   glowContainer.addChild(glow);
 
   root.addChild(
@@ -196,9 +196,10 @@ export function buildGameScene(): GameScene {
     diagnostics,
     glowContainer,
     glow,
-    glowFilter,
     compiledCacheKey: null,
     compiledCacheValue: null,
+    renderedEventsCacheKey: null,
+    renderedEventsCacheValue: null,
   };
   return scene;
 }
@@ -207,6 +208,8 @@ function compiledFor(scene: InternalGameScene, drill: DynamicLayerInput['drill']
   if (scene.compiledCacheKey === drill && scene.compiledCacheValue) return scene.compiledCacheValue;
   scene.compiledCacheKey = drill;
   scene.compiledCacheValue = compileDrill(drill);
+  scene.renderedEventsCacheKey = null;
+  scene.renderedEventsCacheValue = null;
   return scene.compiledCacheValue;
 }
 
@@ -264,22 +267,31 @@ export function updateGameScene(scene: GameScene, input: DynamicLayerInput): voi
   updateTransientRoute(s.transientRoute, input.transientRoute, drill.players);
 
   const compiled = compiledFor(s, drill);
-  const renderedEvents: DrillEvent[] = compiled.events.map(compiledEvent => {
-    const endpoints = getCompiledEventEndpoints(compiled, compiledEvent);
-    let from = endpoints.from;
-    let to = endpoints.to;
-    let waypoints = compiledEvent.source.waypoints;
-    if (input.draggedEventHandle && input.draggedEventHandle.eventId === compiledEvent.source.id) {
-      if (input.draggedEventHandle.part === 'end') to = input.draggedEventHandle.point;
-      if (input.draggedEventHandle.part === 'start') from = input.draggedEventHandle.point;
-      if (input.draggedEventHandle.part === 'waypoint' && waypoints) {
-        waypoints = waypoints.map((w, idx) =>
-          idx === input.draggedEventHandle!.index ? input.draggedEventHandle!.point : w
-        );
+  let renderedEvents: DrillEvent[];
+  if (!input.draggedEventHandle && s.renderedEventsCacheKey === drill && s.renderedEventsCacheValue) {
+    renderedEvents = s.renderedEventsCacheValue;
+  } else {
+    renderedEvents = compiled.events.map(compiledEvent => {
+      const endpoints = getCompiledEventEndpoints(compiled, compiledEvent);
+      let from = endpoints.from;
+      let to = endpoints.to;
+      let waypoints = compiledEvent.source.waypoints;
+      if (input.draggedEventHandle && input.draggedEventHandle.eventId === compiledEvent.source.id) {
+        if (input.draggedEventHandle.part === 'end') to = input.draggedEventHandle.point;
+        if (input.draggedEventHandle.part === 'start') from = input.draggedEventHandle.point;
+        if (input.draggedEventHandle.part === 'waypoint' && waypoints) {
+          waypoints = waypoints.map((w, idx) =>
+            idx === input.draggedEventHandle!.index ? input.draggedEventHandle!.point : w
+          );
+        }
       }
+      return { ...compiledEvent.source, fromPoint: from, toPoint: to, waypoints };
+    });
+    if (!input.draggedEventHandle) {
+      s.renderedEventsCacheKey = drill;
+      s.renderedEventsCacheValue = renderedEvents;
     }
-    return { ...compiledEvent.source, fromPoint: from, toPoint: to, waypoints };
-  });
+  }
 
   // Highlight active & completed events during playback or scrubbing so the drill is effortless to follow.
   const playbackActive = input.isPlaying || scrubbing;
@@ -364,7 +376,6 @@ export function updateGameScene(scene: GameScene, input: DynamicLayerInput): voi
   const high = input.quality === 'high' && !input.reducedEffects;
   s.glowContainer.visible = high;
   if (high) {
-    s.glowContainer.filters = [s.glowFilter];
     updateGlow(s.glow, input, players, passCandidates);
   }
 }
