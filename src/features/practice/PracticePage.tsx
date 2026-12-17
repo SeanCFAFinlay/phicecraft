@@ -221,14 +221,21 @@ export function PracticePage({ isOpen }: { isOpen?: boolean } = {}) {
     updateActiveSession(updated);
   };
 
-  const handleLoadDrillOnIce = async (block: PracticeBlock) => {
-    if (block.drillId) {
-      close();
-      await commands.useTemplate(block.drillId);
-      return;
-    }
-    // If not a template, close to let coach draw it
+  const handleLoadDrillOnIce = async (block: PracticeBlock, options?: { loopAndPlay?: boolean }) => {
+    setIsRunnerOpen(false);
     close();
+    if (block.drillId) {
+      const isTemplate = DRILL_TEMPLATES.some(t => t.id === block.drillId);
+      if (isTemplate) {
+        await commands.useTemplate(block.drillId);
+      } else {
+        await commands.loadDrill(block.drillId);
+      }
+    }
+    if (options?.loopAndPlay) {
+      commands.setPlaybackLoop(true);
+      commands.requestPlaybackStart();
+    }
   };
 
   const handleCopyClipboard = async () => {
@@ -326,13 +333,14 @@ export function PracticePage({ isOpen }: { isOpen?: boolean } = {}) {
   }, [metrics, templateCandidateDocs, activeSession?.blocks, activeSession?.ageBand, criteriaGoalies, criteriaRinkArea]);
 
   return (
-    <Sheet
-      open={open}
-      title="Practice plans"
-      description="Plan complete practices, station splits, timelines and equipment"
-      onClose={close}
-      size="full"
-    >
+    <>
+      <Sheet
+        open={open}
+        title="Practice plans"
+        description="Plan complete practices, station splits, timelines and equipment"
+        onClose={close}
+        size="full"
+      >
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-3 pb-20 safe-bottom">
         <div className="flex flex-wrap items-center justify-end gap-3">
           <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
@@ -1330,13 +1338,16 @@ export function PracticePage({ isOpen }: { isOpen?: boolean } = {}) {
           </div>
         )}
       </div>
+      </Sheet>
 
       {isRunnerOpen && activeSession && (
         <PracticeRunner
           session={activeSession}
           onClose={() => setIsRunnerOpen(false)}
+          onOpenDrillOnIce={block => handleLoadDrillOnIce(block)}
+          onLoopDrillOnIce={block => handleLoadDrillOnIce(block, { loopAndPlay: true })}
         />
       )}
-    </Sheet>
+    </>
   );
 }

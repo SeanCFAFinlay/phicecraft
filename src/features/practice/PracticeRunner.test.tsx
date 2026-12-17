@@ -1,6 +1,7 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { PracticeRunner } from './PracticeRunner';
+import { buildPracticeDebriefText } from './practiceRunnerUtils';
 import { loadSessionRunState } from './practiceRunnerStorage';
 import { createBlankPracticeSession, createCustomBlock } from '@/domain/practice/practiceStore';
 import type { PracticeSession } from '@/domain/practice/types';
@@ -61,5 +62,37 @@ describe('PracticeRunner', () => {
 
     const stored = loadSessionRunState(session.id);
     expect(stored.observations[session.blocks[0].id]).toBe('Good stick positioning by defense.');
+  });
+
+  it('toggles whistle cues, supports manual whistle, and invokes Loop on rink', () => {
+    const onLoop = vi.fn();
+    render(<PracticeRunner session={session} onClose={() => {}} onLoopDrillOnIce={onLoop} />);
+
+    const whistleToggle = screen.getByRole('button', { name: 'Whistle on' });
+    fireEvent.click(whistleToggle);
+    expect(screen.getByRole('button', { name: 'Whistle off' })).toBeDefined();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Blow whistle' }));
+    fireEvent.click(screen.getByRole('button', { name: /Loop on rink/i }));
+    expect(onLoop).toHaveBeenCalledTimes(1);
+    expect(onLoop).toHaveBeenCalledWith(session.blocks[0]);
+  });
+
+  it('opens post-practice session debrief with recorded notes and formats plain-text report', () => {
+    render(<PracticeRunner session={session} onClose={() => {}} />);
+
+    fireEvent.change(screen.getByPlaceholderText(/F2 struggled/i), {
+      target: { value: 'Crisp tape-to-tape passes in station A.' },
+    });
+    fireEvent.click(screen.getByText('Done, next drill'));
+    fireEvent.click(screen.getByRole('button', { name: 'Session debrief' }));
+
+    expect(screen.getByText('Post-practice summary')).toBeDefined();
+    expect(screen.getByText(/Crisp tape-to-tape passes in station A\./)).toBeDefined();
+
+    const text = buildPracticeDebriefText(session, loadSessionRunState(session.id));
+    expect(text).toContain('PHORMATION POST-PRACTICE DEBRIEF');
+    expect(text).toContain('[DONE] Station A: Passing');
+    expect(text).toContain('Crisp tape-to-tape passes in station A.');
   });
 });

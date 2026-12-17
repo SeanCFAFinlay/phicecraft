@@ -11,6 +11,8 @@ import { buildDrillStory, storyText, type DrillStory } from './drillStory';
 import { printPlayerCards } from './printPlayerCards';
 import { importSketch } from './importSketch';
 import { TeamLibrary } from './TeamLibrary';
+import { CoachMentorTab } from './CoachMentorTab';
+import { CoachAcademyTab } from './CoachAcademyTab';
 import type { RosterPlayer } from './roster';
 import { loadBoard3D } from '@/render3d/loadBoard3D';
 import { TABLETOP_DEFAULT_TILT } from '@/core/constants';
@@ -50,7 +52,7 @@ export function CoachWorkspace() {
   const { state, dispatch } = useAppState();
   const commands = useCommands();
   const { playback, camera, controller } = useEditorRuntime();
-  const [tab, setTab] = useState<'explain' | 'players' | 'teams' | 'import'>('explain');
+  const [tab, setTab] = useState<'explain' | 'mentor' | 'academy' | 'players' | 'teams' | 'import'>('explain');
   const [coaching, setCoaching] = useState(state.drill.settings?.coaching ?? emptyCoaching);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
@@ -69,8 +71,30 @@ export function CoachWorkspace() {
 
   return <Sheet open title="Coach workspace" description="Draw it. Rehearse it. Explain it." onClose={close} size="full">
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 px-3 pb-16 safe-bottom">
-      <div className="grid grid-cols-4 gap-2" role="group" aria-label="Coaching sections">
-        {(['explain', 'players', 'teams', 'import'] as const).map(item => <button type="button" key={item} aria-pressed={tab === item} onClick={() => { setTab(item); setMessage(''); }} className="ui-chip touch-target min-h-[40px] rounded-xl">{item === 'explain' ? 'Explain' : item === 'players' ? 'Players' : item === 'teams' ? 'Teams' : 'Import'}</button>)}
+      <div className="grid grid-cols-3 gap-2 sm:grid-cols-6" role="group" aria-label="Coaching sections">
+        {(
+          [
+            { id: 'explain' as const, label: 'Explain' },
+            { id: 'mentor' as const, label: 'Mentor' },
+            { id: 'academy' as const, label: 'Academy' },
+            { id: 'players' as const, label: 'Players' },
+            { id: 'teams' as const, label: 'Teams' },
+            { id: 'import' as const, label: 'Import' },
+          ]
+        ).map(item => (
+          <button
+            type="button"
+            key={item.id}
+            aria-pressed={tab === item.id}
+            onClick={() => {
+              setTab(item.id);
+              setMessage('');
+            }}
+            className="ui-chip touch-target min-h-[40px] rounded-xl"
+          >
+            {item.label}
+          </button>
+        ))}
       </div>
       {!editable && <p className="text-sm text-amber-200">Switch to Build to edit teams, notes or imports.</p>}
       {message && <p role="status" className="rounded-xl bg-white/10 p-3 text-sm">{message}</p>}
@@ -110,6 +134,10 @@ export function CoachWorkspace() {
           : <StoryView story={story} blocked={report.steps.filter(step => step.outcome === 'Blocked').map(step => step.id)} onShow={showOnRink} />}
         {report.issues.length > 0 && <section className="ui-card space-y-2 border-amber-400/30"><h3 className="ui-title text-amber-200">Review before teaching</h3>{report.issues.map((issue, index) => <p key={index} className="text-sm text-slate-200">{issue.message}</p>)}</section>}
       </>}
+
+      {tab === 'mentor' && <CoachMentorTab onClose={close} onFeedback={setMessage} />}
+
+      {tab === 'academy' && <CoachAcademyTab onClose={close} onFeedback={setMessage} />}
 
       {tab === 'players' && <section className="space-y-3" aria-label="Player jobs">
         <div className="flex flex-wrap items-center justify-between gap-2">
