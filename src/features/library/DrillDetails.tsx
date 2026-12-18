@@ -6,7 +6,7 @@
 // easier. A library that only lists names is a list, not a resource.
 // ============================================================================
 
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Sheet } from '@/components/a11y/Sheet';
 import { SheetSection } from '@/components/sheets/QuickSheets';
 import type { DrillTemplate } from '@/data/templates/builder';
@@ -35,6 +35,8 @@ export interface DrillDetailsProps {
   isFavourite: boolean;
   onToggleFavourite: () => void;
   onUse: () => void;
+  onLoopAndPlay?: () => void;
+  onAddToPractice?: () => string | null;
   onClose: () => void;
 }
 
@@ -43,8 +45,11 @@ export function DrillDetails({
   isFavourite,
   onToggleFavourite,
   onUse,
+  onLoopAndPlay,
+  onAddToPractice,
   onClose,
 }: DrillDetailsProps) {
+  const [addedToPlan, setAddedToPlan] = useState<string | null>(null);
   const meta = template.document.metadata;
   const equipment = template.document.equipment;
 
@@ -74,7 +79,7 @@ export function DrillDetails({
       description={meta.summary}
       onClose={onClose}
       footer={
-        <div className="flex gap-1.5 px-3 py-2">
+        <div className="flex flex-wrap gap-1.5 px-3 py-2">
           <button
             type="button"
             onClick={onToggleFavourite}
@@ -92,6 +97,30 @@ export function DrillDetails({
             <PrintIcon size={16} />
             Print
           </button>
+          {onAddToPractice && (
+            <button
+              type="button"
+              onClick={() => {
+                const planTitle = onAddToPractice();
+                if (planTitle) {
+                  setAddedToPlan(planTitle);
+                  window.setTimeout(() => setAddedToPlan(null), 2600);
+                }
+              }}
+              className={`ui-btn touch-target ${addedToPlan ? 'border-emerald-400/50 text-emerald-300' : ''}`}
+            >
+              {addedToPlan ? '✓ Added to plan' : '+ Practice'}
+            </button>
+          )}
+          {onLoopAndPlay && (
+            <button
+              type="button"
+              onClick={onLoopAndPlay}
+              className="ui-btn touch-target border-sky-400/40 text-sky-200 hover:bg-sky-500/20"
+            >
+              ⟲ Loop
+            </button>
+          )}
           <button
             type="button"
             onClick={onUse}

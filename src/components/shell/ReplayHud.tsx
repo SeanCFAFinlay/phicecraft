@@ -8,7 +8,7 @@
 // ============================================================================
 
 import { useState } from 'react';
-import { useAppState } from '@/hooks/useAppState';
+import { useAppState, useCommands } from '@/hooks/useAppState';
 import { useEditorRuntime } from '@/hooks/useEditorRuntime';
 import { usePlaybackSnapshot } from '@/playback/usePlaybackSnapshot';
 import { useResponsive } from '@/ui/useResponsive';
@@ -18,6 +18,7 @@ import { useDrillSteps } from '@/features/coaching/useDrillSteps';
 
 export function ReplayHud() {
   const { state, dispatch } = useAppState();
+  const commands = useCommands();
   const { playback } = useEditorRuntime();
   const { isPhone, isCompactLandscape } = useResponsive();
   // The play's name is already in the top strip; on a phone the folded HUD
@@ -240,20 +241,44 @@ export function ReplayHud() {
         )}
       </div>
 
-      <div className="flex items-center gap-1 border-t border-white/[0.08] px-2 py-1">
+      <div className="flex flex-wrap items-center gap-1 border-t border-white/[0.08] px-2 py-1">
         <button
           type="button"
           onClick={() => dispatch({ type: 'OPEN_SHEET', sheet: 'coach' })}
-          className="pointer-events-auto touch-target rounded-md px-2 py-1 text-[12px] font-medium text-white/75 transition-colors hover:bg-white/[0.07] hover:text-white"
+          className="pointer-events-auto touch-target rounded-md px-2 py-1 text-[12px] font-medium text-white/80 transition-colors hover:bg-white/[0.08] hover:text-white"
         >
           Teach guide
         </button>
         <button
           type="button"
           onClick={() => dispatch({ type: 'OPEN_SHEET', sheet: 'practice' })}
-          className="pointer-events-auto touch-target rounded-md px-2 py-1 text-[12px] font-medium text-white/75 transition-colors hover:bg-white/[0.07] hover:text-white"
+          className="pointer-events-auto touch-target rounded-md px-2 py-1 text-[12px] font-medium text-white/80 transition-colors hover:bg-white/[0.08] hover:text-white"
         >
           Practice plan
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            commands.setPlaybackLoop(!state.playback.loop);
+            if (!state.playback.loop && !state.playback.isPlaying) {
+              commands.requestPlaybackStart();
+            }
+          }}
+          aria-pressed={state.playback.loop}
+          className={`pointer-events-auto touch-target rounded-md px-2 py-1 text-[12px] font-semibold transition-colors ${
+            state.playback.loop
+              ? 'bg-sky-400/20 text-sky-200'
+              : 'text-white/80 hover:bg-white/[0.08] hover:text-white'
+          }`}
+        >
+          {state.playback.loop ? '⟲ Looping' : '⟲ Loop'}
+        </button>
+        <button
+          type="button"
+          onClick={() => commands.setMode('present')}
+          className="pointer-events-auto touch-target ml-auto rounded-md bg-sky-400/15 px-2.5 py-1 text-[12px] font-semibold text-sky-200 transition-colors hover:bg-sky-400/25 hover:text-white"
+        >
+          Present
         </button>
       </div>
     </div>

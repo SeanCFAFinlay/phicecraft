@@ -26,6 +26,16 @@ import { actionBounds, actionFrame } from '@/camera/actionZone';
 const HIDE_DELAY_MS = 4000;
 const SWIPE_PX = 60;
 const PRESENT_SPEEDS = [0.25, 0.5, 1];
+const INK_COLORS = [
+  { hex: '#facc15', label: 'Yellow ink' },
+  { hex: '#38bdf8', label: 'Cyan ink' },
+  { hex: '#f87171', label: 'Red ink' },
+] as const;
+
+interface InkStroke {
+  color: string;
+  points: { x: number; y: number }[];
+}
 /** Screen height kept clear at the top for the step caption. */
 const CAPTION_ROOM_PX = 150;
 
@@ -47,6 +57,12 @@ export function PresentOverlay() {
   const [visible, setVisible] = useState(true);
   const [captions, setCaptions] = useState(true);
   const [loopStep, setLoopStep] = useState<number | null>(null);
+  const [telestratorOn, setTelestratorOn] = useState(false);
+  const [inkColor, setInkColor] = useState<string>(INK_COLORS[0].hex);
+  const [strokes, setStrokes] = useState<InkStroke[]>([]);
+  const [activeStroke, setActiveStroke] = useState<InkStroke | null>(null);
+  const drawingPointerId = useRef<number | null>(null);
+  const overlayRef = useRef<HTMLDivElement>(null);
   const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const swipeStart = useRef<{ x: number; y: number } | null>(null);
 
@@ -163,6 +179,9 @@ export function PresentOverlay() {
       else if (event.key === 'ArrowLeft') stepBy(-1);
       else if (event.key.toLowerCase() === 'l') toggleLoop();
       else if (event.key.toLowerCase() === 'c') setCaptions(value => !value);
+      else if (event.key.toLowerCase() === 't') setTelestratorOn(value => !value);
+      else if (event.key.toLowerCase() === 'z' && strokes.length > 0) setStrokes(prev => prev.slice(0, -1));
+      else if (event.key.toLowerCase() === 'x' && strokes.length > 0) setStrokes([]);
       else if (event.key === ' ' && target?.tagName !== 'BUTTON') togglePlay();
       else return;
       event.preventDefault();
@@ -170,17 +189,53 @@ export function PresentOverlay() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [stepBy, toggleLoop, togglePlay, wake]);
+  }, [stepBy, strokes.length, toggleLoop, togglePlay, wake]);
+
+  const toOverlayPoint = (clientX: number, clientY: number) => {
+    const rect = overlayRef.current?.getBoundingClientRect();
+    return rect ? { x: clientX - rect.left, y: clientY - rect.top } : { x: clientX, y: clientY };
+  };
+
+  const allStrokes = activeStroke ? [...strokes, activeStroke] : strokes;
 
   return (
     <div
-      className="absolute inset-0 z-30"
-      onPointerMove={wake}
+      ref={overlayRef}
+      className={`absolute inset-0 z-30 ${telestratorOn ? 'cursor-crosshair touch-none' : ''}`}
+      onPointerMove={event => {
+        if (telestratorOn && drawingPointerId.current === event.pointerId) {
+          const pt = toOverlayPoint(event.clientX, event.clientY);
+          setActiveStroke(prev => {
+            if (!prev) return null;
+            const last = prev.points[prev.points.length - 1];
+            if (last && Math.hypot(pt.x - last.x, pt.y - last.y) < 3) return prev;
+            return { ...prev, points: [...prev.points, pt] };
+          });
+          return;
+        }
+        wake();
+      }}
       onPointerDown={event => {
         wake();
+        if (telestratorOn) {
+          drawingPointerId.current = event.pointerId;
+          const pt = toOverlayPoint(event.clientX, event.clientY);
+          setActiveStroke({ color: inkColor, points: [pt] });
+          return;
+        }
         swipeStart.current = { x: event.clientX, y: event.clientY };
       }}
       onPointerUp={event => {
+        if (telestratorOn && drawingPointerId.current === event.pointerId) {
+          drawingPointerId.current = null;
+          setActiveStroke(currentStroke => {
+            if (currentStroke && currentStroke.points.length >= 2) {
+              setStrokes(prev => [...prev, currentStroke]);
+            }
+            return null;
+          });
+          return;
+        }
         const start = swipeStart.current;
         swipeStart.current = null;
         if (!start) return;
@@ -188,8 +243,45 @@ export function PresentOverlay() {
         const dy = event.clientY - start.y;
         if (Math.abs(dx) > SWIPE_PX && Math.abs(dx) > Math.abs(dy) * 1.5) stepBy(dx < 0 ? 1 : -1);
       }}
+      onPointerCancel={() => {
+        drawingPointerId.current = null;
+        setActiveStroke(null);
+      }}
       onFocus={wake}
     >
+      {/* Rinkside Broadcast Telestrator Ink Layer (ephemeral — never mutates saved drill) */}
+      {allStrokes.length > 0 && (
+        <svg
+          className="pointer-events-none absolute inset-0 h-full w-full"
+          aria-hidden="true"
+        >
+          {allStrokes.map((stroke, idx) => {
+            const pathData = stroke.points
+              .map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)},${p.y.toFixed(1)}`)
+              .join(' ');
+            return (
+              <g key={idx}>
+                <path
+                  d={pathData}
+                  fill="none"
+                  stroke="rgba(4, 10, 20, 0.72)"
+                  strokeWidth={9}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+                <path
+                  d={pathData}
+                  fill="none"
+                  stroke={stroke.color}
+                  strokeWidth={5}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </g>
+            );
+          })}
+        </svg>
+      )}
       {captions && current && (
         <div
           className="safe-x pointer-events-none absolute inset-x-0 top-0 flex justify-center p-3"
@@ -340,6 +432,63 @@ export function PresentOverlay() {
           >
             CC
           </button>
+
+          <button
+            type="button"
+            onClick={() => setTelestratorOn(value => !value)}
+            aria-pressed={telestratorOn}
+            aria-label="Telestrator draw"
+            title="Draw live telestrator ink on ice (T)"
+            className={`${button} ${telestratorOn ? toggled : ''}`}
+          >
+            ✎ Draw
+          </button>
+
+          {(telestratorOn || strokes.length > 0) && (
+            <div className="flex items-center gap-1" role="group" aria-label="Telestrator ink controls">
+              {telestratorOn &&
+                INK_COLORS.map(swatch => (
+                  <button
+                    key={swatch.hex}
+                    type="button"
+                    onClick={() => setInkColor(swatch.hex)}
+                    aria-label={swatch.label}
+                    aria-pressed={inkColor === swatch.hex}
+                    className={`flex h-11 w-11 items-center justify-center rounded-xl border transition-all ${
+                      inkColor === swatch.hex
+                        ? 'border-white bg-slate-700 scale-105'
+                        : 'border-slate-400/20 bg-slate-800/70 hover:bg-slate-700'
+                    }`}
+                  >
+                    <span
+                      className="h-5 w-5 rounded-full border border-black/40"
+                      style={{ background: swatch.hex }}
+                      aria-hidden="true"
+                    />
+                  </button>
+                ))}
+              {strokes.length > 0 && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setStrokes(prev => prev.slice(0, -1))}
+                    aria-label="Undo telestrator ink"
+                    className={button}
+                  >
+                    ↶
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setStrokes([])}
+                    aria-label="Clear telestrator ink"
+                    className={button}
+                  >
+                    Clear ink
+                  </button>
+                </>
+              )}
+            </div>
+          )}
 
           <div className="flex gap-1">
             <button type="button" onClick={() => camera.fit()} aria-label="Full ice" className={button}>

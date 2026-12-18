@@ -26,6 +26,12 @@ import {
 import { useFavourites } from './useFavourites';
 import { DrillCard } from './DrillCard';
 import { DrillDetails } from './DrillDetails';
+import {
+  createBlankPracticeSession,
+  createBlockFromTemplate,
+  loadPracticeSessions,
+  upsertPracticeSession,
+} from '@/domain/practice/practiceStore';
 
 const SORTS: { value: LibrarySort; label: string }[] = [
   { value: 'featured', label: 'Featured' },
@@ -301,6 +307,26 @@ export function LibraryPage() {
           onUse={() => {
             void commands.useTemplate(openTemplate.id);
             setOpenId(null);
+          }}
+          onLoopAndPlay={() => {
+            const tplId = openTemplate.id;
+            setOpenId(null);
+            dispatch({ type: 'CLOSE_SHEET' });
+            void commands.useTemplate(tplId).then(() => {
+              commands.setPlaybackLoop(true);
+              commands.requestPlaybackStart();
+            });
+          }}
+          onAddToPractice={() => {
+            const existing = loadPracticeSessions();
+            const target = existing[0] ?? createBlankPracticeSession(60, 'Practice Plan (60 min)');
+            const block = createBlockFromTemplate(openTemplate);
+            upsertPracticeSession({
+              ...target,
+              blocks: [...target.blocks, block],
+            });
+            commands.guide(`Added "${openTemplate.document.metadata.title}" to ${target.title}`);
+            return target.title;
           }}
           onClose={() => setOpenId(null)}
         />

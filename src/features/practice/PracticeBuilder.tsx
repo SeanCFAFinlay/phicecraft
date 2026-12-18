@@ -20,6 +20,14 @@ import type { PracticeSession } from '@/domain/practice/types';
 const AGES = Object.keys(AGE_LABELS) as AgeBand[];
 const MINUTES = [30, 45, 50, 60, 75, 90];
 
+const PRACTICE_PRESETS: { label: string; prompt: string }[] = [
+  { label: 'U9 ADM Stations (50m)', prompt: '50 min U9 skating and passing, 1 goalie, 16 skaters' },
+  { label: 'U11 Passing & Battles (60m)', prompt: '60 min U11 passing, shooting and battles, 2 goalies, 16 skaters' },
+  { label: 'U13 Breakouts & Rush (60m)', prompt: '60 min U13 breakouts, transition and rush, 2 goalies, 15 skaters' },
+  { label: 'U15/U18 Game Prep PP/PK (75m)', prompt: '75 min U18 power play, penalty kill and forecheck, 2 goalies, 18 skaters' },
+  { label: 'Goalie & Shooting Lab (60m)', prompt: '60 min U15 goalie and shooting, 2 goalies, 14 skaters' },
+];
+
 const chip = (on: boolean) =>
   `ui-chip touch-target rounded-xl${on ? ' is-on' : ''}`;
 
@@ -43,8 +51,24 @@ export function PracticeBuilder({ onCreate, onCancel }: { onCreate: (session: Pr
       <div>
         <h3 className="ui-title">Build a practice</h3>
         <p className="ui-hint">
-          Describe it, or pick below. Drills come from the library and fit your age group, ice time and goalies.
+          Describe it, tap a curated preset, or pick below. Drills come from the library and fit your age group, ice time and goalies.
         </p>
+      </div>
+
+      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Quick practice presets">
+        {PRACTICE_PRESETS.map(preset => (
+          <button
+            key={preset.label}
+            type="button"
+            onClick={() => {
+              setText(preset.prompt);
+              setRequest(current => parsePracticeRequest(preset.prompt, current));
+            }}
+            className="ui-chip touch-target rounded-xl text-[12px]"
+          >
+            {preset.label}
+          </button>
+        ))}
       </div>
 
       <form
