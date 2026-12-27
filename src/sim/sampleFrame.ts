@@ -55,6 +55,12 @@ interface PuckResolution {
   lastShotResult?: NonNullable<ShotEvent['result']>;
 }
 
+/** How a coach names a player: by number, never by internal id. */
+function playerLabel(compiled: CompiledDrill, id: ID | null | undefined): string {
+  const player = compiled.source.players.find(candidate => candidate.id === id);
+  return player ? `#${player.number}` : 'Another player';
+}
+
 function playerFrameAt(compiled: CompiledDrill, id: ID, timeSeconds: number): PlaybackPlayerFrame | null {
   const player = compiled.players.get(id);
   const route = compiled.routes.get(id);
@@ -378,7 +384,7 @@ function samplePuck(compiled: CompiledDrill, timeSeconds: number): PuckResolutio
       if (state.mode !== 'loose') {
         execution.status = 'blocked';
         execution.reason = state.mode === 'possessed'
-          ? `Puck is already controlled by ${state.carrierId}.`
+          ? `${playerLabel(compiled, state.carrierId)} already has the puck.`
           : 'Puck is dead and cannot be recovered.';
         continue;
       }
@@ -423,7 +429,7 @@ function samplePuck(compiled: CompiledDrill, timeSeconds: number): PuckResolutio
     if (state.mode !== 'possessed' || state.carrierId !== event.source.fromPlayerId) {
       execution.status = 'blocked';
       execution.reason = state.mode === 'possessed'
-        ? `${event.source.fromPlayerId} cannot release a puck controlled by ${state.carrierId}.`
+        ? `${playerLabel(compiled, event.source.fromPlayerId)} cannot release the puck because ${playerLabel(compiled, state.carrierId)} has it.`
         : 'The puck is loose or dead at release time.';
       continue;
     }

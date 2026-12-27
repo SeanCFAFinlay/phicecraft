@@ -3,6 +3,6 @@
   "renderer": "webgl",
   "reactCommits": 105,
   "staticRinkRepaints": 0,
-  "dynamicFramesDrawn": 287,
-  "animationFramesOffered": 314
+  "dynamicFramesDrawn": 323,
+  "animationFramesOffered": 347
 }

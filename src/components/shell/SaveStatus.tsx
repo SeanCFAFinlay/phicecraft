@@ -25,21 +25,25 @@ export function SaveStatus({ compact = false }: { compact?: boolean }) {
     return (
       <div
         role="alert"
-        className="flex min-w-0 items-center gap-2 rounded-xl border border-red-400/70 bg-red-500/15 px-2.5 py-1.5"
+        className={`flex shrink-0 items-center rounded-xl border border-red-400/70 bg-red-500/15 ${compact ? 'pl-1' : 'gap-2 px-2.5 py-1.5'}`}
       >
-        <span className="truncate text-[12px] font-black text-red-200">Save failed</span>
+        {/* A phone has no room for the words, only for a mark. */}
+        <span className="text-[12px] font-black text-red-200" aria-hidden={compact}>
+          {compact ? '!' : 'Save failed'}
+        </span>
+        {compact && <span className="sr-only">Save failed</span>}
         <span className="sr-only">{describePersistenceError(status.error)}</span>
         <button
           type="button"
           onClick={() => void commands.retrySave()}
-          className="touch-target rounded-lg border border-red-300/50 px-2 text-[11px] font-bold text-red-100 hover:bg-red-400/20"
+          className={`touch-target rounded-lg text-[11px] font-bold text-red-100 hover:bg-red-400/20 ${compact ? 'px-0.5' : 'border border-red-300/50 px-2'}`}
         >
           Retry
         </button>
         <button
           type="button"
           onClick={() => void commands.exportUnsavedData()}
-          className="touch-target rounded-lg border border-red-300/50 px-2 text-[11px] font-bold text-red-100 hover:bg-red-400/20"
+          className={`touch-target rounded-lg text-[11px] font-bold text-red-100 hover:bg-red-400/20 ${compact ? 'px-0.5' : 'border border-red-300/50 px-2'}`}
         >
           Export
         </button>

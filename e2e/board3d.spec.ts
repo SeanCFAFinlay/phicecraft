@@ -90,7 +90,9 @@ test('entering 3D mounts Board3D and renders it; playback keeps it live; returni
   await page.screenshot({ path: testInfo.outputPath('animated-rink.png'), animations: 'disabled' });
 
   const stop = page.getByRole('button', { name: 'Stop playback' });
-  if (await stop.isVisible().catch(() => false)) await stop.click();
+  // The drill can finish on its own between the check and the click.
+  if (await stop.isVisible()) await stop.click({ timeout: 2000 }).catch(() => {});
+  await expect(stop).toHaveCount(0);
 
   // Return to 2D: the flat pair remounts, and its own paint counters and
   // renderer kind behave exactly as they do on a fresh load.
