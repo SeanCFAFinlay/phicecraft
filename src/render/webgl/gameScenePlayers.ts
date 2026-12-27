@@ -381,6 +381,15 @@ function drawStick(g: Graphics, r: number, blade: { x: number; y: number }): voi
   }
 }
 
+/** The head leans out over the stick, clear of the number on the back. */
+const HEAD_X = 0.82;
+
+/** Visor or cage. The moveTo stops Pixi joining the arc to whatever was drawn last. */
+function drawFaceArc(g: Graphics, x: number, radius: number): Graphics {
+  const half = 0.78;
+  return g.moveTo(x + radius * Math.cos(half), -radius * Math.sin(half)).arc(x, 0, radius, -half, half);
+}
+
 /**
  * Broadcast-grade overhead hockey silhouettes:
  * - Skater: contoured shoulder pads, crisp broadcast white keyline, jersey
@@ -431,18 +440,18 @@ function drawBody(g: Graphics, bodyR: number, isGoalie: boolean, palette: Skater
     // Shoulder yoke highlight
     g.ellipse(bodyR * 0.12, 0, bodyR * 0.34, bodyR * 0.78).fill({ color: light, alpha: 0.22 });
     // Collar accent
-    g.ellipse(bodyR * 0.28, 0, bodyR * 0.16, bodyR * 0.32).fill({ color: 0xffffff, alpha: 0.85 });
+    g.ellipse(bodyR * 0.48, 0, bodyR * 0.13, bodyR * 0.3).fill({ color: 0xffffff, alpha: 0.85 });
 
     // 4. White pro goalie mask with steel cage bars
-    const maskX = bodyR * 0.48;
-    const maskR = bodyR * 0.31;
+    const maskX = bodyR * HEAD_X;
+    const maskR = bodyR * 0.29;
     g.ellipse(maskX, 0, maskR * 1.08, maskR * 0.92)
       .fill(0xf8fafc)
       .stroke({ color: 0x0f172a, width: 1.4 });
     // Mask accent stripe
     g.ellipse(maskX - maskR * 0.25, 0, maskR * 0.45, maskR * 0.22).fill({ color: jersey, alpha: 0.9 });
     // Steel cage grille at front of mask
-    g.arc(maskX + maskR * 0.18, 0, maskR * 0.76, -0.78, 0.78)
+    drawFaceArc(g, maskX + maskR * 0.18, maskR * 0.76)
       .stroke({ color: 0x94a3b8, width: 2.1, cap: 'round' });
     return;
   }
@@ -481,16 +490,16 @@ function drawBody(g: Graphics, bodyR: number, isGoalie: boolean, palette: Skater
   g.ellipse(-bodyR * 0.32, 0, bodyR * 0.3, bodyR * 0.72).fill({ color: dark, alpha: 0.38 });
 
   // Crisp collar trim ring behind helmet
-  g.ellipse(bodyR * 0.24, 0, bodyR * 0.16, bodyR * 0.28).fill({ color: 0xffffff, alpha: 0.78 });
+  g.ellipse(bodyR * 0.52, 0, bodyR * 0.13, bodyR * 0.27).fill({ color: 0xffffff, alpha: 0.78 });
 
   // Pro helmet with specular sheen and crisp tinted visor
-  const helmetX = bodyR * 0.48;
-  const helmetR = bodyR * 0.31;
+  const helmetX = bodyR * HEAD_X;
+  const helmetR = bodyR * 0.29;
   g.circle(helmetX, 0, helmetR)
     .fill(shadeToNumber(palette.helmet))
     .stroke({ color: 0x07111a, width: 1.3 });
   g.circle(helmetX - helmetR * 0.28, -helmetR * 0.28, helmetR * 0.32).fill({ color: 0xffffff, alpha: 0.38 });
-  g.arc(helmetX + helmetR * 0.08, 0, helmetR * 0.82, -0.78, 0.78)
+  drawFaceArc(g, helmetX + helmetR * 0.08, helmetR * 0.82)
     .stroke({ color: 0x7dd3fc, alpha: 0.96, width: 1.7, cap: 'round' });
 }
 
@@ -561,7 +570,7 @@ export function updatePlayerToken(token: PlayerToken, { player, options, quality
 
   if (token.number.text !== player.number) token.number.text = player.number;
   // Behind the helmet, in the middle of the jersey.
-  token.number.position.set(-bodyRadius(r, isGoalie) * 0.12, 0);
+  token.number.position.set(-bodyRadius(r, isGoalie) * 0.1, 0);
   token.number.rotation = -heading - options.screenRotation;
   // Rasterised at the size it is shown, so it stays sharp when zoomed in
   // (and the texture is only rebuilt when that size changes a step).

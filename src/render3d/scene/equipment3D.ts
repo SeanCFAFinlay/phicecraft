@@ -7,6 +7,7 @@
 // ============================================================================
 
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import type { Drill, EquipmentItem } from '@/core/types';
 import type { RenderQuality } from '@/render/quality';
 import { rinkToWorld, RINK_SCALE } from '../worldMap';
@@ -114,6 +115,28 @@ function create3DGate(
 }
 
 /**
+ * Open nylon mesh, not opaque panels. One line batch per net gives the actual
+ * grid silhouette without hundreds of separate objects.
+ */
+function buildNetting(
+  panels: [THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3][],
+  spacing: number
+): THREE.BufferGeometry {
+  const strands: THREE.Vector3[] = [];
+  for (const [a, b, c, d] of panels) {
+    const across = Math.max(2, Math.ceil(Math.max(a.distanceTo(b), d.distanceTo(c)) / spacing));
+    const down = Math.max(2, Math.ceil(Math.max(a.distanceTo(d), b.distanceTo(c)) / spacing));
+    for (let index = 0; index <= across; index++) {
+      strands.push(a.clone().lerp(b, index / across), d.clone().lerp(c, index / across));
+    }
+    for (let index = 0; index <= down; index++) {
+      strands.push(a.clone().lerp(d, index / down), b.clone().lerp(c, index / down));
+    }
+  }
+  return new THREE.BufferGeometry().setFromPoints(strands);
+}
+
+/**
  * Procedural 3D Mini Training Net.
  */
 function create3DMiniNet(
@@ -160,35 +183,23 @@ function create3DMiniNet(
   const rearMesh = new THREE.Mesh(rearGeo, sharedMaterials.redSteel);
   group.add(rearMesh);
 
-  // Netting mesh shell
-  const netVertices = new Float32Array([
-    // Roof
-    0, height, -width / 2,
-    0, height, width / 2,
-    -depth * 0.7, height * 0.8, 0,
-
-    // Left wall
-    0, 0, -width / 2,
-    0, height, -width / 2,
-    -depth, 0, 0,
-
-    // Right wall
-    0, 0, width / 2,
-    -depth, 0, 0,
-    0, height, width / 2,
-
-    // Back wall
-    0, height, -width / 2,
-    -depth, 0, 0,
-    0, height, width / 2,
-  ]);
-  const netGeo = new THREE.BufferGeometry();
-  netGeo.setAttribute('position', new THREE.BufferAttribute(netVertices, 3));
-  netGeo.computeVertexNormals();
+  // Open mesh, drawn as strands, rather than solid panels.
+  const at = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+  const [half, rear] = [width / 2, width * 0.3];
+  const [fl, fr, tl, tr] = [at(0, 0, -half), at(0, 0, half), at(0, height, -half), at(0, height, half)];
+  const [bl, br] = [at(-depth * 0.85, 0, -rear), at(-depth * 0.85, 0, rear)];
+  const [btl, btr] = [at(-depth * 0.45, height * 0.92, -rear), at(-depth * 0.45, height * 0.92, rear)];
+  const netGeo = buildNetting(
+    [
+      [fl, tl, btl, bl],
+      [fr, tr, btr, br],
+      [tl, tr, btr, btl],
+      [bl, br, btr, btl],
+    ],
+    quality === 'high' ? 0.05 : 0.09
+  );
   disposables.push(netGeo);
-
-  const netMesh = new THREE.Mesh(netGeo, sharedMaterials.net);
-  group.add(netMesh);
+  group.add(new THREE.LineSegments(netGeo, sharedMaterials.net));
 
   if (quality === 'high') {
     leftPost.castShadow = true;
@@ -206,6 +217,7 @@ function create3DBarrier(
   lengthMeters: number,
   quality: RenderQuality,
   vinylMat: THREE.Material,
+  strapMat: THREE.Material,
   disposables: THREE.BufferGeometry[]
 ): THREE.Group {
   const group = new THREE.Group();
@@ -215,7 +227,7 @@ function create3DBarrier(
   const height = 0.24;
   const len = Math.max(1.0, lengthMeters);
 
-  const boxGeo = new THREE.BoxGeometry(len, height, width);
+  const boxGeo = new RoundedBoxGeometry(len, height, width, 3, 0.045);
   disposables.push(boxGeo);
 
   const mesh = new THREE.Mesh(boxGeo, vinylMat);
@@ -223,6 +235,16 @@ function create3DBarrier(
   mesh.receiveShadow = true;
   if (quality === 'high') mesh.castShadow = true;
   group.add(mesh);
+
+  // White straps wrap the foam near each end and every metre between.
+  const strapGeo = new RoundedBoxGeometry(0.07, height + 0.008, width + 0.008, 3, 0.047);
+  disposables.push(strapGeo);
+  const straps = Math.max(2, Math.round(len));
+  for (let index = 0; index < straps; index++) {
+    const strap = new THREE.Mesh(strapGeo, strapMat);
+    strap.position.set(-len / 2 + 0.2 + ((len - 0.4) * index) / (straps - 1), height / 2, 0);
+    group.add(strap);
+  }
 
   return group;
 }
@@ -327,13 +349,7 @@ export function createEquipmentOverlay3D(drill: Drill, quality: RenderQuality = 
   const redSteelMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.35, metalness: 0.25 });
   disposablesMat.push(redSteelMat);
 
-  const netMat = new THREE.MeshStandardMaterial({
-    color: 0xf8fafc,
-    roughness: 0.8,
-    transparent: true,
-    opacity: 0.55,
-    side: THREE.DoubleSide,
-  });
+  const netMat = new THREE.LineBasicMaterial({ color: 0x64748b, transparent: true, opacity: 0.85, depthWrite: false });
   disposablesMat.push(netMat);
 
   const blueVinylMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.35, metalness: 0.08 });
@@ -366,7 +382,7 @@ export function createEquipmentOverlay3D(drill: Drill, quality: RenderQuality = 
         break;
       case 'barrier': {
         const len = (item.size?.width ?? 60) * RINK_SCALE;
-        obj = create3DBarrier(len, quality, blueVinylMat, disposablesGeo);
+        obj = create3DBarrier(len, quality, blueVinylMat, collarWhiteMat, disposablesGeo);
         break;
       }
       case 'puck-pile':
