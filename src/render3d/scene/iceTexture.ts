@@ -13,6 +13,7 @@
 import { drawStaticLayer } from '@/components/canvas/renderStatic';
 import { RINK } from '@/core/constants';
 import type { Camera } from '@/core/types';
+import type { RenderQuality } from '@/render/quality';
 
 /**
  * Resolution of the baked ice texture. Wide enough that goal-line paint and
@@ -125,10 +126,12 @@ function drawSkateScratches(ctx: CanvasRenderingContext2D, width: number, height
  * this quietly no-ops to a blank canvas there rather than throwing; nothing
  * under test ever reads its pixels.
  */
-export function createIceTexture(): IceTexture {
+export function createIceTexture(quality: RenderQuality = 'medium'): IceTexture {
+  // Twice the density for close camera angles, where a line edge fills pixels.
+  const density = quality === 'high' ? 2 : 1;
   const canvas = document.createElement('canvas');
-  canvas.width = ICE_TEXTURE_WIDTH;
-  canvas.height = ICE_TEXTURE_HEIGHT;
+  canvas.width = ICE_TEXTURE_WIDTH * density;
+  canvas.height = ICE_TEXTURE_HEIGHT * density;
 
   const ctx = canvas.getContext('2d');
   if (ctx) {
@@ -136,9 +139,18 @@ export function createIceTexture(): IceTexture {
       camera: FLAT_CAMERA,
       width: ICE_TEXTURE_WIDTH,
       height: ICE_TEXTURE_HEIGHT,
-      dpr: 1,
+      dpr: density,
     });
+    ctx.setTransform(density, 0, 0, density, 0, 0);
     drawSkateScratches(ctx, ICE_TEXTURE_WIDTH, ICE_TEXTURE_HEIGHT);
+    // The flat painter also draws benches and a glow outside the ice. The 3D
+    // arena has real ones, so keep only what lies inside the boards.
+    const zoom = FLAT_CAMERA.zoom;
+    ctx.globalCompositeOperation = 'destination-in';
+    ctx.fillStyle = '#fff';
+    ctx.beginPath();
+    ctx.roundRect(0, 0, RINK.width * zoom, RINK.height * zoom, RINK.cornerRadius * zoom);
+    ctx.fill();
   }
 
   return {

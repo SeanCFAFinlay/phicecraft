@@ -19,6 +19,7 @@
 import { useEffect, useState } from 'react';
 import { useAppState, useCommands } from '@/hooks/useAppState';
 import { useResponsive } from '@/ui/useResponsive';
+import { useShellLayout } from '@/ui/useShellLayout';
 
 const FLAG_KEY = 'phicecraft.firstRunHintDone';
 
@@ -46,6 +47,9 @@ const MESSAGE: Record<Stage, string> = {
   events: 'Tap Pass with the puck carrier selected to connect a pass.',
 };
 
+/** With the tool rail there is no Add button: the players are right there. */
+const RAIL_PLAYERS_MESSAGE = 'Choose Home or Away, then tap the ice.';
+
 function stageFor(drill: {
   players: unknown[];
   skatePaths: unknown[];
@@ -61,6 +65,7 @@ export function FirstRunHint() {
   const { state, dispatch } = useAppState();
   const commands = useCommands();
   const { isCompactLandscape } = useResponsive();
+  const { hasRail } = useShellLayout();
   const [done, setDone] = useState(readDone);
 
   const stage = done ? null : stageFor(state.drill);
@@ -87,41 +92,41 @@ export function FirstRunHint() {
   };
 
   return (
-    <div className="pointer-events-none absolute top-2 left-1/2 -translate-x-1/2 z-30 flex w-full max-w-[min(580px,94vw)] justify-center px-2">
+    <div className="pointer-events-none absolute left-2 right-[76px] top-2 z-30 flex justify-center">
       <div
         role="status"
         aria-live="polite"
-        className="pointer-events-auto flex w-full items-center justify-between gap-2 rounded-xl border border-app-cyan/30 bg-[#071522]/90 px-3 py-1 shadow-xl backdrop-blur-md">
-        <div className="min-w-0 flex-1 truncate text-[12px] font-bold leading-tight text-app-gold">
-          {MESSAGE[stage]}
+        className="rink-chip pointer-events-auto flex w-full max-w-[580px] items-center justify-between gap-2 rounded-xl px-3 py-1">
+        <div className="min-w-0 flex-1 text-[13px] font-semibold leading-tight text-app-text">
+          {hasRail && stage === 'players' ? RAIL_PLAYERS_MESSAGE : MESSAGE[stage]}
         </div>
         <div className="flex items-center gap-1.5 shrink-0">
-          <button
-            type="button"
-            onClick={async () => {
-              await commands.useTemplate('tpl-play-131-power-play');
-              dismiss();
-            }}
-            className="touch-target inline-flex items-center gap-1 rounded-lg bg-app-cyan px-2 py-0.5 text-[11px] font-black text-[#041019] shadow hover:bg-cyan-300 transition-all"
-          >
-            ▶ Example
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              dispatch({ type: 'OPEN_SHEET', sheet: 'library' });
-              dismiss();
-            }}
-            className="touch-target hidden md:inline-flex items-center gap-1 rounded-lg border border-app-cyan/40 bg-app-cyan/15 px-2 py-0.5 text-[11px] font-bold text-app-cyan hover:bg-app-cyan/25 transition-all"
-          >
-            📚 Drills
-          </button>
-          <button
-            type="button"
-            onClick={dismiss}
-            aria-label="Dismiss hint"
-            className="touch-target rounded-lg border border-app-border bg-white/5 px-2 py-0.5 text-[11px] font-bold text-app-text hover:bg-white/10"
-          >
+          {/* With the rail, "Set up drill" is already on screen. */}
+          {!hasRail && (
+            <button
+              type="button"
+              onClick={() => {
+                dispatch({ type: 'OPEN_SHEET', sheet: 'formations' });
+                dismiss();
+              }}
+              className="ui-btn ui-btn-primary"
+            >
+              Set up
+            </button>
+          )}
+          {hasRail && (
+            <button
+              type="button"
+              onClick={async () => {
+                await commands.useTemplate('tpl-play-131-power-play');
+                dismiss();
+              }}
+              className="ui-btn"
+            >
+              Example
+            </button>
+          )}
+          <button type="button" onClick={dismiss} aria-label="Dismiss hint" className="ui-btn ui-btn-quiet">
             ✕
           </button>
         </div>

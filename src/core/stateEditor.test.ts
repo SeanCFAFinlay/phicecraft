@@ -173,6 +173,18 @@ describe('CLEAR_MOVEMENT_ROUTES', () => {
   });
 });
 
+describe('CLEAR_ICE', () => {
+  it('empties the ice and can be undone', () => {
+    const start = stateWithPlayers();
+    const cleared = appReducer(start, { type: 'CLEAR_ICE' });
+    expect(cleared.drill.players).toEqual([]);
+    expect(cleared.drill.coaches).toEqual([]);
+    expect(cleared.drill.equipment).toEqual([]);
+    expect(cleared.drill.name).toBe(start.drill.name);
+    expect(appReducer(cleared, { type: 'POP_UNDO' }).drill.players).toEqual(start.drill.players);
+  });
+});
+
 describe('RESET_BOARD', () => {
   it('restores the default lineup and clears routes, events and coaches', () => {
     const state = run(

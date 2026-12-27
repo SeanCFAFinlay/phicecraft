@@ -43,7 +43,7 @@ export function ViewControls() {
   } = useViewActions();
 
   const button =
-    'touch-target flex items-center justify-center rounded-xl border border-cyan-300/25 bg-[#04111c]/88 text-cyan-100 shadow-lg backdrop-blur-md transition hover:bg-[#0a2130] disabled:opacity-35';
+    'touch-target flex items-center justify-center rounded-lg border border-app-border bg-app-raised text-app-text transition-colors hover:bg-[#263140] disabled:opacity-35';
 
   if (isPhone) {
     return (
@@ -53,9 +53,9 @@ export function ViewControls() {
           onClick={() => dispatch({ type: 'OPEN_SHEET', sheet: 'view' })}
           aria-haspopup="dialog"
           aria-label="Open view controls"
-          className={`${button} px-2.5 text-[11px] font-black tracking-wider border-cyan-400/35 bg-[#061826]/90`}
+          className={`${button} px-2.5 text-[13px] font-semibold`}
         >
-          VIEW
+          View
         </button>
       </div>
     );
@@ -63,7 +63,7 @@ export function ViewControls() {
 
   return (
     <div
-      className={`absolute right-2.5 z-20 flex flex-col gap-1.5 ${isCompactLandscape ? 'top-2' : 'top-3'}`}
+      className={`absolute right-2.5 z-20 gap-1.5 ${isCompactLandscape ? 'top-2 grid grid-cols-2' : 'top-3 flex flex-col'}`}
     >
       <button
         type="button"
@@ -78,7 +78,7 @@ export function ViewControls() {
               ? 'Switch to the flat top-down view'
               : 'Switch to the tabletop 3D view'
         }
-        className={`${button} px-2 text-[12px] font-black`}
+        className={`${button} px-2 text-[13px] font-bold`}
       >
         {is3D ? '2D' : '3D'}
       </button>
@@ -108,7 +108,7 @@ export function ViewControls() {
             onClick={setPresetBroadcast}
             aria-label="Broadcast 3D camera angle"
             title="Broadcast side angle"
-            className={`${button} px-1 text-[9px] font-black tracking-tight`}
+            className={`${button} px-1 text-[12px] font-semibold`}
           >
             Side
           </button>
@@ -118,7 +118,7 @@ export function ViewControls() {
             onClick={setPresetEndZone}
             aria-label="Behind the net 3D camera angle"
             title="Behind the net view"
-            className={`${button} px-1 text-[9px] font-black tracking-tight`}
+            className={`${button} px-1 text-[12px] font-semibold`}
           >
             Net
           </button>
@@ -128,7 +128,7 @@ export function ViewControls() {
             onClick={setPresetTactical}
             aria-label="Tactical overhead 3D camera angle"
             title="Tactical overhead view"
-            className={`${button} px-1 text-[9px] font-black tracking-tight`}
+            className={`${button} px-1 text-[12px] font-semibold`}
           >
             Top
           </button>
@@ -138,7 +138,7 @@ export function ViewControls() {
             onClick={setPresetPOV}
             aria-label="Player POV 3D camera angle"
             title="Player first-person / chase view"
-            className={`${button} px-1 text-[9px] font-black tracking-tight text-amber-300 border-amber-400/30`}
+            className={`${button} px-1 text-[12px] font-semibold`}
           >
             POV
           </button>

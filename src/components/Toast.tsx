@@ -14,7 +14,7 @@ const TYPE_STYLES: Record<string, string> = {
   info: 'border-app-cyan/70 bg-[#062232]/95 text-cyan-100',
   success: 'border-emerald-400/70 bg-[#052318]/95 text-emerald-100',
   warning: 'border-amber-400/70 bg-[#2a1f04]/95 text-amber-100',
-  error: 'border-red-400/80 bg-[#2a0b0e]/97 text-red-100',
+  error: 'border-red-400/80 bg-[#2a0b0e] text-red-100',
 };
 
 export function ToastHost() {

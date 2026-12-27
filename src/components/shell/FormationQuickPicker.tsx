@@ -1,216 +1,246 @@
 // ============================================================================
-// FORMATION QUICK PICKER
+// DRILL SETUP
 //
-// Fast visual formation and tactical placement selector.
-// Allows coaches to deploy canonical game setups (1-3-1 PP, PK Box, 3v2 Rush,
-// 2v1 Rush, 5v5 Breakout, 2-1-2 Forecheck, 1-2-2 Trap, Faceoffs) in a single tap.
+// Where a drill starts. A coach picks a picture of the ice they want, in one
+// tap, instead of clearing a default lineup by hand: blank ice, a full lineup,
+// a situation, a team system, or a finished drill from the library.
+//
+// Zone faceoffs, corners, battles and dump-ins exist in four mirrored copies.
+// They are one card each here, with the end and side chosen once above them.
 // ============================================================================
 
-import { useState, useMemo, useEffect, useRef } from 'react';
-import { useCommands } from '@/hooks/useAppState';
-import { FORMATION_PRESETS, type PlayFormationPreset, type FormationPresetDefinition } from '@/engine/formations';
+import { useMemo, useRef, useState } from 'react';
+import { useAppState, useCommands } from '@/hooks/useAppState';
+import { useDemoLauncher } from '@/hooks/useDemoLauncher';
+import { useFocusTrap } from '@/components/a11y/useFocusTrap';
+import { jerseyColor, type DrillSettings } from '@/core/types';
+import { FORMATION_PRESETS, type FormationPresetDefinition } from '@/engine/formations';
+import { DrillIcon, FormationIcon, NewDrillIcon, PlayIcon } from '@/ui/icons';
 
-interface FormationQuickPickerProps {
-  onClose: () => void;
-}
+type Category = 'All' | FormationPresetDefinition['category'];
+const CATEGORIES: Category[] = ['All', 'Quick Drills', 'Rush & Set Plays', 'Special Teams', 'Systems'];
 
-type CategoryFilter = 'All' | 'Special Teams' | 'Systems' | 'Rush & Set Plays' | 'Quick Drills';
+/** The mirrored presets, whose id ends in the end and side they are set at. */
+const SPOT = /-(left|right)-(top|bottom)$/;
 
-export function FormationQuickPicker({ onClose }: FormationQuickPickerProps) {
-  const commands = useCommands();
-  const [selectedCategory, setSelectedCategory] = useState<CategoryFilter>('All');
-  const [searchQuery, setSearchQuery] = useState('');
-  const searchInputRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    searchInputRef.current?.focus();
-    function handleKeyDown(e: KeyboardEvent) {
-      if (e.key === 'Escape') onClose();
-    }
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [onClose]);
-
-  const categories: CategoryFilter[] = ['All', 'Special Teams', 'Systems', 'Rush & Set Plays', 'Quick Drills'];
-
-  const filteredPresets = useMemo(() => {
-    const q = searchQuery.toLowerCase().trim();
-    return FORMATION_PRESETS.filter(preset => {
-      const matchesCategory = selectedCategory === 'All' || preset.category === selectedCategory;
-      if (!matchesCategory) return false;
-      if (!q) return true;
-      return (
-        preset.title.toLowerCase().includes(q) ||
-        preset.subtitle.toLowerCase().includes(q) ||
-        preset.category.toLowerCase().includes(q)
-      );
-    });
-  }, [selectedCategory, searchQuery]);
-
-  const handleSelect = async (presetId: PlayFormationPreset) => {
-    onClose();
-    await commands.loadFormation(presetId);
-  };
-
-  const getCategoryBadgeClass = (cat: FormationPresetDefinition['category']) => {
-    switch (cat) {
-      case 'Special Teams':
-        return 'border-amber-500/40 bg-amber-500/15 text-amber-300';
-      case 'Systems':
-        return 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300';
-      case 'Rush & Set Plays':
-        return 'border-cyan-500/40 bg-cyan-500/15 text-cyan-300';
-      case 'Quick Drills':
-        return 'border-purple-500/40 bg-purple-500/15 text-purple-300';
-      default:
-        return 'border-white/20 bg-white/10 text-white/80';
-    }
-  };
+/** A small rink with the setup on it, drawn from the preset's own players. */
+function SetupPreview({ preset, settings }: { preset: FormationPresetDefinition; settings?: DrillSettings }) {
+  const { players, paths } = useMemo(() => {
+    const placed = preset.players();
+    return { players: placed, paths: preset.sequence?.(placed).skatePaths ?? [] };
+  }, [preset]);
+  const carrier = players.find(player => player.hasPuck);
+  const puck = preset.initialPuck ?? (carrier && { x: carrier.x, y: carrier.y + 30 });
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label="Quick Formations & Tactical Placements"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3 backdrop-blur-md animate-in fade-in duration-150"
-      onClick={e => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-    >
-      <div className="flex max-h-[90vh] w-full max-w-3xl flex-col rounded-2xl border border-cyan-500/30 bg-[#07131e] shadow-2xl shadow-cyan-950/40">
-        {/* Header */}
-        <div className="flex items-center justify-between border-b border-white/10 px-5 py-3.5">
-          <div className="flex items-center gap-2.5">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-cyan-500/20 text-[18px]">
-              ⚡
-            </span>
-            <div>
-              <h2 className="text-base font-extrabold text-white">
-                Tactical Formations & Quick Placements
-              </h2>
-              <p className="text-xs text-white/60">
-                Deploy canonical game setups, rushes, special teams, and faceoffs in one tap
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close formation picker"
-            className="flex h-8 w-8 items-center justify-center rounded-lg text-white/60 hover:bg-white/10 hover:text-white"
-          >
-            ✕
+    <svg viewBox="0 0 1000 425" aria-hidden="true" className="block w-full">
+      <rect x="4" y="4" width="992" height="417" rx="130" fill="#f4f8fb" stroke="#8fa1b3" strokeWidth="8" />
+      <g fill="none" stroke="#d5606b" strokeWidth="4">
+        <path d="M500 8V417" strokeWidth="6" strokeDasharray="22 14" />
+        <path d="M55 45V380M945 45V380" />
+        <circle cx="155" cy="102" r="68" />
+        <circle cx="155" cy="323" r="68" />
+        <circle cx="845" cy="102" r="68" />
+        <circle cx="845" cy="323" r="68" />
+      </g>
+      <path d="M375 8V417M625 8V417" stroke="#4a78c4" strokeWidth="9" />
+      {paths.map(path => (
+        <polyline
+          key={path.id}
+          points={path.points.map(point => `${point.x},${point.y}`).join(' ')}
+          fill="none"
+          stroke="#1f2937"
+          strokeWidth="6"
+        />
+      ))}
+      {players.map(player => (
+        <circle
+          key={player.id}
+          cx={player.x}
+          cy={player.y}
+          r="22"
+          fill={jerseyColor(player.team, settings)}
+          stroke={player.role === 'G' ? '#111827' : '#ffffff'}
+          strokeWidth="6"
+        />
+      ))}
+      {puck && <circle cx={puck.x} cy={puck.y} r="11" fill="#0b0f14" />}
+    </svg>
+  );
+}
+
+function describe(preset: FormationPresetDefinition): string {
+  const skaters = preset.players().filter(player => player.role !== 'G');
+  const home = skaters.filter(player => player.team === 'home').length;
+  return `${home} home, ${skaters.length - home} away`;
+}
+
+/** Always mounted, so the demo can start after this has closed. */
+export function DrillSetup() {
+  const { state, dispatch } = useAppState();
+  const close = () => dispatch({ type: 'CLOSE_SHEET' });
+  const demo = useDemoLauncher(close);
+
+  if (state.ui.openSheet !== 'formations') return null;
+  return <DrillSetupDialog onClose={close} demo={demo} />;
+}
+
+function DrillSetupDialog({
+  onClose,
+  demo,
+}: {
+  onClose: () => void;
+  demo: ReturnType<typeof useDemoLauncher>;
+}) {
+  const { state, dispatch } = useAppState();
+  const commands = useCommands();
+  const [category, setCategory] = useState<Category>('All');
+  const [query, setQuery] = useState('');
+  const [end, setEnd] = useState('right');
+  const [side, setSide] = useState('bottom');
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const containerRef = useFocusTrap<HTMLDivElement>({
+    active: true,
+    onEscape: onClose,
+    initialFocus: closeRef,
+  });
+
+  const presets = useMemo(() => {
+    const wanted = query.toLowerCase().trim();
+    return FORMATION_PRESETS.filter(preset => {
+      const spot = SPOT.exec(preset.id);
+      if (spot && (spot[1] !== end || spot[2] !== side)) return false;
+      if (category !== 'All' && preset.category !== category) return false;
+      return `${preset.title} ${preset.subtitle} ${preset.category}`.toLowerCase().includes(wanted);
+    });
+  }, [category, query, end, side]);
+
+  const blankIce = async () => {
+    onClose();
+    const result = await commands.clearIce();
+    // Armed and ready: the next tap on the ice places the first player.
+    if (result.status === 'done') commands.setTool('home');
+  };
+
+  const disabled = state.ui.mode !== 'build';
+  const field = 'min-h-[44px] rounded-lg border border-app-border bg-app-raised px-3 text-[14px] text-app-text';
+
+  return (
+    <div className="fixed inset-0 z-[120] flex items-end justify-center sm:items-center sm:p-4">
+      <div className="absolute inset-0 bg-black/60" onPointerDown={onClose} aria-hidden="true" />
+      <div
+        ref={containerRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Set up drill"
+        tabIndex={-1}
+        className="sheet-enter safe-bottom relative flex max-h-[94dvh] w-full max-w-5xl flex-col rounded-t-2xl border border-app-border bg-app-surface shadow-2xl sm:rounded-2xl"
+      >
+        <div className="flex items-center gap-3 px-4 pb-2 pt-3">
+          <h2 className="flex-1 text-[18px] font-bold text-app-text">Set up drill</h2>
+          <button ref={closeRef} type="button" onClick={onClose} className="ui-btn">
+            Close
           </button>
         </div>
 
-        {/* Search & Category Filter */}
-        <div className="border-b border-white/10 bg-white/[0.02] px-5 py-3 space-y-2.5">
-          <div className="relative">
-            <input
-              ref={searchInputRef}
-              type="text"
-              value={searchQuery}
-              onChange={e => setSearchQuery(e.target.value)}
-              placeholder="Search formations (e.g. 1-3-1, 3v2, breakout, trap, pk box, faceoff)..."
-              className="w-full rounded-xl border border-white/15 bg-black/40 px-3.5 py-2 text-xs text-white placeholder-white/40 focus:border-cyan-400 focus:outline-none focus:ring-1 focus:ring-cyan-400"
-            />
-            {searchQuery && (
-              <button
-                type="button"
-                onClick={() => setSearchQuery('')}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-white/50 hover:text-white"
-              >
-                ✕
-              </button>
-            )}
+        <div className="sheet-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-4" tabIndex={0}>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <button type="button" disabled={disabled} onClick={() => void blankIce()} className="ui-btn">
+              <NewDrillIcon size={18} /> Blank ice
+            </button>
+            <button
+              type="button"
+              disabled={disabled}
+              onClick={() => {
+                onClose();
+                void commands.resetBoard();
+              }}
+              className="ui-btn"
+            >
+              <FormationIcon size={18} /> Full lineup
+            </button>
+            <button type="button" onClick={() => dispatch({ type: 'OPEN_SHEET', sheet: 'library' })} className="ui-btn">
+              <DrillIcon size={18} /> Drill library
+            </button>
+            <button
+              type="button"
+              disabled={disabled || demo.loading}
+              onClick={() => void demo.watch()}
+              className="ui-btn"
+            >
+              <PlayIcon size={18} /> {demo.loading ? 'Loading demo…' : 'Watch 3D demo'}
+            </button>
           </div>
 
-          {/* Category Chips */}
-          <div className="flex flex-wrap gap-1.5 overflow-x-auto scrollbar-hide">
-            {categories.map(cat => (
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            <input
+              type="search"
+              value={query}
+              onChange={event => setQuery(event.target.value)}
+              aria-label="Search setups"
+              placeholder="Search setups"
+              className={`${field} min-w-[180px] flex-1 placeholder:text-app-muted`}
+            />
+            <label className="flex items-center gap-2 text-[13px] text-app-muted">
+              Rink end
+              <select value={end} onChange={event => setEnd(event.target.value)} className={field}>
+                <option value="left">Left</option>
+                <option value="right">Right</option>
+              </select>
+            </label>
+            <label className="flex items-center gap-2 text-[13px] text-app-muted">
+              Board side
+              <select value={side} onChange={event => setSide(event.target.value)} className={field}>
+                <option value="top">Upper</option>
+                <option value="bottom">Lower</option>
+              </select>
+            </label>
+          </div>
+
+          <div role="group" aria-label="Setup type" className="mt-2 flex flex-wrap gap-1">
+            {CATEGORIES.map(name => (
               <button
-                key={cat}
+                key={name}
                 type="button"
-                onClick={() => setSelectedCategory(cat)}
-                className={`touch-target rounded-lg px-2.5 py-1 text-xs font-bold transition-all ${
-                  selectedCategory === cat
-                    ? 'bg-app-cyan text-[#041019] shadow-sm'
-                    : 'border border-white/10 bg-white/[0.04] text-white/70 hover:border-white/20 hover:text-white'
-                }`}
+                aria-pressed={category === name}
+                onClick={() => setCategory(name)}
+                className="ui-segment-item"
               >
-                {cat}
+                {name}
               </button>
             ))}
           </div>
-        </div>
 
-        {/* Formations Grid */}
-        <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-5">
-          {filteredPresets.length === 0 ? (
-            <div className="py-12 text-center text-sm text-white/50">
-              No formations match &ldquo;{searchQuery}&rdquo;.
-            </div>
+          {presets.length === 0 ? (
+            <p className="py-10 text-center text-[14px] text-app-muted">
+              No setup matches “{query}”. Try “faceoff”, “rush” or “power play”.
+            </p>
           ) : (
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              {filteredPresets.map(preset => {
-                const samplePlayers = preset.players();
-                const homeCount = samplePlayers.filter(p => p.team === 'home' && p.role !== 'G').length;
-                const awayCount = samplePlayers.filter(p => p.team === 'away' && p.role !== 'G').length;
-                const goalieCount = samplePlayers.filter(p => p.role === 'G').length;
-
-                return (
-                  <div
-                    key={preset.id}
-                    className="group relative flex flex-col justify-between rounded-xl border border-white/10 bg-white/[0.03] p-3.5 transition-all hover:border-cyan-400/50 hover:bg-white/[0.06] hover:shadow-lg"
+            <ul className="mt-2 grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
+              {presets.map(preset => (
+                <li key={preset.id}>
+                  <button
+                    type="button"
+                    disabled={disabled}
+                    title={preset.subtitle}
+                    onClick={() => {
+                      onClose();
+                      void commands.loadFormation(preset.id);
+                    }}
+                    className="flex h-full w-full flex-col gap-2 rounded-xl border border-app-border bg-app-raised p-2 text-left transition-colors hover:border-app-cyan disabled:opacity-40"
                   >
-                    <div>
-                      <div className="flex items-start justify-between gap-2">
-                        <span
-                          className={`rounded-md border px-2 py-0.5 text-[10px] font-black uppercase tracking-wider ${getCategoryBadgeClass(
-                            preset.category
-                          )}`}
-                        >
-                          {preset.category}
-                        </span>
-                        <span className="text-[11px] font-medium text-white/40">
-                          🔵 {homeCount} · 🔴 {awayCount}
-                          {goalieCount > 0 ? ` · 🥅 ${goalieCount}` : ''}
-                        </span>
-                      </div>
-
-                      <h3 className="mt-2 text-sm font-extrabold text-white group-hover:text-cyan-300 transition-colors">
-                        {preset.title}
-                      </h3>
-                      <p className="mt-0.5 text-xs text-white/60 line-clamp-2">
-                        {preset.subtitle}
-                      </p>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => void handleSelect(preset.id)}
-                      className="mt-3 flex items-center justify-center gap-1.5 rounded-lg border border-cyan-400/40 bg-cyan-500/15 py-1.5 text-xs font-bold text-cyan-200 hover:bg-cyan-500/30 hover:border-cyan-400 transition-all"
-                    >
-                      <span>Deploy Setup</span>
-                      <span>→</span>
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
+                    <SetupPreview preset={preset} settings={state.drill.settings} />
+                    <span className="px-1 pb-1">
+                      <span className="block text-[14px] font-semibold leading-tight text-app-text">
+                        {preset.title.replace(/ · (left|right) (upper|lower)$/, '')}
+                      </span>
+                      <span className="mt-0.5 block text-[12px] text-app-muted">{describe(preset)}</span>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
           )}
-        </div>
-
-        {/* Footer */}
-        <div className="flex items-center justify-between border-t border-white/10 bg-white/[0.02] px-5 py-3 text-xs text-white/50">
-          <span>Deploying a setup places players and sets up initial puck placement.</span>
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-lg px-3 py-1 font-bold text-white/70 hover:bg-white/10 hover:text-white"
-          >
-            Cancel
-          </button>
         </div>
       </div>
     </div>

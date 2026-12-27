@@ -39,6 +39,16 @@ export const CONFIRMATIONS = {
     destructive: true,
   },
 
+  clearIce: {
+    id: 'clear-ice',
+    title: 'Start from blank ice?',
+    body:
+      'Removes every player, route, puck action, coach and piece of equipment. The drill keeps its name, jersey colours and settings. This can be undone.',
+    confirmLabel: 'Clear the ice',
+    cancelLabel: 'Cancel',
+    destructive: true,
+  },
+
   newDrill: {
     id: 'new-drill',
     title: 'Start a new drill?',

@@ -40,7 +40,7 @@
 // faint, low-alpha gradient) — small enough not to be worth trimming.
 // ============================================================================
 
-import { Container, Graphics, Text, FillGradient, type TextStyleOptions } from 'pixi.js';
+import { Container, Graphics, Sprite, Text, FillGradient, type Texture, type TextStyleOptions } from 'pixi.js';
 import { RINK, RINK_MARKS as M, COLORS, FT } from '@/core/constants';
 
 /** Text is baked into the static scene at this resolution so labels and the centre crest stay crisp when zoomed. */
@@ -167,6 +167,21 @@ function buildCenterLogo(): Container {
   logo.addChild(wordmark);
 
   return logo;
+}
+
+/** Swaps the drawn stand-in for the real crest once its image is available. */
+export function applyCrestImage(scene: Container, texture: Texture): void {
+  const logo = scene.getChildByLabel('center-logo', true);
+  if (!logo) return;
+  const [rings, ...lettering] = logo.children;
+  for (const child of lettering) child.visible = false;
+  rings.alpha = 1.4;
+  const crest = new Sprite(texture);
+  crest.label = 'crest-image';
+  crest.anchor.set(0.5);
+  crest.width = crest.height = 19 * FT * 1.32;
+  logo.addChild(crest);
+  logo.alpha = 0.72;
 }
 
 // ----------------------------------------------------------------------------

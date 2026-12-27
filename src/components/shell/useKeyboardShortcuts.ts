@@ -12,7 +12,30 @@
 
 import { useEffect } from 'react';
 import { useAppState, useAppServices, useCommands } from '@/hooks/useAppState';
+import { useSelection } from '@/hooks/useSelection';
+import type { Tool } from '@/core/types';
 import { attackingNetFor, canAddEvents, getCurrentPuckHolder } from '@/engine/puck';
+
+/** One key per tool, matching the hints on the tool rail. */
+const TOOL_KEYS: Partial<Record<string, Tool>> = {
+  v: 'move',
+  h: 'home',
+  a: 'away',
+  g: 'goalie',
+  c: 'cone',
+  n: 'mini-net',
+};
+
+const ARROW_STEPS: Partial<Record<string, [number, number]>> = {
+  ArrowLeft: [-1, 0],
+  ArrowRight: [1, 0],
+  ArrowUp: [0, -1],
+  ArrowDown: [0, 1],
+};
+
+function usesArrowKeys(target: EventTarget | null): boolean {
+  return !!(target as HTMLElement | null)?.closest?.('[role="radiogroup"], [role="menu"], [role="slider"]');
+}
 
 function isTextEntry(target: EventTarget | null): boolean {
   const element = target as HTMLElement | null;
@@ -25,6 +48,7 @@ export function useKeyboardShortcuts(): void {
   const { state, dispatch } = useAppState();
   const { announcer, dialogs } = useAppServices();
   const commands = useCommands();
+  const selection = useSelection();
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -120,12 +144,41 @@ export function useKeyboardShortcuts(): void {
         }
       }
 
-      // Formations Quick Picker shortcut (F)
+      // Everything below edits the board, so it only applies while building with
+      // nothing open on top of the rink.
       const key = event.key.toLowerCase();
+      const editing =
+        state.ui.mode === 'build' &&
+        state.ui.openSheet === 'none' &&
+        !state.ui.showMenu &&
+        state.ui.inspector.kind === 'none';
+
+      const tool = TOOL_KEYS[key];
+      if (editing && !meta && !event.altKey && tool) {
+        event.preventDefault();
+        commands.cancelPendingAction();
+        commands.setTool(tool);
+        return;
+      }
+
+      if (editing && meta && key === 'd' && selection.canDuplicate) {
+        event.preventDefault();
+        selection.duplicate();
+        return;
+      }
+
+      const step = ARROW_STEPS[event.key];
+      if (editing && !meta && step && !usesArrowKeys(event.target)) {
+        const size = event.shiftKey ? 20 : 4;
+        // Holding the key down is one move, so it is one undo step.
+        if (selection.nudge(step[0] * size, step[1] * size, !event.repeat)) event.preventDefault();
+        return;
+      }
+
       if (!meta && key === 'f') {
         event.preventDefault();
         dispatch({ type: 'OPEN_SHEET', sheet: 'formations' });
-        announcer.announce('Formations quick picker opened');
+        announcer.announce('Drill setup opened');
         return;
       }
 
@@ -168,5 +221,5 @@ export function useKeyboardShortcuts(): void {
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [state, dispatch, commands, announcer, dialogs]);
+  }, [state, dispatch, commands, announcer, dialogs, selection]);
 }

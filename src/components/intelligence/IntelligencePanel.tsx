@@ -62,7 +62,7 @@ export function IntelligencePanel({
     <div
       role="region"
       aria-label="Coaching Intelligence"
-      className="absolute right-3 top-14 z-30 flex max-h-[calc(100vh-120px)] w-88 flex-col rounded-2xl border border-app-cyan/30 bg-[#081523]/96 p-4 shadow-2xl backdrop-blur-md sm:w-96"
+      className="absolute right-3 top-14 z-30 flex max-h-[calc(100vh-120px)] w-88 flex-col rounded-2xl border border-app-cyan/30 bg-app-surface p-4 shadow-2xl backdrop-blur-md sm:w-96"
     >
       {/* Header */}
       <div className="flex items-center justify-between border-b border-white/10 pb-3">
@@ -79,7 +79,7 @@ export function IntelligencePanel({
                 Live
               </span>
             </div>
-            <p className="text-[10.5px] text-white/50">Tactical verification & pass synchronization</p>
+            <p className="text-[10.5px] text-white/60">Tactical verification & pass synchronization</p>
           </div>
         </div>
 
@@ -88,7 +88,7 @@ export function IntelligencePanel({
             type="button"
             onClick={onClose}
             aria-label="Close intelligence panel"
-            className="touch-target rounded-lg px-2 text-[14px] text-white/50 hover:bg-white/10 hover:text-white"
+            className="touch-target rounded-lg px-2 text-[14px] text-white/60 hover:bg-white/10 hover:text-white"
           >
             ✕
           </button>
@@ -98,7 +98,7 @@ export function IntelligencePanel({
       {/* Summary Score Bar */}
       <div className="mt-3 flex items-center justify-between rounded-xl border border-white/5 bg-white/[0.03] p-2.5">
         <div>
-          <span className="text-[10.5px] font-bold uppercase tracking-wider text-white/40">Drill Health</span>
+          <span className="text-[10.5px] font-bold uppercase tracking-wider text-white/60">Drill Health</span>
           <div className="flex items-center gap-1.5">
             <span className="text-[18px] font-black text-white">
               {report.isValid ? '100%' : `${Math.max(60, 100 - report.issues.length * 15)}%`}
@@ -116,7 +116,7 @@ export function IntelligencePanel({
         </div>
 
         <div className="text-right">
-          <span className="text-[10.5px] font-bold uppercase tracking-wider text-white/40">Actors</span>
+          <span className="text-[10.5px] font-bold uppercase tracking-wider text-white/60">Actors</span>
           <p className="text-[14px] font-black text-white">
             {v3Doc.actors.length} skaters
           </p>
@@ -129,7 +129,7 @@ export function IntelligencePanel({
           <div className="flex flex-col items-center justify-center gap-2 py-8 text-center">
             <span className="text-[28px]">✅</span>
             <p className="font-bold text-white">Tactical Structure 100% Sound</p>
-            <p className="max-w-[240px] text-[11px] text-white/50">
+            <p className="max-w-[240px] text-[11px] text-white/60">
               Pass timing, receiver routes, spatial spacing, and skater roles are fully synchronized.
             </p>
           </div>
@@ -230,7 +230,7 @@ export function IntelligencePanel({
 
       {/* Teaching Points Footer */}
       <div className="mt-3 border-t border-white/10 pt-2.5">
-        <span className="text-[10px] font-bold uppercase tracking-wider text-white/40">Coaching Cues</span>
+        <span className="text-[10px] font-bold uppercase tracking-wider text-white/60">Coaching Cues</span>
         <div className="mt-1 flex flex-wrap gap-1">
           {v3Doc.metadata.coachingPoints.length > 0 ? (
             v3Doc.metadata.coachingPoints.slice(0, 3).map((cp, idx) => (
@@ -242,7 +242,7 @@ export function IntelligencePanel({
               </span>
             ))
           ) : (
-            <span className="text-[10px] italic text-white/40">No specific cues set</span>
+            <span className="text-[10px] italic text-white/60">No specific cues set</span>
           )}
         </div>
       </div>

@@ -24,12 +24,13 @@
 // therefore unconditionally Pixi - camera.tilt never routes anywhere else.
 // ============================================================================
 
-import { WebGLRenderer as PixiWebGLRenderer, Matrix, type Container } from 'pixi.js';
+import { WebGLRenderer as PixiWebGLRenderer, Matrix, Texture, type Container } from 'pixi.js';
+import { CREST_URL } from '@/canvas/RinkRenderer';
 import type { BoardRenderer, RendererHost } from '@/render/BoardRenderer';
 import { staticLayerKey, type StaticLayerInput } from '@/components/canvas/renderStatic';
 import type { DynamicLayerInput } from '@/components/canvas/renderDynamic';
 import { cameraMatrix } from '@/utils/geometry';
-import { buildRinkScene } from './rinkScene';
+import { applyCrestImage, buildRinkScene } from './rinkScene';
 import { buildGameScene, destroyGameScene, updateGameScene, type GameScene } from './gameScene';
 
 /**
@@ -56,11 +57,23 @@ async function buildRenderer(
   await renderer.init({
     canvas,
     backgroundAlpha: 0,
-    antialias: false,
+    antialias: true,
     resolution: 1,
     preserveDrawingBuffer,
   });
   return renderer;
+}
+
+/** How long the board waits for the crest before showing the drawn one instead. */
+const CREST_TIMEOUT_MS = 1500;
+
+async function loadCrest(): Promise<Texture | null> {
+  if (typeof Image === 'undefined' || !('decode' in Image.prototype)) return null;
+  const image = new Image();
+  image.src = CREST_URL;
+  const timeout = new Promise<false>(resolve => setTimeout(() => resolve(false), CREST_TIMEOUT_MS));
+  const loaded = image.decode().then(() => true, () => false);
+  return (await Promise.race([loaded, timeout])) ? Texture.from(image) : null;
 }
 
 export class WebGLRenderer implements BoardRenderer {
@@ -91,6 +104,7 @@ export class WebGLRenderer implements BoardRenderer {
     // stays locked to `webgl2` either way - only selectRenderer, which still
     // holds the host, can detect that and warn accurately instead of
     // silently handing the coach a Canvas2DRenderer that can't draw it.
+    const crest = loadCrest();
     const [staticResult, dynamicResult] = await Promise.allSettled([
       buildRenderer(this.host.staticCanvas, true),
       buildRenderer(this.host.dynamicCanvas, false),
@@ -111,6 +125,9 @@ export class WebGLRenderer implements BoardRenderer {
         ? reason
         : new Error('WebGL renderer failed to initialize on one or both canvases');
     }
+
+    const texture = await crest;
+    if (texture && this.staticRenderer) applyCrestImage(this.rinkScene, texture);
   }
 
   /** Resolves once both canvases have a Pixi renderer attached; rejects if either failed. */

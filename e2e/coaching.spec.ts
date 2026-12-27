@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { openEditor, storedDrill } from './support';
+import { openEditor, openSetups, storedDrill } from './support';
 import { writeFile } from 'node:fs/promises';
 
 test('full 3D demo plays, explains the save and can be scrubbed', async ({ page }, testInfo) => {
@@ -7,7 +7,7 @@ test('full 3D demo plays, explains the save and can be scrubbed', async ({ page 
   await openEditor(page);
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
-  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await openSetups(page);
   const started = Date.now();
   await page.getByRole('button', { name: 'Watch 3D demo', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Pause playback', exact: true })).toBeVisible();
@@ -75,20 +75,17 @@ async function openCoach(page: import('@playwright/test').Page) {
 
 test('quick commands place special teams, a chosen faceoff and a playable dump-in', async ({ page }, testInfo) => {
   await openEditor(page);
-  const openBuilder = async () => {
-    await page.getByRole('button', { name: 'Add', exact: true }).click();
-    return page.getByRole('dialog', { name: 'Add to the rink' });
-  };
+  const openBuilder = () => openSetups(page);
   let builder = await openBuilder();
   await expect(builder.getByRole('button', { name: /Centre faceoff/ })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('quick-drill-commands.png'), animations: 'disabled' });
-  await builder.getByRole('button', { name: /5v4 power play/ }).click();
+  await builder.getByRole('button', { name: /5v4 power play|1-3-1 Power Play/ }).click();
   await expect.poll(async () => {
     const players = (await storedDrill(page)).players.filter(player => player.role !== 'G');
     return [players.filter(player => player.team === 'home').length, players.filter(player => player.team === 'away').length];
   }).toEqual([5, 4]);
   builder = await openBuilder();
-  await builder.getByRole('button', { name: /4v5 penalty kill/ }).click();
+  await builder.getByRole('button', { name: /4v5 penalty kill/i }).click();
   await expect.poll(async () => (await storedDrill(page)).players.filter(player => player.team === 'home' && player.role !== 'G').length).toBe(4);
   builder = await openBuilder();
   await builder.getByLabel('Rink end').selectOption('left');
@@ -105,11 +102,11 @@ test('quick commands place special teams, a chosen faceoff and a playable dump-i
   await expect(page.getByRole('button', { name: 'Stop playback' })).toBeVisible();
   await page.getByRole('button', { name: 'Stop playback' }).click();
   builder = await openBuilder();
-  await builder.getByRole('button', { name: /1v1 battle/ }).click();
+  await builder.getByRole('button', { name: /1v1 (corner )?battle/ }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Cancel', exact: true }).click();
   expect((await storedDrill(page)).events[0]?.type).toBe('dump');
   builder = await openBuilder();
-  await builder.getByRole('button', { name: /2v2 battle/ }).click();
+  await builder.getByRole('button', { name: /2v2 (corner )?battle/ }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Apply formation', exact: true }).click();
   await expect.poll(async () => (await storedDrill(page)).players.length).toBe(4);
   await expect.poll(async () => (await storedDrill(page)).skatePaths.length).toBe(4);

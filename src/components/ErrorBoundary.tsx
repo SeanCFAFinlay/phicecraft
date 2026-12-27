@@ -102,7 +102,7 @@ export class ErrorBoundary extends Component<Props, State> {
             only exists in this tab.
           </p>
 
-          <pre className="mt-3 max-h-24 overflow-auto rounded-lg bg-black/40 p-2 text-[11px] text-white/50">
+          <pre className="mt-3 max-h-24 overflow-auto rounded-lg bg-black/40 p-2 text-[11px] text-white/60">
             {error.message}
           </pre>
 

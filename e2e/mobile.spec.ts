@@ -10,7 +10,7 @@ import {
   LINEUP,
   clickWorld,
   dismissFirstRunHint,
-  dragWorld,
+  drawRoute,
   openEditor,
   storedDrill,
 } from './support';
@@ -134,7 +134,7 @@ test('the Add sheet places a player where you tap', async ({ page }) => {
 });
 
 test('drawing a route by dragging works on touch', async ({ page }) => {
-  await dragWorld(page, LINEUP.home13, { x: 520, y: 90 });
+  await drawRoute(page, LINEUP.home13, { x: 520, y: 90 });
   await expect(page.getByRole('status').filter({ hasText: /Route drawn for #13/ }).first()).toBeVisible();
 });
 

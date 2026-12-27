@@ -715,6 +715,8 @@ export type AppAction =
   | { type: 'CLEAR_MOVEMENT_ROUTES' }
   /** Restores the default lineup. Keeps the drill's ID, name and settings. */
   | { type: 'RESET_BOARD' }
+  /** Empty the ice completely: no players, routes, puck actions, coaches or gear. */
+  | { type: 'CLEAR_ICE' }
 
   // Selection
   | { type: 'SELECT_PLAYER'; id: ID | null }

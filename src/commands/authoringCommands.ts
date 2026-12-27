@@ -273,7 +273,10 @@ export function createAuthoringCommands(host: CommandHost): AuthoringCommands {
         position.y,
         team,
         number,
-        kind === 'goalie' ? 'G' : 'F'
+        kind === 'goalie' ? 'G' : 'F',
+        // The first skater on blank ice starts with the puck, so Pass and
+        // Shoot work straight away.
+        kind !== 'goalie' && state.drill.players.length === 0 && !state.drill.initialPuck
       );
 
       dispatch({ type: 'ADD_PLAYER', player });
@@ -1195,6 +1198,17 @@ export function createAuthoringCommands(host: CommandHost): AuthoringCommands {
       if (!(await host.confirm(CONFIRMATIONS.resetBoard))) return { status: 'cancelled' };
       dispatch({ type: 'RESET_BOARD' });
       notify.toast({ message: 'Board reset to the default lineup', type: 'success' });
+      return done();
+    },
+
+    async clearIce() {
+      const { drill } = getState();
+      const authored =
+        drill.skatePaths.length + drill.events.length +
+        (drill.coaches?.length ?? 0) + (drill.equipment?.length ?? 0) > 0;
+      if (authored && !(await host.confirm(CONFIRMATIONS.clearIce))) return { status: 'cancelled' };
+      dispatch({ type: 'CLEAR_ICE' });
+      notify.toast({ message: 'Blank ice ready', type: 'success' });
       return done();
     },
 

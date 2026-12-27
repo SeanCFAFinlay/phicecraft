@@ -44,14 +44,14 @@ export function ActionChip() {
 
   if (pending.kind === 'none' && isPlacing) {
     const TOOL_LABELS: Record<string, string> = {
-      home: 'Placing Home Skater',
-      away: 'Placing Away Skater',
-      goalie: 'Placing Goalie',
-      coach: 'Placing Coach',
-      cone: 'Placing Cone',
-      tire: 'Placing Tire',
-      'mini-net': 'Placing Mini-Net',
-      barrier: 'Placing Divider Barrier',
+      home: 'Placing home players',
+      away: 'Placing away players',
+      goalie: 'Placing goalies',
+      coach: 'Placing coaches',
+      cone: 'Placing cones',
+      tire: 'Placing tires',
+      'mini-net': 'Placing mini nets',
+      barrier: 'Placing dividers',
     };
     const label = TOOL_LABELS[tool] ?? 'Placing Item';
 
@@ -60,16 +60,16 @@ export function ActionChip() {
         <div
           role="status"
           aria-live="polite"
-          className="rink-chip pointer-events-auto flex max-w-[min(560px,94vw)] items-center gap-3 rounded-2xl border border-app-cyan/35 bg-[#071522]/95 px-3 py-1.5 shadow-xl backdrop-blur-md"
+          className="rink-chip pointer-events-auto flex max-w-[min(560px,94vw)] items-center gap-3 rounded-xl px-3 py-1.5"
         >
           <div className="min-w-0">
-            <div className="truncate text-[13px] font-black text-app-cyan">{label}</div>
-            <div className="truncate text-[11.5px] text-white/70">Tap anywhere on the ice to drop · click Done to finish</div>
+            <div className="truncate text-[14px] font-bold text-app-text">{label}</div>
+            <div className="truncate text-[12px] text-app-muted">Tap the ice once for each one</div>
           </div>
           <button
             type="button"
             onClick={() => commands.setTool('move')}
-            className="touch-target shrink-0 rounded-xl bg-app-cyan px-3 py-1 text-[11.5px] font-black text-[#041019] hover:bg-cyan-300 transition-all shadow"
+            className="ui-btn ui-btn-primary"
           >
             Done
           </button>
@@ -100,16 +100,16 @@ export function ActionChip() {
       <div
         role="status"
         aria-live="polite"
-        className="rink-chip pointer-events-auto flex max-w-[min(560px,94vw)] items-center gap-3 rounded-2xl px-3 py-2"
+        className="rink-chip pointer-events-auto flex max-w-[min(560px,94vw)] items-center gap-3 rounded-xl px-3 py-1.5"
       >
         <div className="min-w-0">
-          <div className="truncate text-[13px] font-black text-app-gold">{instruction.label}</div>
+          <div className="truncate text-[14px] font-bold text-app-text">{instruction.label}</div>
           <div className="truncate text-[12px] text-white/70">{instruction.next}</div>
         </div>
         <button
           type="button"
           onClick={commands.cancelPendingAction}
-          className="touch-target shrink-0 rounded-xl border border-app-border bg-white/5 px-3 text-[12px] font-bold text-app-text hover:bg-white/10"
+          className="ui-btn"
         >
           Cancel
         </button>

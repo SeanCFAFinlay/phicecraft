@@ -76,7 +76,12 @@ const BUILD_MANIFESTS = ['/.vite/manifest.json', '/manifest.json'];
  * assets" section for the same warning, kept next to the asset provenance
  * record a future editor is more likely to read first.
  */
-const STATIC_ASSETS = ['/assets/models/hockey_player.glb', '/assets/models/hockey_goalie.glb'];
+const STATIC_ASSETS = [
+  '/assets/models/hockey_player.glb',
+  '/assets/models/hockey_goalie.glb',
+  '/assets/hockey-sprite-atlas.webp',
+  '/assets/ph-logo-ice.webp',
+];
 
 /**
  * Every file this build produced: entry chunks, lazy chunks and stylesheets.

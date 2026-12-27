@@ -58,7 +58,7 @@ export function PlayerInspector() {
           >
             Move this player
           </button>
-          <p className="mt-2 text-[12px] leading-snug text-white/50">
+          <p className="mt-2 text-[12px] leading-snug text-white/60">
             Then drag anywhere on the rink and release to drop.
           </p>
         </div>
@@ -67,8 +67,8 @@ export function PlayerInspector() {
       <SheetSection title="Skating route">
         <div className="px-3 pb-2">
           <div className="flex items-center justify-between rounded-xl bg-white/5 px-3 py-2.5 text-[13px]">
-            <span className="text-white/50">Route length</span>
-            <span className={route ? 'font-bold text-app-cyan' : 'text-white/35'}>
+            <span className="text-white/60">Route length</span>
+            <span className={route ? 'font-bold text-app-cyan' : 'text-white/60'}>
               {route ? `${Math.round(routeFeet)} ft` : 'Not drawn'}
             </span>
           </div>
@@ -110,10 +110,10 @@ export function PlayerInspector() {
               </div>
 
               <div className="mt-2 flex items-center justify-between rounded-xl bg-white/5 px-3 py-2.5 text-[13px]">
-                <span className="text-white/50">Editable points</span>
+                <span className="text-white/60">Editable points</span>
                 <span className="font-bold text-app-text">{route.points.length}</span>
               </div>
-              <p className="mt-1.5 text-[12px] leading-snug text-white/45">
+              <p className="mt-1.5 text-[12px] leading-snug text-white/60">
                 Drag any handle on the rink to reshape the route. Tap a “+” between two handles to
                 add a point, or tap a handle twice to remove it.
               </p>

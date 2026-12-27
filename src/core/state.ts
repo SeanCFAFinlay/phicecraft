@@ -140,6 +140,7 @@ const UNDOABLE_ACTIONS: ReadonlySet<AppAction['type']> = new Set([
   'CLEAR_PUCK_ACTIONS',
   'CLEAR_MOVEMENT_ROUTES',
   'RESET_BOARD',
+  'CLEAR_ICE',
   'SET_FORMATION',
 ]);
 
@@ -764,6 +765,25 @@ function reduce(state: AppState, action: AppAction): AppState {
           skatePaths: [],
           events: [],
           coaches: [],
+          updatedAt: Date.now(),
+        },
+        selection: { ...DEFAULT_SELECTION },
+        pendingAction: { kind: 'none' },
+        playback: { ...DEFAULT_PLAYBACK, speed: state.playback.speed },
+      };
+    }
+
+    case 'CLEAR_ICE': {
+      return {
+        ...state,
+        drill: {
+          ...state.drill,
+          players: [],
+          initialPuck: undefined,
+          skatePaths: [],
+          events: [],
+          coaches: [],
+          equipment: [],
           updatedAt: Date.now(),
         },
         selection: { ...DEFAULT_SELECTION },

@@ -95,7 +95,7 @@ export function PlaybackSheet() {
           </div>
           <div className="mt-1">
             Review:{' '}
-            <span className={isReviewComplete(state) ? 'font-bold text-emerald-300' : 'text-white/50'}>
+            <span className={isReviewComplete(state) ? 'font-bold text-emerald-300' : 'text-white/60'}>
               {isReviewComplete(state) ? 'complete for this version' : 'not complete for this version'}
             </span>
           </div>

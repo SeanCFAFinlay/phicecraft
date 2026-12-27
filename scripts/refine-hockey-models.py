@@ -13,7 +13,7 @@ from mathutils import Vector
 ROOT = Path(__file__).resolve().parent.parent
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(ROOT / 'scripts'))
-from hockey_body import rebuild_body
+from hockey_gear import build_gear
 from hockey_motion import add_stick_bone, author_motion
 
 
@@ -22,23 +22,24 @@ def refine(name):
     mesh = next(obj for obj in bpy.data.objects if obj.type == 'MESH')
     rig = next(obj for obj in bpy.data.objects if obj.type == 'ARMATURE')
     add_stick_bone(rig, goalie=name == 'hockey_goalie')
+    visor = bpy.data.materials.new('visor')
+    visor.use_nodes = True
+    visor.surface_render_method = 'BLENDED'
+    glass = visor.node_tree.nodes['Principled BSDF']
+    glass.inputs['Base Color'].default_value = (.62, .78, .9, 1)
+    glass.inputs['Alpha'].default_value = .28
+    glass.inputs['Roughness'].default_value = .06
     bpy.context.view_layer.objects.active = mesh
     bpy.ops.object.select_all(action='DESELECT')
     mesh.select_set(True)
-    rebuild_body(mesh, goalie=name == 'hockey_goalie')
+    build_gear(mesh, goalie=name == 'hockey_goalie')
     author_motion(rig, goalie=name == 'hockey_goalie')
 
-    # Eight-millimetre equipment edges catch light without inflating the rig.
-    # Apply before the armature so the interpolated skin weights survive export.
-    bevel = mesh.modifiers.new('Equipment edge detail', 'BEVEL')
-    bevel.width = 0.008
-    bevel.segments = 3
-    bevel.limit_method = 'ANGLE'
-    bevel.angle_limit = math.radians(35)
-    bpy.ops.object.modifier_move_to_index(modifier=bevel.name, index=0)
-    bpy.ops.object.modifier_apply(modifier=bevel.name)
+    # Parts carry their own rounding. Mark only true creases as sharp, so cloth
+    # shades smoothly while pads, cuffs and blades keep a crisp edge.
     for polygon in mesh.data.polygons:
         polygon.use_smooth = True
+    mesh.data.set_sharp_from_angle(angle=math.radians(48))
     normals = mesh.modifiers.new('Weighted equipment normals', 'WEIGHTED_NORMAL')
     normals.keep_sharp = True
     normals.weight = 50
@@ -72,7 +73,7 @@ def refine(name):
         filepath=str(ROOT / 'public/assets/models' / f'{name}.glb'),
         export_format='GLB', use_selection=True, export_animations=True,
         export_animation_mode='ACTIONS', export_force_sampling=True,
-        export_skins=True, export_yup=True,
+        export_skins=True, export_yup=True, export_texcoords=False,
     )
     print(f'REFINED {name}: {len(mesh.data.vertices)} vertices, {len(mesh.data.polygons)} faces')
 
@@ -84,7 +85,7 @@ def refine(name):
         floor_mat = bpy.data.materials.new('Preview ice')
         floor_mat.diffuse_color = (0.55, 0.65, 0.72, 1)
         floor.data.materials.append(floor_mat)
-        bpy.ops.object.camera_add(location=(3.0, -4.8, 2.5))
+        bpy.ops.object.camera_add(location=(2.4, -4.4, 1.8))
         scene.camera = bpy.context.object
         scene.camera.rotation_euler = (Vector((0, 0, 0.95)) - scene.camera.location).to_track_quat('-Z', 'Y').to_euler()
         scene.camera.data.lens = 65

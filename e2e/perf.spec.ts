@@ -15,7 +15,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { LINEUP, clickWorld, dragWorld, openEditor, rinkBox, usableRinkHeight, worldToScreen } from './support';
+import { LINEUP, clickWorld, dragWorld, drawRoute, openEditor, rinkBox, usableRinkHeight, worldToScreen } from './support';
 
 const OUTPUT_DIR = path.resolve('docs/repair/final');
 
@@ -110,20 +110,17 @@ test('a route drag does not put a React render on every pointer sample', async (
   // Driven by hand rather than `dragWorld`, so counters can be read BEFORE
   // mouse.up() commits the route - the property under test is about the
   // samples, not the commit that follows them.
+  await page.getByRole('button', { name: 'Skate', exact: true }).click();
   const start = await worldToScreen(page, LINEUP.home13.x, LINEUP.home13.y);
   const end = await worldToScreen(page, 640, 300);
   await page.mouse.move(start.x, start.y);
   await page.mouse.down();
 
-  // A press only promotes to a route-drawing gesture once it clears
-  // MOVE_THRESHOLD (9px - see GestureStateMachine.promotePress), and that
-  // promotion arms a pending action which hides the ContextTray selection
-  // row, handing its space to the rink. That is a real, one-time layout
-  // change every route drag causes at its start; it has to happen and settle
-  // here, BEFORE instrumenting, or it gets counted as a repaint per pointer
-  // sample instead of what it actually is.
+  // Clear MOVE_THRESHOLD (9px) so the drag is under way before instrumenting.
+  // The context bar has a fixed height, so selecting, arming and drawing must
+  // all leave the rink exactly the size it was.
   await page.mouse.move(start.x + 15, start.y + 15, { steps: 3 });
-  await expect.poll(async () => (await rinkBox(page)).height).not.toBe(heightWhileSelected);
+  expect((await rinkBox(page)).height).toBe(heightWhileSelected);
 
   await instrument(page);
   await resetCounters(page);
@@ -213,7 +210,7 @@ test('a player drag writes the document once, not once per pointer sample', asyn
 
 test('a full playback run does not render React per frame', async ({ page }) => {
   await openEditor(page);
-  await dragWorld(page, LINEUP.home13, { x: 520, y: 90 });
+  await drawRoute(page, LINEUP.home13, { x: 520, y: 90 });
   await page.getByRole('button', { name: 'Pass' }).click();
   await clickWorld(page, LINEUP.home44);
   await page.waitForTimeout(1500);

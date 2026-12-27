@@ -11,7 +11,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { LINEUP, clickWorld, dragWorld, openEditor } from './support';
+import { LINEUP, clickWorld, passTo, openEditor } from './support';
 
 const require = createRequire(import.meta.url);
 const AXE_SOURCE = readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
@@ -124,7 +124,7 @@ test('the player inspector has no serious violations', async ({ page }) => {
 });
 
 test('the event inspector has no serious violations', async ({ page }) => {
-  await dragWorld(page, LINEUP.home11, LINEUP.home13);
+  await passTo(page, LINEUP.home13);
   await clickWorld(page, { x: 320, y: 168 });
   const details = page.getByRole('button', { name: 'Details' });
   if (await details.isVisible()) await details.click();

@@ -11,6 +11,8 @@ import {
   clickWorld,
   confirmDialog,
   dragWorld,
+  drawRoute,
+  passTo,
   openEditor,
   openSheet,
   storedDrills,
@@ -86,8 +88,8 @@ test('jerseys survive undo, redo, save and reload', async ({ page }) => {
 // ----------------------------------------------------------------------------
 
 test('Save As New preserves a backward, coasting route', async ({ page }) => {
-  // Draw a route for #13 by dragging them.
-  await dragWorld(page, LINEUP.home13, { x: 520, y: 90 });
+  // Draw a route for #13.
+  await drawRoute(page, LINEUP.home13, { x: 520, y: 90 });
   await expect(page.getByRole('button', { name: 'Details' })).toBeVisible();
 
   await page.getByRole('button', { name: 'Details' }).click();
@@ -285,7 +287,7 @@ test('the tap pass path rejects an opponent with an explanation', async ({ page 
 });
 
 test('a pass to a teammate is accepted', async ({ page }) => {
-  await dragWorld(page, LINEUP.home11, LINEUP.home13);
+  await passTo(page, LINEUP.home13);
   await expect(page.getByRole('status').filter({ hasText: 'Pass to #13' }).first()).toBeVisible();
   await waitForSaved(page);
 
@@ -320,8 +322,8 @@ test('pinching over a player while a Pass is armed creates nothing', async ({ pa
 test('pinching over empty ice while Add is active places nothing', async ({ page, browser }) => {
   test.skip(browser.browserType().name() !== 'chromium', 'Touch dispatch needs CDP');
 
-  await page.getByRole('button', { name: /Add/ }).click();
-  await page.getByRole('dialog', { name: 'Add to the rink' }).getByRole('button', { name: /Home player/ }).click();
+  const { armHomePlayer } = await import('./support');
+  await armHomePlayer(page);
 
   const before = await storedDrills(page);
   const beforeCount = before[0].document.players.length;
@@ -360,7 +362,7 @@ test('every Play surface applies the same validation', async ({ page }) => {
 // ----------------------------------------------------------------------------
 
 async function buildRouteAndPass(page: Page): Promise<void> {
-  await dragWorld(page, LINEUP.home13, { x: 520, y: 90 });
+  await drawRoute(page, LINEUP.home13, { x: 520, y: 90 });
   await page.getByRole('button', { name: 'Pass' }).click();
   await clickWorld(page, LINEUP.home44);
   await waitForSaved(page);
@@ -447,8 +449,8 @@ test('playing to the end completes Review for that revision', async ({ page }) =
   // flaked twice. The work is genuinely slow rather than genuinely stuck.
   test.setTimeout(90_000);
 
-  await dragWorld(page, LINEUP.home13, { x: 520, y: 90 });
-  await dragWorld(page, LINEUP.home11, LINEUP.home44);
+  await drawRoute(page, LINEUP.home13, { x: 520, y: 90 });
+  await passTo(page, LINEUP.home44);
   await waitForSaved(page);
 
   await page.getByRole('button', { name: 'Play drill' }).click();
@@ -462,7 +464,7 @@ test('playing to the end completes Review for that revision', async ({ page }) =
   await sheet.getByRole('button', { name: 'Close' }).click();
 
   // Any edit reopens it.
-  await dragWorld(page, LINEUP.home5, { x: 400, y: 160 });
+  await drawRoute(page, LINEUP.home5, { x: 400, y: 160 });
   await page.getByRole('button', { name: 'Expand playback controls' }).click();
   await expect(sheet).toContainText('not complete for this version');
 });

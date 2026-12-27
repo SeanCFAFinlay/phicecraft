@@ -228,6 +228,8 @@ export interface AuthoringCommands {
   clearPuckActions(): Promise<CommandResult>;
   clearMovementRoutes(): Promise<CommandResult>;
   resetBoard(): Promise<CommandResult>;
+  /** Start from blank ice. Asks first only when authored work would go. */
+  clearIce(): Promise<CommandResult>;
   loadFormation(preset: PlayFormationPreset): Promise<CommandResult>;
 
   undo(): void;

@@ -19,7 +19,7 @@
 // ============================================================================
 
 import { beforeEach, describe, expect, it } from 'vitest';
-import { Container, Graphics, Text } from 'pixi.js';
+import { Container, Graphics, Sprite, Text, Texture } from 'pixi.js';
 import { RINK } from '@/core/constants';
 
 function fakeCanvasRenderingContext2D(): CanvasRenderingContext2D {
@@ -49,6 +49,7 @@ beforeEach(() => {
 });
 
 const {
+  applyCrestImage,
   buildRinkScene,
   buildArenaFloor,
   buildIceSurface,
@@ -108,6 +109,18 @@ describe('buildZoneTints', () => {
     expect(group).toBeInstanceOf(Container);
     expect(group.children).toHaveLength(2);
     expect(group.children.every(child => child instanceof Graphics)).toBe(true);
+  });
+});
+
+describe('applyCrestImage', () => {
+  it('replaces the drawn lettering with the crest and keeps the rings', () => {
+    const scene = buildRinkScene();
+    applyCrestImage(scene, Texture.WHITE);
+    const logo = scene.getChildByLabel('center-logo', true) as Container;
+    const [rings, tagline, monogram, wordmark, crest] = logo.children;
+    expect(rings.visible).toBe(true);
+    expect([tagline, monogram, wordmark].some(child => child.visible)).toBe(false);
+    expect(crest).toBeInstanceOf(Sprite);
   });
 });
 

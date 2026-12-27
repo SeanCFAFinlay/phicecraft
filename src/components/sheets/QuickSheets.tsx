@@ -9,12 +9,10 @@
 // disclose.
 // ============================================================================
 
-import { useEffect, useState, type ReactNode } from 'react';
-import { fitRegionCamera } from '@/camera/cameraMath';
+import { useState, type ReactNode } from 'react';
 import { Sheet } from '../a11y/Sheet';
-import { useAppState, useCommands, useAppServices } from '@/hooks/useAppState';
-import { useEditorRuntime } from '@/hooks/useEditorRuntime';
-import { loadBoard3D } from '@/render3d/loadBoard3D';
+import { useAppState, useCommands } from '@/hooks/useAppState';
+import { useDemoLauncher } from '@/hooks/useDemoLauncher';
 import { getPuckChain } from '@/engine/puck';
 import { isReviewComplete } from '@/commands';
 import type { Tool } from '@/core/types';
@@ -69,14 +67,14 @@ export function SheetItem({
           ? 'bg-app-cyan/15 text-app-cyan'
           : tone === 'danger'
             ? 'text-red-200 hover:bg-red-500/10'
-            : 'text-app-text hover:bg-app-cyan/8'
+            : 'text-app-text hover:bg-app-cyan/10'
       }`}
       style={{ minHeight: 'var(--touch-target)' }}
     >
       <span className="flex w-6 shrink-0 items-center justify-center">{icon}</span>
       <span className="min-w-0 flex-1">
         <span className="block text-[14px] font-semibold">{label}</span>
-        {detail && <span className="block text-[12px] leading-snug text-white/50">{detail}</span>}
+        {detail && <span className="block text-[12px] leading-snug text-white/60">{detail}</span>}
       </span>
       {selected && <span aria-hidden="true">✓</span>}
     </button>
@@ -86,7 +84,7 @@ export function SheetItem({
 export function SheetSection({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="px-1 py-1">
-      <h3 className="px-3 pb-1 pt-2 text-[11px] font-black uppercase tracking-wider text-app-cyan/80">
+      <h3 className="px-3 pb-1 pt-2 text-[12px] font-semibold text-app-muted">
         {title}
       </h3>
       {children}
@@ -99,25 +97,13 @@ export function SheetSection({ title, children }: { title: string; children: Rea
 export function AddSheet() {
   const { state, dispatch } = useAppState();
   const commands = useCommands();
-  const { camera } = useEditorRuntime();
-  const { announcer } = useAppServices();
-  const [loadingDemo, setLoadingDemo] = useState(false);
-  const [demoStartPending, setDemoStartPending] = useState(false);
   const open = state.ui.openSheet === 'add';
   const [end, setEnd] = useState<'left' | 'right'>('right');
   const [side, setSide] = useState<'top' | 'bottom'>('bottom');
   const spot: QuickSpot = `${end}-${side}`;
   const close = () => dispatch({ type: 'CLOSE_SHEET' });
 
-  useEffect(() => {
-    if (!demoStartPending || state.ui.mode !== 'preview') return;
-    setDemoStartPending(false);
-    camera.setCamera(fitRegionCamera(
-      { x: 675, y: 180, width: 300, height: 180 }, camera.viewport,
-      { ...camera.camera, rotation: 0, tilt: 0.65 }
-    ));
-    commands.requestPlaybackStart();
-  }, [demoStartPending, state.ui.mode, camera, commands]);
+  const { loading: loadingDemo, watch: watchDemo } = useDemoLauncher(close);
 
   const choose = (tool: Tool) => {
     commands.setTool(tool);
@@ -127,28 +113,6 @@ export function AddSheet() {
   const applyPreset = async (preset: PlayFormationPreset) => {
     close();
     await commands.loadFormation(preset);
-  };
-
-  const watchDemo = async () => {
-    if (loadingDemo) return;
-    setLoadingDemo(true);
-    try {
-      // Fetch the graphics and models before replacing the board or starting
-      // the clock, so a cold load cannot skip the faceoff introduction.
-      await loadBoard3D();
-      const { loadModel } = await import('@/render3d/modelCache');
-      await Promise.all([loadModel('skater'), loadModel('goalie')]);
-      close();
-      const result = await commands.loadFormation('showcase-faceoff');
-      if (result.status !== 'done') return;
-      // Start from the next committed render, after the new document reaches
-      // the command host and playback store (not in this async-event batch).
-      commands.setMode('preview');
-      setDemoStartPending(true);
-    } catch (error) {
-      console.error('Could not launch 3D demo', error);
-      announcer.announce('The 3D demo could not load. Choose Edit demo to open it on the flat rink.');
-    } finally { setLoadingDemo(false); }
   };
 
   return (
@@ -249,6 +213,12 @@ export function AddSheet() {
         />
       </SheetSection>
       <SheetSection title="More systems">
+        <SheetItem
+          icon={<FormationIcon className="text-app-cyan" />}
+          label="Blank ice and all setups"
+          detail="Pick from pictures of every formation"
+          onClick={() => dispatch({ type: 'OPEN_SHEET', sheet: 'formations' })}
+        />
         {FORMATION_PRESETS.filter(preset => preset.id === 'breakout-5v5' || preset.id === 'rush-3v2').map(preset => (
           <SheetItem
             key={preset.id}
@@ -281,7 +251,7 @@ export function PossessionSheet() {
       onClose={close}
     >
       {chain.length === 0 ? (
-        <p className="px-4 py-3 text-[13px] text-white/50">
+        <p className="px-4 py-3 text-[13px] text-white/60">
           No one has the puck yet. Open a player's Details to give it to them.
         </p>
       ) : (
@@ -372,7 +342,7 @@ export function WorkflowSheet() {
           >
             Mark this version reviewed
           </button>
-          <p className="mt-2 text-[12px] leading-snug text-white/50">
+          <p className="mt-2 text-[12px] leading-snug text-white/60">
             Playing the drill all the way through does this automatically. Any later edit reopens it.
           </p>
         </div>

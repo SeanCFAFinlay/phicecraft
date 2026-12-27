@@ -33,7 +33,7 @@ export function ModeSwitch({ onSelect }: { onSelect?: () => void } = {}) {
     <div
       role="radiogroup"
       aria-label="Mode"
-      className="flex flex-shrink-0 items-center gap-0.5 rounded-xl border border-white/10 bg-white/5 p-0.5 shadow-inner"
+      className="ui-segment"
     >
       {MODES.map(({ mode, label, icon }) => {
         const checked = state.ui.mode === mode;
@@ -48,14 +48,11 @@ export function ModeSwitch({ onSelect }: { onSelect?: () => void } = {}) {
               commands.setMode(mode);
               onSelect?.();
             }}
-            className={`touch-target flex items-center justify-center gap-1 rounded-lg px-2 text-[16px] transition-all ${
-              checked
-                ? 'bg-app-cyan/20 text-app-cyan shadow-[0_0_8px_rgba(0,229,255,0.3)] ring-1 ring-app-cyan/40'
-                : 'text-app-text/75 hover:bg-white/10 hover:text-white'
-            }`}
+            title={label}
+            className="ui-segment-item"
           >
             {icon}
-            <span className="hidden text-[12px] font-bold sm:inline">{label}</span>
+            <span className="hidden xl:inline">{label}</span>
           </button>
         );
       })}
@@ -74,7 +71,7 @@ export function ModeSwitchTrigger() {
       onClick={() => dispatch({ type: 'OPEN_SHEET', sheet: 'mode' })}
       aria-haspopup="dialog"
       aria-label={`Mode: ${current.label}. Activate to switch.`}
-      className="touch-target flex flex-shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-app-cyan hover:border-cyan-500/30 hover:bg-app-cyan/15 transition-all"
+      className="ui-btn ui-btn-quiet"
     >
       {current.icon}
     </button>

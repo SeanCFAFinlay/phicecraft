@@ -11,10 +11,13 @@
 import { useSyncExternalStore } from 'react';
 import { useAppServices, useCommands } from '@/hooks/useAppState';
 import { describePersistenceError } from '@/persistence';
+import { useResponsive } from '@/ui/useResponsive';
 
 export function SaveStatus({ compact = false }: { compact?: boolean }) {
   const { coordinator } = useAppServices();
   const commands = useCommands();
+  const { width } = useResponsive();
+  const narrow = width < 640;
   const status = useSyncExternalStore(
     coordinator.subscribe,
     coordinator.getSnapshot,
@@ -25,21 +28,25 @@ export function SaveStatus({ compact = false }: { compact?: boolean }) {
     return (
       <div
         role="alert"
-        className="flex min-w-0 items-center gap-2 rounded-xl border border-red-400/70 bg-red-500/15 px-2.5 py-1.5"
+        className="flex min-w-0 items-center rounded-lg bg-red-500/15 px-1"
       >
-        <span className="truncate text-[12px] font-black text-red-200">Save failed</span>
+        {/* A phone held upright has no room for the words, only for a mark. */}
+        <span className="px-1 text-[12px] font-black text-red-200" aria-hidden={narrow}>
+          {narrow ? '!' : 'Save failed'}
+        </span>
+        {narrow && <span className="sr-only">Save failed</span>}
         <span className="sr-only">{describePersistenceError(status.error)}</span>
         <button
           type="button"
           onClick={() => void commands.retrySave()}
-          className="touch-target rounded-lg border border-red-300/50 px-2 text-[11px] font-bold text-red-100 hover:bg-red-400/20"
+          className="max-[359px]:hidden touch-target shrink-0 rounded-lg px-1 text-[12px] font-semibold text-red-100 hover:bg-red-400/20"
         >
           Retry
         </button>
         <button
           type="button"
           onClick={() => void commands.exportUnsavedData()}
-          className="touch-target rounded-lg border border-red-300/50 px-2 text-[11px] font-bold text-red-100 hover:bg-red-400/20"
+          className="touch-target shrink-0 rounded-lg px-1 text-[12px] font-semibold text-red-100 hover:bg-red-400/20"
         >
           Export
         </button>
@@ -56,17 +63,17 @@ export function SaveStatus({ compact = false }: { compact?: boolean }) {
 
   const tone =
     status.state === 'saving'
-      ? 'border-cyan-400/50 text-cyan-200'
+      ? 'text-cyan-200'
       : status.state === 'dirty'
-        ? 'border-amber-400/50 text-amber-200'
-        : 'border-emerald-400/40 text-emerald-200';
+        ? 'text-amber-200'
+        : 'text-app-muted';
 
   return (
     <div
       role="status"
       aria-live="polite"
       aria-label={`Save status: ${label}`}
-      className={`flex items-center gap-1.5 rounded-lg border bg-white/[0.04] px-2 py-1 ${tone}`}
+      className={`flex shrink-0 items-center gap-1.5 px-1.5 ${tone}`}
     >
       <span
         aria-hidden="true"
@@ -78,7 +85,7 @@ export function SaveStatus({ compact = false }: { compact?: boolean }) {
               : 'bg-emerald-300'
         }`}
       />
-      <span className={compact ? 'sr-only' : 'text-[12px] font-bold'}>{label}</span>
+      <span className={compact ? 'sr-only' : 'text-[12px]'}>{label}</span>
     </div>
   );
 }

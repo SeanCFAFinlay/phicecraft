@@ -21,7 +21,7 @@ export function HelpSheet() {
   const { isTouch } = useResponsive();
 
   const open = state.ui.openSheet === 'help';
-  const entries = helpEntries(isTouch ? 'touch' : 'mouse', true);
+  const entries = helpEntries(isTouch ? 'touch' : 'mouse');
 
   return (
     <Sheet
@@ -45,24 +45,56 @@ export function HelpSheet() {
         <h3 className="text-[11px] font-black uppercase tracking-wider text-app-cyan/80">Keyboard</h3>
         <dl className="mt-2 space-y-1.5 text-[13px] text-white/70">
           <div className="flex gap-3">
-            <dt className="w-24 shrink-0 font-bold text-white/50">Escape</dt>
+            <dt className="w-24 shrink-0 font-bold text-white/60">Escape</dt>
             <dd>Cancel the current action, or close the topmost panel.</dd>
           </div>
           <div className="flex gap-3">
-            <dt className="w-24 shrink-0 font-bold text-white/50">Space</dt>
+            <dt className="w-24 shrink-0 font-bold text-white/60">Space</dt>
             <dd>Play or pause, unless you are typing in a field.</dd>
           </div>
           <div className="flex gap-3">
-            <dt className="w-24 shrink-0 font-bold text-white/50">Ctrl/⌘ Z</dt>
+            <dt className="w-24 shrink-0 font-bold text-white/60">Ctrl/⌘ Z</dt>
             <dd>Undo. Add Shift to redo.</dd>
           </div>
           <div className="flex gap-3">
-            <dt className="w-24 shrink-0 font-bold text-white/50">Enter</dt>
+            <dt className="w-24 shrink-0 font-bold text-white/60">Enter</dt>
             <dd>Open the details of whatever is selected.</dd>
+          </div>
+          <div className="flex gap-3">
+            <dt className="w-24 shrink-0 font-bold text-white/60">V</dt>
+            <dd>Select and move.</dd>
+          </div>
+          <div className="flex gap-3">
+            <dt className="w-24 shrink-0 font-bold text-white/60">R, P, S</dt>
+            <dd>Skate route, pass, shoot.</dd>
+          </div>
+          <div className="flex gap-3">
+            <dt className="w-24 shrink-0 font-bold text-white/60">H, A, G</dt>
+            <dd>Place home players, away players or goalies.</dd>
+          </div>
+          <div className="flex gap-3">
+            <dt className="w-24 shrink-0 font-bold text-white/60">C, N</dt>
+            <dd>Place cones or mini nets.</dd>
+          </div>
+          <div className="flex gap-3">
+            <dt className="w-24 shrink-0 font-bold text-white/60">F</dt>
+            <dd>Set up a drill.</dd>
+          </div>
+          <div className="flex gap-3">
+            <dt className="w-24 shrink-0 font-bold text-white/60">Arrows</dt>
+            <dd>Nudge the selection. Add Shift for a bigger step.</dd>
+          </div>
+          <div className="flex gap-3">
+            <dt className="w-24 shrink-0 font-bold text-white/60">Ctrl/⌘ D</dt>
+            <dd>Duplicate the selected player or equipment.</dd>
+          </div>
+          <div className="flex gap-3">
+            <dt className="w-24 shrink-0 font-bold text-white/60">Delete</dt>
+            <dd>Remove the selection.</dd>
           </div>
         </dl>
 
-        <p className="mt-4 text-[12px] leading-relaxed text-white/45">
+        <p className="mt-4 text-[12px] leading-relaxed text-white/60">
           Hold-to-move waits {(HOLD_DURATION / 1000).toFixed(1)} seconds. On a touch screen the
           explicit Move button on the selection chip is the primary way to reposition a player.
         </p>
@@ -83,7 +115,7 @@ export function HelpSheet() {
           <div className="text-[10.5px] font-bold text-app-cyan">
             Train · Play · Improve
           </div>
-          <div className="text-[10px] text-white/50">
+          <div className="text-[10px] text-white/60">
             Professional hockey drill and practice diagram system
           </div>
         </div>

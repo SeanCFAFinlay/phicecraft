@@ -1,176 +1,140 @@
 // ============================================================================
 // TOP STRIP
 //
-// Clean, pro-grade coaching workspace navigation header.
-// Organizes the app into three clear zones:
-// - Left: Menu, PHormation brand, play title & save status
-// - Center: Direct Workspace Switcher (Rink, Practice Plans, Playbook, Teach)
-// - Right: Undo/Redo, Mode Switch & More
+//   left     menu, play name, save status
+//   centre   workspaces (desktop and tablet; on a phone they are in the menu)
+//   right    undo, redo, share, mode, more
+//
+// A phone gets only what fits at 320px. Everything dropped from the strip there
+// is in the menu or in More, never lost.
 // ============================================================================
 
+import type { ReactElement } from 'react';
 import { useAppState, useCommands } from '@/hooks/useAppState';
+import type { SheetKind } from '@/core/types';
 import { useResponsive } from '@/ui/useResponsive';
+import {
+  BuildIcon,
+  CoachIcon,
+  DrillIcon,
+  MenuIcon,
+  MoreIcon,
+  PlannerIcon,
+  RedoIcon,
+  UndoIcon,
+} from '@/ui/icons';
 import { ModeSwitch, ModeSwitchTrigger } from './ModeSwitch';
 import { SaveStatus } from './SaveStatus';
+import { ShareMenu } from './ShareMenu';
+
+const WORKSPACES: { sheet: SheetKind; label: string; name: string; icon: ReactElement }[] = [
+  { sheet: 'none', label: 'Rink', name: 'Rink', icon: <BuildIcon size={18} /> },
+  { sheet: 'library', label: 'Drills', name: 'Drills library', icon: <DrillIcon size={18} /> },
+  { sheet: 'practice', label: 'Practice', name: 'Practice planner', icon: <PlannerIcon size={18} /> },
+  { sheet: 'coach', label: 'Teach', name: 'Teach: coach workspace', icon: <CoachIcon size={18} /> },
+];
 
 export function TopStrip() {
   const { state, dispatch } = useAppState();
   const commands = useCommands();
-  const { isPhone, isCompactLandscape } = useResponsive();
-
-  const canUndo = state.undoStack.length > 0;
-  const canRedo = state.redoStack.length > 0;
-  const activeSheet = state.ui.openSheet;
+  const { isPhone, isDesktop, isCompactLandscape } = useResponsive();
+  const isBuild = state.ui.mode === 'build';
 
   return (
     <header
-      className="app-chrome safe-top safe-x z-30 flex flex-shrink-0 items-center justify-between border-b border-cyan-500/20 bg-[#06121d]/95 backdrop-blur-md px-2.5 shadow-sm select-none"
+      className="app-chrome safe-top safe-x z-30 flex shrink-0 items-center gap-2 border-b border-app-border bg-app-surface px-2"
       style={{ minHeight: 'calc(var(--top-strip-height) + var(--safe-top))' }}
     >
-      {/* LEFT: Menu button, Brand Logo & Play Name */}
-      <div className="flex items-center gap-1.5 min-w-0">
+      <div className="flex min-w-0 flex-1 items-center gap-1">
         <button
           type="button"
           onClick={() => dispatch({ type: 'TOGGLE_MENU' })}
           aria-label="Open main menu"
           aria-expanded={state.ui.showMenu}
-          className="touch-target flex h-8 w-8 shrink-0 flex-col items-center justify-center gap-[3.5px] rounded-lg hover:bg-app-cyan/15 transition-colors"
+          className="ui-btn ui-btn-quiet"
         >
-          <span className="block h-[2px] w-[16px] rounded-sm bg-app-cyan shadow-[0_0_6px_rgba(0,229,255,0.4)]" />
-          <span className="block h-[2px] w-[16px] rounded-sm bg-app-cyan shadow-[0_0_6px_rgba(0,229,255,0.4)]" />
-          <span className="block h-[2px] w-[16px] rounded-sm bg-app-cyan shadow-[0_0_6px_rgba(0,229,255,0.4)]" />
+          <MenuIcon />
         </button>
 
-        <div className="flex items-center gap-1.5 shrink-0">
+        {isDesktop && (
           <img
             src="/assets/ph-logo.webp"
             alt=""
-            width={26}
-            height={26}
+            width={28}
+            height={28}
             decoding="async"
-            className="h-6 w-6 rounded-md object-contain ring-1 ring-app-cyan/30"
             draggable={false}
+            className="h-7 w-7 shrink-0 rounded-md object-contain"
           />
-          {!isCompactLandscape && (
-            <span className="hidden text-[13px] font-black tracking-wider text-white lg:inline">
-              PHORM<span className="text-app-cyan">ATION</span>
-            </span>
-          )}
-        </div>
-
-        <div className="h-3.5 w-[1px] bg-white/10 hidden sm:block shrink-0" />
+        )}
 
         <button
           type="button"
           onClick={() => void commands.requestRename()}
-          className="touch-target truncate max-w-[120px] sm:max-w-[160px] md:max-w-[200px] rounded-lg px-2 py-0.5 text-left text-[12.5px] font-bold text-white/90 hover:bg-white/10 hover:text-white transition-all"
+          title={state.drill.name}
+          className="touch-target truncate rounded-lg px-2 text-left text-[15px] font-semibold text-app-text transition-colors hover:bg-white/[0.06]"
           aria-label={`Play name: ${state.drill.name}. Activate to rename.`}
         >
           {state.drill.name}
         </button>
 
-        <SaveStatus compact={isPhone} />
+        <SaveStatus compact={!isDesktop} />
       </div>
 
-      {/* CENTER: Workspace Selector Segmented Pills */}
-      <nav aria-label="Workspaces" className="flex items-center gap-1 rounded-xl bg-black/40 p-0.5 border border-white/10">
-        <button
-          type="button"
-          onClick={() => dispatch({ type: 'CLOSE_SHEET' })}
-          className={`touch-target flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[11.5px] font-bold transition-all ${
-            !activeSheet
-              ? 'bg-app-cyan text-[#041019] shadow-sm font-black'
-              : 'text-white/70 hover:text-white hover:bg-white/5'
-          }`}
-        >
-          <span>🏒</span>
-          <span className="hidden md:inline">Rink</span>
-        </button>
+      {!isPhone && (
+        <nav aria-label="Workspaces" className="ui-segment">
+          {WORKSPACES.map(({ sheet, label, name, icon }) => (
+            <button
+              key={sheet}
+              type="button"
+              aria-label={name}
+              title={name}
+              aria-current={state.ui.openSheet === sheet ? 'page' : undefined}
+              onClick={() => dispatch(sheet === 'none' ? { type: 'CLOSE_SHEET' } : { type: 'OPEN_SHEET', sheet })}
+              className="ui-segment-item"
+            >
+              {icon}
+              {isDesktop && <span>{label}</span>}
+            </button>
+          ))}
+        </nav>
+      )}
 
-        <button
-          type="button"
-          onClick={() => dispatch({ type: 'OPEN_SHEET', sheet: 'practice' })}
-          aria-label="Practice session planner"
-          className={`touch-target flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[11.5px] font-bold transition-all ${
-            activeSheet === 'practice'
-              ? 'bg-app-cyan text-[#041019] shadow-sm font-black'
-              : 'text-white/70 hover:text-white hover:bg-white/5'
-          }`}
-        >
-          <span>📅</span>
-          <span className="hidden md:inline">Practice Plans</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => dispatch({ type: 'OPEN_SHEET', sheet: 'library' })}
-          aria-label="Drill playbook library"
-          className={`touch-target flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[11.5px] font-bold transition-all ${
-            activeSheet === 'library'
-              ? 'bg-app-cyan text-[#041019] shadow-sm font-black'
-              : 'text-white/70 hover:text-white hover:bg-white/5'
-          }`}
-        >
-          <span>📚</span>
-          <span className="hidden md:inline">Playbook</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => dispatch({ type: 'OPEN_SHEET', sheet: 'coach' })}
-          aria-label="Coach workspace"
-          className={`touch-target flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[11.5px] font-bold transition-all ${
-            activeSheet === 'coach'
-              ? 'bg-app-cyan text-[#041019] shadow-sm font-black'
-              : 'text-white/70 hover:text-white hover:bg-white/5'
-          }`}
-        >
-          <span>📋</span>
-          <span className="hidden md:inline">Teach</span>
-        </button>
-      </nav>
-
-      {/* RIGHT: Undo/Redo, Mode Switch, More */}
-      <div className="flex items-center gap-1 shrink-0">
-        {state.ui.mode === 'build' && (
+      <div className="flex shrink-0 items-center justify-end gap-1 lg:flex-1">
+        {isBuild && (
           <button
             type="button"
             onClick={commands.undo}
-            disabled={!canUndo}
+            disabled={state.undoStack.length === 0}
             aria-label="Undo"
-            className="touch-target flex h-8 w-8 items-center justify-center rounded-lg border border-white/10 bg-white/5 text-[14px] text-white hover:border-cyan-500/30 hover:bg-app-cyan/15 hover:text-app-cyan transition-all disabled:opacity-20 disabled:pointer-events-none"
+            title="Undo (Ctrl Z)"
+            className="ui-btn ui-btn-quiet"
           >
-            ↩
+            <UndoIcon size={18} />
           </button>
         )}
-
-        {isPhone ? (
-          <ModeSwitchTrigger />
-        ) : (
-          <>
-            {state.ui.mode === 'build' && (
-              <button
-                type="button"
-                onClick={commands.redo}
-                disabled={!canRedo}
-                aria-label="Redo"
-                className="touch-target flex h-8 w-8 items-center justify-center rounded-lg border border-white/10 bg-white/5 text-[14px] text-white hover:border-cyan-500/30 hover:bg-app-cyan/15 hover:text-app-cyan transition-all disabled:opacity-20 disabled:pointer-events-none"
-              >
-                ↪
-              </button>
-            )}
-            <ModeSwitch />
-          </>
+        {isBuild && !isPhone && (
+          <button
+            type="button"
+            onClick={commands.redo}
+            disabled={state.redoStack.length === 0}
+            aria-label="Redo"
+            title="Redo (Ctrl Shift Z)"
+            className="ui-btn ui-btn-quiet"
+          >
+            <RedoIcon size={18} />
+          </button>
         )}
-
+        {!isPhone && !isCompactLandscape && <ShareMenu showLabel={isDesktop} />}
+        {isPhone ? <ModeSwitchTrigger /> : <ModeSwitch />}
         <button
           type="button"
           onClick={() => dispatch({ type: 'OPEN_SHEET', sheet: 'more' })}
           aria-label="More actions"
           aria-haspopup="dialog"
-          className="touch-target flex h-8 w-8 items-center justify-center rounded-lg border border-white/10 bg-white/5 text-[14px] text-white hover:border-cyan-500/30 hover:bg-app-cyan/15 hover:text-app-cyan transition-all"
+          className="ui-btn ui-btn-quiet"
         >
-          ⋯
+          <MoreIcon />
         </button>
       </div>
     </header>

@@ -17,6 +17,7 @@ import { headingToYaw, rinkToWorld } from '../worldMap';
 import { tintActorMaterials } from './tintMaterials';
 import { CLIP_FADE_SECONDS, isMovementClip, selectClipName } from './clipSelector';
 import { createNumberSprite } from './numberSprite';
+import { createJerseyNumber } from './jerseyNumber';
 import type { RenderQuality } from '@/render/quality';
 
 /** Rink-units/second at which the `skate` clip plays at its authored (1x) speed. */
@@ -164,6 +165,11 @@ export function createActor(gltf: ParsedActorModel, opts: CreateActorOptions): A
   if (numberSprite) {
     root.add(numberSprite.sprite);
   }
+  const groundShadow = createGroundShadow(1.35, opts.quality === 'high' ? 0.35 : 0.6);
+  root.add(groundShadow.mesh);
+  const jerseyNumber = opts.number
+    ? createJerseyNumber(root, { number: opts.number, name: opts.name, jersey: opts.jersey, kind: opts.kind })
+    : null;
 
   const mixer = new THREE.AnimationMixer(root);
   const availableClipNames = new Set(gltf.animations.map(c => c.name));
@@ -281,6 +287,8 @@ export function createActor(gltf: ParsedActorModel, opts: CreateActorOptions): A
       mixer.stopAllAction();
       mixer.uncacheRoot(root);
       numberSprite?.dispose();
+      jerseyNumber?.dispose();
+      groundShadow.dispose();
       // Only the per-actor tint clones are this actor's own to dispose - the
       // mesh geometries and every untinted named material (skin/white/dark/
       // steel/stick) are shared with the module-scope cached GLTF (and every
@@ -291,49 +299,151 @@ export function createActor(gltf: ParsedActorModel, opts: CreateActorOptions): A
 }
 
 // ----------------------------------------------------------------------------
-// Coaches — no GLB. A plain capsule body on a disc base, in a flat neutral
-// grey per the brief - NOT a match for the 2D coach token, which is a
-// detailed bearded-man illustration with its own jacket/skin/beard/toque
-// palette (`src/canvas/CoachRenderer.ts`); this presentation has no GLB coach
-// model to render instead, and a plain marker was the brief-mandated
-// placeholder rather than an attempt to mirror the 2D token's colourway.
+// Ground shadow — a soft dark disc that keeps feet planted on the ice. It
+// replaces the shadow map on the tiers that do not have one, and on 'high' it
+// darkens the contact point a single overhead light leaves too pale.
 // ----------------------------------------------------------------------------
 
-const COACH_JACKET_COLOR = '#1e293b';
-const COACH_COLLAR_COLOR = '#f8fafc';
-const COACH_DISC_COLOR = '#0f172a';
-const COACH_CAPSULE_RADIUS = 0.5;
-const COACH_CAPSULE_LENGTH = 1.1;
-const COACH_DISC_RADIUS = 0.62;
-const COACH_DISC_HEIGHT = 0.06;
+let groundShadowTexture: THREE.Texture | null = null;
 
-export function createCoachMarker(): MarkerActor {
-  const jacketMaterial = new THREE.MeshStandardMaterial({ color: COACH_JACKET_COLOR, roughness: 0.6 });
-  const collarMaterial = new THREE.MeshStandardMaterial({ color: COACH_COLLAR_COLOR, roughness: 0.4 });
-  const discMaterial = new THREE.MeshStandardMaterial({ color: COACH_DISC_COLOR, roughness: 0.7 });
+/** Shared by every actor for the life of the page: one 64px gradient. */
+function getGroundShadowTexture(): THREE.Texture {
+  if (groundShadowTexture) return groundShadowTexture;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 64;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    const gradient = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gradient.addColorStop(0, 'rgba(10, 24, 40, 1)');
+    gradient.addColorStop(0.45, 'rgba(10, 24, 40, 0.5)');
+    gradient.addColorStop(1, 'rgba(10, 24, 40, 0)');
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, 64, 64);
+  }
+  groundShadowTexture = new THREE.CanvasTexture(canvas);
+  return groundShadowTexture;
+}
 
-  const capsuleGeometry = new THREE.CapsuleGeometry(COACH_CAPSULE_RADIUS, COACH_CAPSULE_LENGTH, 4, 12);
-  const capsule = new THREE.Mesh(capsuleGeometry, jacketMaterial);
-  capsule.name = 'coach-capsule';
-  capsule.position.y = COACH_DISC_HEIGHT + COACH_CAPSULE_LENGTH / 2 + COACH_CAPSULE_RADIUS;
-  capsule.castShadow = true;
+function createGroundShadow(size: number, opacity: number): { mesh: THREE.Mesh; dispose(): void } {
+  const geometry = new THREE.PlaneGeometry(size, size);
+  geometry.rotateX(-Math.PI / 2);
+  const material = new THREE.MeshBasicMaterial({
+    map: getGroundShadowTexture(),
+    transparent: true,
+    opacity,
+    depthWrite: false,
+  });
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.name = 'ground-shadow';
+  mesh.position.y = 0.012;
+  return {
+    mesh,
+    dispose() {
+      geometry.dispose();
+      material.dispose();
+    },
+  };
+}
 
-  // Tracksuit white chest / collar accent ring
-  const collarGeometry = new THREE.CylinderGeometry(COACH_CAPSULE_RADIUS * 1.02, COACH_CAPSULE_RADIUS * 1.02, 0.12, 16);
-  const collar = new THREE.Mesh(collarGeometry, collarMaterial);
-  collar.name = 'coach-collar';
-  collar.position.y = capsule.position.y + 0.18;
-  collar.castShadow = true;
+// ----------------------------------------------------------------------------
+// Coaches — a procedural figure in a team tracksuit: toque, whistle, gloves,
+// skates and a whiteboard, so a coach never reads as another player.
+// ----------------------------------------------------------------------------
 
-  const discGeometry = new THREE.CylinderGeometry(COACH_DISC_RADIUS, COACH_DISC_RADIUS, COACH_DISC_HEIGHT, 24);
-  const disc = new THREE.Mesh(discGeometry, discMaterial);
-  disc.name = 'coach-disc';
-  disc.position.y = COACH_DISC_HEIGHT / 2;
-  disc.castShadow = true;
+const COACH_COLORS = {
+  jacket: '#33507a',
+  trim: '#38bdf8',
+  trousers: '#1a2636',
+  skin: '#d9a583',
+  dark: '#0b0f14',
+  white: '#f5f8fb',
+} as const;
+type CoachColor = keyof typeof COACH_COLORS;
 
+export function createCoachMarker(quality: RenderQuality = 'high'): MarkerActor {
   const root = new THREE.Group();
   root.name = 'coach';
-  root.add(disc, capsule, collar);
+  const geometries: THREE.BufferGeometry[] = [];
+  const materials = Object.fromEntries(
+    Object.entries(COACH_COLORS).map(([key, color]) => [key, new THREE.MeshStandardMaterial({ color, roughness: 0.75 })])
+  ) as Record<CoachColor, THREE.MeshStandardMaterial>;
+
+  const add = (geometry: THREE.BufferGeometry, color: CoachColor, name = ''): THREE.Mesh => {
+    geometries.push(geometry);
+    const mesh = new THREE.Mesh(geometry, materials[color]);
+    mesh.name = name;
+    mesh.castShadow = quality === 'high';
+    root.add(mesh);
+    return mesh;
+  };
+  /** A rounded limb between two points. */
+  const limb = (from: readonly number[], to: readonly number[], radius: number, color: CoachColor): THREE.Mesh => {
+    const a = new THREE.Vector3(from[0], from[1], from[2]);
+    const b = new THREE.Vector3(to[0], to[1], to[2]);
+    const mesh = add(new THREE.CapsuleGeometry(radius, a.distanceTo(b), 4, 12), color);
+    mesh.position.copy(a).add(b).multiplyScalar(0.5);
+    mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.sub(a).normalize());
+    return mesh;
+  };
+
+  const torso = add(new THREE.CapsuleGeometry(0.2, 0.34, 6, 18), 'jacket', 'coach-capsule');
+  torso.position.y = 1.2;
+  torso.scale.set(1.12, 1, 0.78);
+  const hem = add(new THREE.CylinderGeometry(0.205, 0.2, 0.07, 20), 'trim');
+  hem.position.y = 0.94;
+  hem.scale.set(1.1, 1, 0.8);
+  const collar = add(new THREE.CylinderGeometry(0.075, 0.1, 0.09, 16), 'trim', 'coach-collar');
+  collar.position.y = 1.545;
+
+  for (const side of [-1, 1]) {
+    limb([side * 0.1, 0.9, 0], [side * 0.14, 0.24, 0.01], 0.085, 'trousers');
+    const boot = add(new THREE.BoxGeometry(0.095, 0.12, 0.27), 'dark');
+    boot.position.set(side * 0.145, 0.11, 0.045);
+    const blade = add(new THREE.BoxGeometry(0.012, 0.045, 0.27), 'white');
+    blade.position.set(side * 0.145, 0.024, 0.045);
+  }
+
+  // Left arm cradles the whiteboard; right arm points out the next rep.
+  limb([-0.25, 1.42, 0], [-0.31, 1.15, 0.08], 0.062, 'jacket');
+  limb([-0.31, 1.15, 0.08], [-0.13, 1.12, 0.3], 0.054, 'jacket');
+  limb([0.25, 1.42, 0], [0.36, 1.2, 0.1], 0.062, 'jacket');
+  limb([0.36, 1.2, 0.1], [0.42, 1.28, 0.36], 0.054, 'jacket');
+  for (const [x, y, z] of [[-0.1, 1.12, 0.33], [0.43, 1.3, 0.42]] as const) {
+    const glove = add(new THREE.SphereGeometry(0.058, 14, 10), 'dark');
+    glove.position.set(x, y, z);
+  }
+  const board = add(new THREE.BoxGeometry(0.34, 0.24, 0.016), 'white', 'coach-board');
+  board.position.set(-0.03, 1.2, 0.355);
+  board.rotation.x = -0.45;
+  const line = add(new THREE.BoxGeometry(0.008, 0.21, 0.02), 'trim');
+  line.position.copy(board.position);
+  line.rotation.copy(board.rotation);
+
+  const head = add(new THREE.SphereGeometry(0.1, 20, 16), 'skin');
+  head.position.set(0, 1.69, 0.005);
+  head.scale.set(0.9, 1.18, 1);
+  const nose = add(new THREE.SphereGeometry(0.016, 8, 6), 'skin');
+  nose.position.set(0, 1.68, 0.108);
+  for (const side of [-1, 1]) {
+    const eye = add(new THREE.SphereGeometry(0.0085, 8, 6), 'dark');
+    eye.position.set(side * 0.033, 1.705, 0.095);
+  }
+  const toque = add(new THREE.SphereGeometry(0.109, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), 'jacket');
+  toque.position.set(0, 1.735, 0);
+  toque.scale.set(0.95, 0.92, 1.02);
+  const cuff = add(new THREE.CylinderGeometry(0.108, 0.108, 0.04, 20), 'trim');
+  cuff.position.set(0, 1.742, 0);
+  cuff.scale.set(0.97, 1, 1.03);
+  const whistle = add(new THREE.SphereGeometry(0.02, 10, 8), 'trim');
+  whistle.position.set(0.03, 1.33, 0.165);
+
+  const disc = add(new THREE.RingGeometry(0.46, 0.54, 40), 'trim', 'coach-disc');
+  disc.rotation.x = -Math.PI / 2;
+  disc.position.y = 0.016;
+  disc.castShadow = false;
+
+  const shadow = createGroundShadow(1.25, quality === 'high' ? 0.35 : 0.6);
+  root.add(shadow.mesh);
 
   return {
     root,
@@ -342,12 +452,9 @@ export function createCoachMarker(): MarkerActor {
       root.position.set(world.x, world.y, world.z);
     },
     dispose() {
-      capsuleGeometry.dispose();
-      collarGeometry.dispose();
-      discGeometry.dispose();
-      jacketMaterial.dispose();
-      collarMaterial.dispose();
-      discMaterial.dispose();
+      for (const geometry of geometries) geometry.dispose();
+      for (const material of Object.values(materials)) material.dispose();
+      shadow.dispose();
     },
   };
 }

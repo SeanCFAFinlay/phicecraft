@@ -43,7 +43,7 @@ function JerseyRow({ team }: { team: Team }) {
 
   return (
     <div className="px-3 py-2">
-      <div className="mb-1.5 text-[12px] font-bold uppercase tracking-wide text-white/50">{team}</div>
+      <div className="mb-1.5 text-[12px] font-bold uppercase tracking-wide text-white/60">{team}</div>
       <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={`${team} jersey colour`}>
         {JERSEY_COLORS.map(colour => {
           const active = current.toLowerCase() === colour.hex.toLowerCase();
@@ -118,7 +118,12 @@ export function MenuSheet() {
           onClick={() => void commands.saveAsNewPlay()}
         />
         <SheetItem icon={<RenameIcon />} label="Rename play" onClick={() => void commands.requestRename()} />
-        <SheetItem icon={<NewDrillIcon />} label="New drill" onClick={() => void commands.newDrill()} />
+        <SheetItem icon={<NewDrillIcon />} label="New drill" onClick={async () => {
+          const result = await commands.newDrill();
+          // Straight into choosing a starting point, rather than leaving the
+          // coach to delete twelve default players.
+          if (result.status === 'done') dispatch({ type: 'OPEN_SHEET', sheet: 'formations' });
+        }} />
       </SheetSection>
 
       <SheetSection title="Guide">
@@ -141,7 +146,7 @@ export function MenuSheet() {
 
       <SheetSection title={`Saved plays (${state.drillList.length})`}>
         {state.drillList.length === 0 ? (
-          <p className="px-4 py-2 text-[13px] italic text-white/45">
+          <p className="px-4 py-2 text-[13px] italic text-white/60">
             Nothing saved yet — use “Save play” above.
           </p>
         ) : (
@@ -159,7 +164,7 @@ export function MenuSheet() {
                 type="button"
                 onClick={() => void commands.deleteDrill(drill.id)}
                 aria-label={`Delete ${drill.name}`}
-                className="touch-target shrink-0 rounded-xl px-3 text-[13px] text-white/40 hover:bg-red-500/15 hover:text-red-300"
+                className="touch-target shrink-0 rounded-xl px-3 text-[13px] text-white/60 hover:bg-red-500/15 hover:text-red-300"
               >
                 ✕
               </button>

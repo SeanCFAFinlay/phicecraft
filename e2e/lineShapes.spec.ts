@@ -6,7 +6,7 @@
 // ============================================================================
 
 import { expect, test, type Page } from '@playwright/test';
-import { LINEUP, clickWorld, dragWorld, openEditor, storedDrill, worldToScreen } from './support';
+import { LINEUP, clickWorld, dragWorld, drawRoute, passTo, openEditor, storedDrill, worldToScreen } from './support';
 
 async function waitForSaved(page: Page): Promise<void> {
   await expect
@@ -18,7 +18,7 @@ async function waitForSaved(page: Page): Promise<void> {
 
 /** Draw a route for #13, then open its inspector. */
 async function drawRouteAndOpenDetails(page: Page): Promise<void> {
-  await dragWorld(page, LINEUP.home13, { x: 560, y: 120 });
+  await drawRoute(page, LINEUP.home13, { x: 560, y: 120 });
   await expect(page.getByRole('button', { name: 'Details' })).toBeVisible();
   await page.getByRole('button', { name: 'Details' }).click();
   await expect(page.getByRole('dialog', { name: /^#13/ })).toBeVisible();
@@ -76,7 +76,7 @@ test.beforeEach(async ({ page }) => {
 // ----------------------------------------------------------------------------
 
 test('a drawn route becomes a handful of editable control points', async ({ page }) => {
-  await dragWorld(page, LINEUP.home13, { x: 560, y: 120 }, 60);
+  await drawRoute(page, LINEUP.home13, { x: 560, y: 120 }, 60);
   await waitForSaved(page);
 
   const { skatePaths } = await storedDrill(page);
@@ -105,7 +105,7 @@ test('a route can be switched between curved and straight', async ({ page }) => 
 });
 
 test('dragging one route handle moves only that point', async ({ page }) => {
-  await dragWorld(page, LINEUP.home13, { x: 560, y: 120 });
+  await drawRoute(page, LINEUP.home13, { x: 560, y: 120 });
   await waitForSaved(page);
 
   const before = (await storedDrill(page)).skatePaths[0].points;
@@ -134,7 +134,7 @@ test('tapping the "+" between two handles adds a control point', async ({ page }
   // within the handle hit radius of its neighbour, so tapping "the widest
   // segment's midpoint" would still land closer to a control point than to
   // the add affordance between them.
-  await dragWorld(page, LINEUP.home13, { x: 820, y: 100 });
+  await drawRoute(page, LINEUP.home13, { x: 820, y: 100 });
   await waitForSaved(page);
 
   const before = (await storedDrill(page)).skatePaths[0].points;
@@ -153,7 +153,7 @@ test('tapping the "+" between two handles adds a control point', async ({ page }
 // ----------------------------------------------------------------------------
 
 test('a pass line can be bent, and the puck then takes longer to arrive', async ({ page }) => {
-  await dragWorld(page, LINEUP.home11, LINEUP.home13);
+  await passTo(page, LINEUP.home13);
   await waitForSaved(page);
 
   const before = (await storedDrill(page)).events[0];
@@ -194,7 +194,7 @@ test('a pass line can be bent, and the puck then takes longer to arrive', async 
 });
 
 test('a puck line can be switched between curved and straight', async ({ page }) => {
-  await dragWorld(page, LINEUP.home11, LINEUP.home13);
+  await passTo(page, LINEUP.home13);
   await waitForSaved(page);
 
   await selectPuckLine(page, passMidpoint());
@@ -212,7 +212,7 @@ test('a puck line can be switched between curved and straight', async ({ page })
 });
 
 test('the event inspector reports how far the puck actually travels', async ({ page }) => {
-  await dragWorld(page, LINEUP.home11, LINEUP.home13);
+  await passTo(page, LINEUP.home13);
   await waitForSaved(page);
 
   await selectPuckLine(page, passMidpoint());
@@ -232,7 +232,7 @@ test('the event inspector reports how far the puck actually travels', async ({ p
 test('adding and reshaping are undoable', async ({ page }) => {
   // See the comment on the "+"-tap test above: a longer drag keeps every
   // segment clear of the neighbouring handle's hit radius.
-  await dragWorld(page, LINEUP.home13, { x: 820, y: 100 });
+  await drawRoute(page, LINEUP.home13, { x: 820, y: 100 });
   await waitForSaved(page);
 
   const before = (await storedDrill(page)).skatePaths[0].points;
@@ -254,7 +254,7 @@ test('adding and reshaping are undoable', async ({ page }) => {
 // ----------------------------------------------------------------------------
 
 test('handles are hit-testable only for the selected line', async ({ page }) => {
-  await dragWorld(page, LINEUP.home13, { x: 560, y: 120 });
+  await drawRoute(page, LINEUP.home13, { x: 560, y: 120 });
   await waitForSaved(page);
 
   const before = (await storedDrill(page)).skatePaths[0].points;

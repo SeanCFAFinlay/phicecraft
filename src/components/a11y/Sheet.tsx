@@ -91,7 +91,7 @@ export function Sheet({
         aria-describedby={description ? descriptionId : undefined}
         tabIndex={-1}
         style={dragOffset ? { transform: `translateY(${dragOffset}px)` } : undefined}
-        className={`${panelClass} safe-x flex flex-col border-app-border bg-[rgba(5,14,24,0.98)] shadow-2xl`}
+        className={`${panelClass} safe-x flex flex-col border-app-border bg-app-surface shadow-2xl`}
       >
         {asBottomSheet && (
           <div
@@ -137,14 +137,14 @@ export function Sheet({
         )}
 
         <div className="app-chrome flex items-center gap-2 border-b border-app-border px-4 py-3">
-          <h2 id={titleId} className="flex-1 truncate text-[15px] font-black text-app-text">
+          <h2 id={titleId} className="flex-1 truncate text-[16px] font-bold text-app-text">
             {title}
           </h2>
           <button
             ref={closeRef}
             type="button"
             onClick={onClose}
-            className="touch-target flex items-center justify-center rounded-xl border border-app-border bg-white/5 px-3 text-sm text-app-text hover:bg-white/10"
+            className="ui-btn"
           >
             Close
           </button>

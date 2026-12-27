@@ -11,7 +11,6 @@
 // ============================================================================
 
 import type { PendingEditorAction, Player, Tool } from '@/core/types';
-import { HOLD_DURATION } from '@/core/constants';
 
 export type PointerCapability = 'touch' | 'mouse';
 
@@ -142,17 +141,15 @@ export interface HelpEntry {
   text: string;
 }
 
-export function helpEntries(pointer: PointerCapability, holdToMoveEnabled: boolean): HelpEntry[] {
+export function helpEntries(pointer: PointerCapability): HelpEntry[] {
   const entries: HelpEntry[] = [
     { icon: '🏒', text: `Tap Pass, then ${verb(pointer).toLowerCase()} a highlighted teammate. Opponents dim; they are never a pass target.` },
-    { icon: '🥅', text: 'Drag from the carrier toward a net to shoot. The shot starts at their final route position.' },
-    { icon: '〰', text: `${dragVerb(pointer)} any other player to draw their skating route.` },
+    { icon: '🥅', text: 'Choose Shoot to send the puck to the net from wherever the carrier ends up.' },
+    { icon: '〰', text: `Select a player, choose Skate, then ${dragVerb(pointer).toLowerCase()} to draw their skating route.` },
     { icon: '⟶', text: 'Drag from a point on a route to release the puck at that moment.' },
     {
       icon: '✋',
-      text: `Select a player, then use Move to reposition them.${
-        holdToMoveEnabled ? ` Holding a player for ${(HOLD_DURATION / 1000).toFixed(1)}s does the same thing.` : ''
-      }`,
+      text: `${dragVerb(pointer)} a player to move them.`,
     },
     { icon: '🎯', text: 'Tap a selected player again, or press Details, to open its full inspector.' },
   ];

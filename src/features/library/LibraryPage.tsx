@@ -153,7 +153,7 @@ export function LibraryPage() {
               value={filters.query}
               onChange={event => patch({ query: event.target.value })}
               placeholder="Search drills, tags or age groups"
-              className="touch-target w-full rounded-xl border border-app-border bg-white/5 px-3 text-[16px] sm:text-[14px] text-app-text placeholder:text-white/35"
+              className="touch-target w-full rounded-xl border border-app-border bg-white/5 px-3 text-[16px] sm:text-[14px] text-app-text placeholder:text-white/60"
             />
           </label>
 
@@ -237,7 +237,7 @@ export function LibraryPage() {
           </div>
 
           {entries.length === 0 ? (
-            <p className="px-1 py-8 text-center text-[13px] text-white/50">
+            <p className="px-1 py-8 text-center text-[13px] text-white/60">
               Nothing matches those filters. Try clearing one.
             </p>
           ) : (

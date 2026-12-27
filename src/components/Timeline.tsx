@@ -22,7 +22,7 @@ export function Timeline({ players, activePlayerIds, events, progress, disabled,
       <div className="space-y-1.5 pr-1">
         {lanes.map((label, laneIndex) => (
           <div key={label} className="flex h-5 items-center gap-2">
-            <span className="w-10 truncate text-right text-[10px] font-bold tracking-wider text-white/50">{label}</span>
+            <span className="w-10 truncate text-right text-[10px] font-bold tracking-wider text-white/60">{label}</span>
             <div className="relative h-1.5 flex-1 rounded-full bg-white/10">
               <div
                 className={`h-full rounded-full transition-[width] duration-75 ${

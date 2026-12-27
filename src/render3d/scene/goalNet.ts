@@ -21,6 +21,28 @@ const GOAL_HEIGHT = 20 * RINK_SCALE; // ~1.22m
 const GOAL_DEPTH = 16.5 * RINK_SCALE; // ~1.01m
 const POST_RADIUS = 0.024; // ~2 in diameter pipe
 
+/**
+ * Open nylon mesh, not opaque panels. One line batch per net gives the actual
+ * grid silhouette without hundreds of separate objects.
+ */
+export function buildNetting(
+  panels: [THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3][],
+  spacing: number
+): THREE.BufferGeometry {
+  const strands: THREE.Vector3[] = [];
+  for (const [a, b, c, d] of panels) {
+    const across = Math.max(2, Math.ceil(Math.max(a.distanceTo(b), d.distanceTo(c)) / spacing));
+    const down = Math.max(2, Math.ceil(Math.max(a.distanceTo(d), b.distanceTo(c)) / spacing));
+    for (let index = 0; index <= across; index++) {
+      strands.push(a.clone().lerp(b, index / across), d.clone().lerp(c, index / across));
+    }
+    for (let index = 0; index <= down; index++) {
+      strands.push(a.clone().lerp(d, index / down), b.clone().lerp(c, index / down));
+    }
+  }
+  return new THREE.BufferGeometry().setFromPoints(strands);
+}
+
 export function createSingleGoal(direction: 1 | -1, quality: RenderQuality = 'high'): GoalNetObject {
   const root = new THREE.Group();
   root.name = `goal-net-${direction === 1 ? 'left' : 'right'}`;
@@ -91,20 +113,6 @@ export function createSingleGoal(direction: 1 | -1, quality: RenderQuality = 'hi
   const rearStrutGeo = new THREE.TubeGeometry(rearStrutCurve, 6, POST_RADIUS * 0.7, 8, false);
   addMesh(rearStrutGeo, redMaterial, true);
 
-  // Open nylon mesh, not opaque triangular panels. One line batch per net
-  // gives the actual grid silhouette without hundreds of separate objects.
-  const strands: THREE.Vector3[] = [];
-  const spacing = quality === 'high' ? 0.075 : quality === 'medium' ? 0.12 : 0.18;
-  const panel = (a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3, d: THREE.Vector3) => {
-    const across = Math.max(2, Math.ceil(Math.max(a.distanceTo(b), d.distanceTo(c)) / spacing));
-    const down = Math.max(2, Math.ceil(Math.max(a.distanceTo(d), b.distanceTo(c)) / spacing));
-    for (let index = 0; index <= across; index++) {
-      strands.push(a.clone().lerp(b, index / across), d.clone().lerp(c, index / across));
-    }
-    for (let index = 0; index <= down; index++) {
-      strands.push(a.clone().lerp(d, index / down), b.clone().lerp(c, index / down));
-    }
-  };
   const frontLeft = new THREE.Vector3(0, 0, -halfWidth);
   const frontRight = new THREE.Vector3(0, 0, halfWidth);
   const topLeft = new THREE.Vector3(0, GOAL_HEIGHT, -halfWidth);
@@ -113,11 +121,15 @@ export function createSingleGoal(direction: 1 | -1, quality: RenderQuality = 'hi
   const backRight = new THREE.Vector3(rearDist, 0, halfWidth * 0.65);
   const backTopLeft = new THREE.Vector3(rearDist * 0.75, GOAL_HEIGHT * 0.85, -halfWidth * 0.65);
   const backTopRight = new THREE.Vector3(rearDist * 0.75, GOAL_HEIGHT * 0.85, halfWidth * 0.65);
-  panel(frontLeft, topLeft, backTopLeft, backLeft);
-  panel(frontRight, topRight, backTopRight, backRight);
-  panel(topLeft, topRight, backTopRight, backTopLeft);
-  panel(backLeft, backRight, backTopRight, backTopLeft);
-  const netGeometry = new THREE.BufferGeometry().setFromPoints(strands);
+  const netGeometry = buildNetting(
+    [
+      [frontLeft, topLeft, backTopLeft, backLeft],
+      [frontRight, topRight, backTopRight, backRight],
+      [topLeft, topRight, backTopRight, backTopLeft],
+      [backLeft, backRight, backTopRight, backTopLeft],
+    ],
+    quality === 'high' ? 0.075 : quality === 'medium' ? 0.12 : 0.18
+  );
   geometries.push(netGeometry);
   const netting = new THREE.LineSegments(netGeometry, netMaterial);
   netting.name = 'nylon-netting';

@@ -32,21 +32,17 @@ export function IntelligenceBadge({
       onClick={onToggle}
       aria-label="Toggle coaching intelligence"
       aria-expanded={isOpen}
-      className={`absolute right-3 bottom-3 z-20 flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11.5px] font-black shadow-lg backdrop-blur-md transition-all duration-200 ${
-        isOpen
-          ? 'border-app-cyan bg-app-cyan/25 text-white shadow-[0_0_15px_rgba(0,229,255,0.4)]'
-          : hasIssues
-            ? 'border-amber-400/50 bg-[#0b1b28]/90 text-amber-300 hover:border-amber-300 hover:bg-amber-500/20'
-            : 'border-cyan-500/30 bg-[#081523]/85 text-app-cyan hover:border-cyan-400 hover:bg-app-cyan/15'
+      className={`absolute bottom-3 right-3 z-20 flex min-h-[36px] items-center gap-2 rounded-lg border bg-app-raised px-3 text-[13px] font-semibold text-app-text transition-colors hover:bg-[#263140] ${
+        isOpen ? 'border-app-cyan' : 'border-app-border'
       }`}
     >
-      <span className="text-[13px]">🧠</span>
-      <span>
-        {hasIssues ? `${report.issues.length} Tactical Note${report.issues.length > 1 ? 's' : ''}` : 'Intelligence: Verified'}
-      </span>
-      {hasIssues && (
-        <span className="flex h-2 w-2 rounded-full bg-amber-400 animate-pulse" />
-      )}
+      <span
+        aria-hidden="true"
+        className={`h-2 w-2 rounded-full ${hasIssues ? 'bg-amber-400' : 'bg-emerald-400'}`}
+      />
+      {hasIssues
+        ? `${report.issues.length} coaching ${report.issues.length > 1 ? 'tips' : 'tip'}`
+        : 'Drill check: OK'}
     </button>
   );
 }

@@ -46,6 +46,19 @@ const TARGETS = [
   },
   {
     source: 'ph-logo.png',
+    output: 'ph-logo-ice.webp',
+    // Centre-ice crest: ten metres wide in the 3D view, so it needs more
+    // detail than the 256px badge has. The source has a checkerboard painted
+    // where transparency should be, so the badge is cropped and masked out.
+    extract: { left: 99, top: 93, width: 1058, height: 1058 },
+    resize: { width: 560, height: 560 },
+    mask: '<svg width="560" height="560"><rect x="15" y="4" width="531" height="552" rx="112"/></svg>',
+    format: 'webp',
+    options: { quality: 76, effort: 6 },
+    budgetBytes: 50 * 1024,
+  },
+  {
+    source: 'ph-logo.png',
     output: '../pwa-192.png',
     resize: { width: 192, height: 192, fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } },
     format: 'png',
@@ -112,7 +125,9 @@ async function main() {
 
     const before = await sizeOf(sourcePath);
     let pipeline = sharp(await readFile(sourcePath));
+    if (target.extract) pipeline = pipeline.extract(target.extract);
     if (target.resize) pipeline = pipeline.resize(target.resize);
+    if (target.mask) pipeline = pipeline.ensureAlpha().composite([{ input: Buffer.from(target.mask), blend: 'dest-in' }]);
     pipeline = pipeline[target.format](target.options);
 
     const buffer = await pipeline.toBuffer();

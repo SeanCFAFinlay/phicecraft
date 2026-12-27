@@ -60,7 +60,7 @@ in [the demonstration verification notes](docs/showcase-demo.md).
 
 ### Quick drill commands
 
-Open **Add** in the player builder. The first section offers **Centre faceoff**,
+Open **Set up drill** (on a phone, **Add**). The setups include **Centre faceoff**,
 **Zone faceoff**, **Corner setup**, **5v4 power play**, **4v5 penalty kill**,
 **1v1 battle**, **2v2 battle** and **Dump-in**. Choose the rink end and board side
 for any zone faceoff, corner, battle or dump-in. Special-team counts exclude
@@ -109,6 +109,34 @@ models; photorealistic likenesses and motion-captured skating are not included.
 To regenerate the runtime player models from the original first-party Blender
 sources, run `blender --background --factory-startup --python scripts/refine-hockey-models.py`.
 Add `-- --preview` to render close-ups in `output/playwright/models/`.
+
+### Setting up a drill
+
+**Set up drill** (or press **F**; on a phone, **Add → Blank ice and all setups**)
+opens one screen with a picture of every starting point: blank ice, a full
+lineup, faceoffs, battles, rushes, special teams and systems. Pick the rink end
+and board side once and every mirrored setup follows. **New drill** opens this
+screen too. After **Blank ice**, the next tap on the rink places a home player,
+and the first skater starts with the puck.
+
+### On a desktop or tablet
+
+- **Tool rail (left):** drawing tools, players and equipment. Choose one, then
+  tap the ice once for each object. Nothing is placed until you tap.
+- **Context bar (above the rink):** actions for whatever is selected, and the
+  ice area to show. Its height never changes, so the rink does not jump.
+- **Play bar (below):** the only Play button.
+
+| Key | Action |
+| --- | --- |
+| V | Move |
+| R, P, S | Skate route, pass, shoot |
+| H, A, G | Home player, away player, goalie |
+| C, N | Cone, mini net |
+| F | Set up drill |
+| Arrows | Nudge the selection; Shift for a bigger step |
+| Ctrl D | Duplicate |
+| Delete | Remove the selection |
 
 ### On a phone
 
@@ -192,13 +220,13 @@ a tap on each target rather than a hunt for the new carrier every time.
 
 | Gesture | Result |
 | --- | --- |
-| Drag any player | Draws their skating route |
-| Drag the puck carrier onto a teammate | A pass |
-| Drag the puck carrier toward a net | A shot, starting from their final route position |
+| Drag any player | Moves them |
+| Choose **Skate**, then drag the player | Draws their skating route |
+| Choose **Pass**, then tap a teammate | A pass |
+| Choose **Shoot** | A shot, from wherever the carrier ends up |
 | Drag from a point on a route | Releases the puck at that moment in the drill |
 | Tap **Move**, then tap the ice | Puts that player where you tapped |
 | Tap **Move**, then drag the player | Repositions with no hold first |
-| Tap **Skate**, then drag the player | Draws their route — works for the carrier too |
 | Drag a handle on a selected line | Reshapes it, one point at a time |
 | Tap a **+** between two handles | Adds a point there |
 | Tap a handle a second time | Removes that point |

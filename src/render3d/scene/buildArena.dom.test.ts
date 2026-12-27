@@ -186,7 +186,8 @@ describe('buildArena', () => {
       const glass = findMesh(root, 'glass');
       const material = glass.material as THREE.MeshStandardMaterial;
       expect(material.transparent).toBe(true);
-      expect(material.opacity).toBeCloseTo(0.18, 9);
+      // Clear enough that the near pane never hazes the play behind it.
+      expect(material.opacity).toBeLessThanOrEqual(0.1);
 
       const box = new THREE.Box3().setFromObject(glass);
       expect(box.min.y).toBeCloseTo(1.2, 6);

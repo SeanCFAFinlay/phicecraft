@@ -72,7 +72,7 @@ export function DialogHost() {
           </>
         }
       >
-        <label className="block text-[12px] font-bold uppercase tracking-wide text-white/50">
+        <label className="block text-[12px] font-bold uppercase tracking-wide text-white/60">
           {request.label}
           <input
             ref={inputRef}

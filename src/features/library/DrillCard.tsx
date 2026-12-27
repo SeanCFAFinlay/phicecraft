@@ -76,7 +76,7 @@ export function DrillCard({ entry, onOpen, onToggleFavourite, onUse }: DrillCard
           aria-pressed={entry.isFavourite}
           aria-label={entry.isFavourite ? `Unstar ${entry.title}` : `Star ${entry.title}`}
           className={`touch-target -mr-1 -mt-1 flex shrink-0 items-center justify-center rounded-xl ${
-            entry.isFavourite ? 'text-app-gold' : 'text-white/35 hover:text-white/60'
+            entry.isFavourite ? 'text-app-gold' : 'text-white/60 hover:text-white/60'
           }`}
         >
           <Star filled={entry.isFavourite} />
@@ -101,23 +101,23 @@ export function DrillCard({ entry, onOpen, onToggleFavourite, onUse }: DrillCard
       <p className="mt-2 line-clamp-3 text-[13px] leading-snug text-white/60">{entry.summary}</p>
 
       <div className="mt-2 flex flex-wrap gap-1">
-        <span className="rounded-full bg-app-cyan/12 px-2 py-0.5 text-[11px] font-bold text-app-cyan">
+        <span className="rounded-full bg-app-cyan/10 px-2 py-0.5 text-[11px] font-bold text-app-cyan">
           {AREA_LABELS[entry.rinkArea] ?? entry.rinkArea}
         </span>
-        <span className="rounded-full bg-white/8 px-2 py-0.5 text-[11px] font-bold text-white/65">
+        <span className="rounded-full bg-white/10 px-2 py-0.5 text-[11px] font-bold text-white/65">
           {entry.durationMinutes} min
         </span>
         {entry.ageBands.slice(0, 3).map(band => (
           <span
             key={band}
-            className="rounded-full bg-white/8 px-2 py-0.5 text-[11px] font-bold uppercase text-white/65"
+            className="rounded-full bg-white/10 px-2 py-0.5 text-[11px] font-bold uppercase text-white/65"
           >
             {band}
           </span>
         ))}
       </div>
 
-      <p className="mt-1.5 text-[11px] text-white/40">{needs}</p>
+      <p className="mt-1.5 text-[11px] text-white/60">{needs}</p>
 
       <div className="mt-3 flex gap-1.5 pt-1">
         <button

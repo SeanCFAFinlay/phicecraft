@@ -351,6 +351,49 @@ export async function dragOnRink(
   await page.mouse.up();
 }
 
+const toolButton = (page: Page, name: string) =>
+  page.getByRole('navigation', { name: 'Editing tools' }).getByRole('button', { name, exact: true });
+
+/** Select a player, choose Skate, and draw. A plain drag MOVES the player. */
+export async function drawRoute(
+  page: Page,
+  from: { x: number; y: number },
+  to: { x: number; y: number },
+  steps = 16
+): Promise<void> {
+  await clickWorld(page, from);
+  await toolButton(page, 'Skate').click();
+  await dragWorld(page, from, to, steps);
+}
+
+/** Pass from whoever has the puck to the teammate standing at `to`. */
+export async function passTo(page: Page, to: { x: number; y: number }): Promise<void> {
+  await toolButton(page, 'Pass').click();
+  await clickWorld(page, to);
+}
+
+/** Desktop and tablet have the tool rail; a phone has the dock and Add sheet. */
+export async function hasRail(page: Page): Promise<boolean> {
+  return page.getByRole('button', { name: 'Set up drill' }).isVisible();
+}
+
+/** Arm the Home player tool, from whichever tool surface this layout has. */
+export async function armHomePlayer(page: Page): Promise<void> {
+  if (await hasRail(page)) {
+    await page.getByRole('button', { name: 'Home', exact: true }).click();
+    return;
+  }
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Add to the rink' }).getByRole('button', { name: /Home player/ }).click();
+}
+
+/** Open the list of ready-made setups. */
+export async function openSetups(page: Page) {
+  const rail = await hasRail(page);
+  await page.getByRole('button', { name: rail ? 'Set up drill' : 'Add', exact: true }).click();
+  return page.getByRole('dialog', { name: rail ? 'Set up drill' : 'Add to the rink' });
+}
+
 /** Open a sheet from the tool dock or top strip and wait for it. */
 export async function openSheet(page: Page, opener: string, title: string) {
   await page.getByRole('button', { name: opener }).click();

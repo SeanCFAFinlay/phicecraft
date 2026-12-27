@@ -13,7 +13,7 @@
 // ============================================================================
 
 import { expect, test, type Page } from '@playwright/test';
-import { dragWorld, LINEUP, openEditor } from './support';
+import { drawRoute, LINEUP, openEditor } from './support';
 
 const REQUESTED_RENDERER =
   process.env.RENDERER === 'webgl' || process.env.RENDERER === 'canvas2d' ? process.env.RENDERER : null;
@@ -48,7 +48,7 @@ test('entering 3D mounts Board3D and renders it; playback keeps it live; returni
   // playback entirely ("Add a skating route or a puck action before
   // playing."). Draw one route in 2D first, exactly as a coach would before
   // tilting in, so Play actually has something to animate once in 3D.
-  await dragWorld(page, LINEUP.home13, { x: 520, y: 90 });
+  await drawRoute(page, LINEUP.home13, { x: 520, y: 90 });
 
   // Steady state: the flat pair of canvases (static + dynamic), no Board3D
   // canvas mounted yet.

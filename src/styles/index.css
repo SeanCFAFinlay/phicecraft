@@ -41,10 +41,10 @@
     /* Sheets never grow past this share of the viewport. */
     --sheet-max-height: 72dvh;
 
-    --app-bg: #06101a;
-    --app-surface: #0c1d2d;
-    --app-border: rgba(0, 185, 230, 0.16);
-    --app-text: #daf0f8;
+    --app-bg: #0b0f14;
+    --app-surface: #131920;
+    --app-border: rgba(255, 255, 255, 0.1);
+    --app-text: #e8edf2;
   }
 
   /* Compact landscape: every pixel of chrome is a pixel off the rink. */
@@ -79,7 +79,7 @@
     overflow: hidden;
     background: var(--app-bg);
     color: var(--app-text);
-    font-family: -apple-system, 'SF Pro Display', 'Helvetica Neue', system-ui, sans-serif;
+    font-family: 'Segoe UI Variable Text', -apple-system, 'SF Pro Text', system-ui, 'Segoe UI', Roboto, sans-serif;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
@@ -167,12 +167,7 @@
    * tool; the atmosphere belongs to presentation.
    */
   .board-stage {
-    background-color: #071522;
-    background-image: radial-gradient(
-      ellipse at 50% 42%,
-      rgba(18, 44, 68, 0.55) 0%,
-      rgba(6, 17, 28, 0.9) 70%
-    );
+    background-color: #0b0f14;
   }
 
   /*
@@ -192,11 +187,93 @@
     );
   }
 
+  /*
+   * The control vocabulary: one button, one tile, one segmented control. New
+   * chrome should use these rather than another set of borders and glows.
+   */
+  .ui-btn,
+  .ui-segment-item,
+  .ui-tile {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-width: var(--touch-target);
+    min-height: var(--touch-target);
+    padding: 0 10px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+    transition: background-color 150ms, color 150ms;
+  }
+
+  .ui-btn {
+    flex-shrink: 0;
+    border: 1px solid var(--app-border);
+    background: rgba(255, 255, 255, 0.05);
+  }
+
+  .ui-btn:hover,
+  .ui-tile:hover {
+    background: rgba(255, 255, 255, 0.1);
+  }
+
+  .ui-btn:disabled {
+    opacity: 0.35;
+    pointer-events: none;
+  }
+
+  .ui-btn-quiet {
+    border-color: transparent;
+    background: none;
+  }
+
+  .ui-btn-danger {
+    color: #fca5a5;
+  }
+
+  .ui-tile {
+    flex-direction: column;
+    gap: 2px;
+    height: 52px;
+    padding: 0;
+    font-size: 12px;
+  }
+
+  .ui-btn-primary,
+  .ui-tile[aria-pressed='true'] {
+    background: #38bdf8;
+    color: #04151f;
+  }
+
+  .ui-btn-primary:hover {
+    background: #7dd3fc;
+  }
+
+  .ui-segment {
+    display: flex;
+    flex-shrink: 0;
+    border-radius: 8px;
+    background: rgba(0, 0, 0, 0.3);
+  }
+
+  .ui-segment-item {
+    color: #9aa7b5;
+  }
+
+  .ui-segment-item:hover,
+  .ui-segment-item:is([aria-pressed='true'], [aria-checked='true'], [aria-current='page']) {
+    color: #fff;
+  }
+
+  .ui-segment-item:is([aria-pressed='true'], [aria-checked='true'], [aria-current='page']) {
+    background: rgba(255, 255, 255, 0.14);
+  }
+
   /* A chip that must stay readable over the animated rink. */
   .rink-chip {
-    background: rgba(4, 14, 24, 0.92);
-    -webkit-backdrop-filter: blur(8px);
-    backdrop-filter: blur(8px);
+    background: rgba(28, 36, 46, 0.97);
     border: 1px solid var(--app-border);
     box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
   }

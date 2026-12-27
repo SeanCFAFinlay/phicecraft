@@ -77,7 +77,9 @@ describe('first render', () => {
     expect(screen.getByRole('progressbar', { name: 'Playback position' })).toBeInTheDocument();
   });
 
-  it('offers exactly the three verbs, plus Add and Play', () => {
+  it('offers exactly the three verbs, plus Add and Play, on a phone', () => {
+    setViewport(VIEWPORTS.phonePortrait);
+    __resetResponsiveCache();
     renderApp();
     const dock = screen.getByRole('navigation', { name: 'Editing tools' });
     const labels = within(dock)
@@ -87,6 +89,19 @@ describe('first render', () => {
     // Move, Pass, Skate is the whole vocabulary. Shoot is derived and Erase
     // is done from the selection chip, so neither is a tool any more.
     expect(labels).toEqual(['Move', 'Pass', 'Skate', 'Add', 'Play']);
+  });
+
+  it('offers every tool once on desktop, with one Play button', () => {
+    renderApp();
+    const rail = screen.getByRole('navigation', { name: 'Editing tools' });
+    for (const name of [
+      'Set up drill', 'Move', 'Skate', 'Pass', 'Shoot', 'Home', 'Away', 'Goalie', 'Coach',
+      'Cone', 'Tire', 'Mini net', 'Divider', 'Auto-defend',
+    ]) {
+      expect(within(rail).getByRole('button', { name })).toBeInTheDocument();
+      expect(screen.getAllByRole('button', { name })).toHaveLength(1);
+    }
+    expect(screen.getAllByRole('button', { name: 'Play drill' })).toHaveLength(1);
   });
 
   it('reports the save status in words', async () => {
@@ -114,6 +129,8 @@ describe('selection does not open a large panel', () => {
 describe('context tray', () => {
   it('selecting a player extends the tray instead of floating a chip over the ice', async () => {
     const user = userEvent.setup();
+    setViewport(VIEWPORTS.phonePortrait);
+    __resetResponsiveCache();
     renderApp();
 
     // Seed a player in Build, via the Add sheet, the same way other tests do.
@@ -157,6 +174,8 @@ describe('context tray', () => {
 describe('sheets', () => {
   it('opens and closes the Add sheet from the dock', async () => {
     const user = userEvent.setup();
+    setViewport(VIEWPORTS.phonePortrait);
+    __resetResponsiveCache();
     renderApp();
 
     await user.click(screen.getByRole('button', { name: /Add/ }));
@@ -171,6 +190,8 @@ describe('sheets', () => {
 
   it('closes the sheet on Escape and restores focus to the opener', async () => {
     const user = userEvent.setup();
+    setViewport(VIEWPORTS.phonePortrait);
+    __resetResponsiveCache();
     renderApp();
 
     const opener = screen.getByRole('button', { name: /Add/ });
@@ -318,10 +339,8 @@ describe('preview mode', () => {
     const user = userEvent.setup();
     renderApp();
 
-    // Seed a player in Build, via the Add sheet, the same way the dock does it.
-    await user.click(screen.getByRole('button', { name: /Add/ }));
-    const addSheet = await screen.findByRole('dialog', { name: 'Add to the rink' });
-    await user.click(within(addSheet).getByRole('button', { name: /Home player/ }));
+    // Seed a player in Build, from the tool rail.
+    await user.click(screen.getByRole('button', { name: 'Home' }));
 
     const rink = screen.getByRole('application', { name: /hockey rink/i });
     const playerTap = { pointerId: 1, x: 300, y: 200 };
@@ -460,6 +479,81 @@ describe('responsive shell', () => {
   });
 });
 
+describe('setting up a drill on desktop', () => {
+  const tapIce = async (x: number, y: number) => {
+    const rink = screen.getByRole('application', { name: /hockey rink/i });
+    await act(async () => {
+      pointer.down(rink, { pointerId: 1, x, y });
+      pointer.up(rink, { pointerId: 1, x, y });
+    });
+  };
+
+  it('goes from blank ice to a placed puck carrier in two steps', async () => {
+    const user = userEvent.setup();
+    renderApp();
+
+    await user.click(screen.getByRole('button', { name: 'Set up drill' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Set up drill' });
+    await user.click(within(dialog).getByRole('button', { name: 'Blank ice' }));
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByText('Blank ice')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Home' })).toHaveAttribute('aria-pressed', 'true');
+
+    await tapIce(300, 200);
+    expect(screen.getByText(/^1 player ·/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Puck ?#/ })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(screen.getByText(/^12 players ·/)).toBeInTheDocument();
+  });
+
+  it('arming a tool places nothing until the ice is tapped', async () => {
+    const user = userEvent.setup();
+    renderApp();
+    await user.click(screen.getByRole('button', { name: 'Away' }));
+    expect(screen.getByText(/^12 players ·/)).toBeInTheDocument();
+  });
+
+  it('shows mirrored setups once, at the chosen end and side', async () => {
+    const user = userEvent.setup();
+    renderApp();
+    await user.keyboard('f');
+    const dialog = await screen.findByRole('dialog', { name: 'Set up drill' });
+    expect(within(dialog).getAllByRole('button', { name: /^Zone faceoff/ })).toHaveLength(1);
+
+    await user.type(within(dialog).getByRole('searchbox'), 'nothing like this');
+    expect(within(dialog).getByText(/No setup matches/)).toBeInTheDocument();
+  });
+
+  it('switches tools, duplicates and nudges from the keyboard', async () => {
+    const user = userEvent.setup();
+    renderApp();
+    await user.keyboard('a');
+    expect(screen.getByRole('button', { name: 'Away' })).toHaveAttribute('aria-pressed', 'true');
+    await tapIce(300, 200);
+    await user.keyboard('v');
+    await tapIce(300, 200);
+    expect(screen.getByRole('group', { name: 'Selection' })).toBeInTheDocument();
+
+    await user.keyboard('{Control>}d{/Control}');
+    expect(screen.getByText(/^#/, { selector: '[aria-label="Selection"] > span' })).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    expect(screen.getByText(/^14 players ·/)).toBeInTheDocument();
+  });
+
+  it('ignores tool keys while a dialog is open', async () => {
+    const user = userEvent.setup();
+    renderApp();
+    await user.click(screen.getByRole('button', { name: 'More actions' }));
+    await screen.findByRole('dialog', { name: 'More' });
+    await user.keyboard('h');
+    await user.keyboard('{Escape}');
+    expect(screen.getByRole('button', { name: 'Home' })).toHaveAttribute('aria-pressed', 'false');
+  });
+});
+
 describe('first-run hint', () => {
   beforeEach(() => {
     installFakeLocalStorage();
@@ -476,7 +570,9 @@ describe('first-run hint', () => {
     ).toBeInTheDocument();
   });
 
-  it('greets a genuinely empty drill with the Add hint', async () => {
+  it('greets a genuinely empty drill with the Add hint on a phone', async () => {
+    setViewport(VIEWPORTS.phonePortrait);
+    __resetResponsiveCache();
     const emptyDrill = { ...createNewDrill(), players: [] };
     await repository.save(emptyDrill);
     await repository.setCurrentDrillId(emptyDrill.id);

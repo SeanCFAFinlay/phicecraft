@@ -25,10 +25,10 @@ export function ValidationPanel() {
   return (
     <aside
       aria-label="Drill check"
-      className="absolute bottom-3 left-3 z-30 w-72 rounded-xl border border-white/10 bg-[#071522]/94 p-3 shadow-xl backdrop-blur-md"
+      className="absolute bottom-3 left-3 z-30 w-72 rounded-xl border border-white/10 bg-app-surface p-3 shadow-xl"
     >
       <div className="flex items-center justify-between">
-        <span className="text-[11px] font-black uppercase tracking-wider text-white/50">Drill check</span>
+        <span className="text-[11px] font-black uppercase tracking-wider text-white/60">Drill check</span>
         <span
           className={`rounded-full px-2 py-0.5 text-[10px] font-black ${
             blocking.length > 0 ? 'bg-red-500/20 text-red-200' : 'bg-yellow-400/15 text-yellow-200'

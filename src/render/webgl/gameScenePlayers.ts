@@ -284,10 +284,11 @@ function localBlade(player: Player, frame: PlaybackPlayerFrame): { x: number; y:
   return { x: dx * cos + dy * sin, y: -dx * sin + dy * cos };
 }
 
-function shadeToNumber(hex: string): number {
-  return parseInt(hex.replace('#', ''), 16) || 0;
-}
-
+/**
+ * A player seen from above, facing +x: shoulders, sleeves reaching to the
+ * gloves on the stick, helmet and visor. The middle of the back stays clear,
+ * because that is where the number goes.
+ */
 function drawVectorBody(
   token: PlayerToken,
   r: number,
@@ -296,39 +297,91 @@ function drawVectorBody(
   blade: { x: number; y: number },
   effectsEnabled: boolean
 ): void {
+  const b = isGoalie ? r * 1.12 : r * 0.98;
   token.shadow.clear();
-  const bodyR = isGoalie ? r * 1.15 : r * 0.95;
   if (effectsEnabled) {
-    // Balanced centered contact shadow grounds the player on the ice surface
-    token.shadow.ellipse(0, 0, bodyR * 1.05, bodyR * 0.95).fill({ color: 0x071520, alpha: 0.22 });
+    token.shadow
+      .ellipse(0, 1.5, b * 0.88, b * 1.06)
+      .fill({ color: 0x071520, alpha: 0.07 })
+      .ellipse(0, 1, b * 0.8, b * 0.98)
+      .fill({ color: 0x071520, alpha: 0.14 });
   }
 
-  token.stick.clear();
+  // Held across the body in front; the blade ends on the puck socket.
+  const nearSide = blade.y >= 0 ? 1 : -1;
+  const butt = { x: b * 0.5, y: -nearSide * b * 0.74 };
+  const heel = { x: blade.x - r * 0.24, y: blade.y };
+  const along = (t: number) => ({ x: butt.x + (heel.x - butt.x) * t, y: butt.y + (heel.y - butt.y) * t });
   token.stick
-    .moveTo(-r * 0.2, 0)
-    .lineTo(blade.x - r * 0.12, blade.y)
-    .stroke({ color: 0xc89a58, width: 2.8, cap: 'round', join: 'round' })
-    .moveTo(blade.x - r * 0.12, blade.y)
-    .lineTo(blade.x, blade.y)
-    .stroke({ color: 0x1a1a1a, width: 3.2, cap: 'round' }); // blade tape
-
-  token.vectorBody
     .clear()
-    // Soft outer ring for crisp contrast on light ice
-    .ellipse(0, 0, bodyR * 0.82, bodyR * 0.88)
-    .stroke({ color: 0xffffff, alpha: 0.95, width: 2.2 })
-    // Solid team jersey
-    .ellipse(0, 0, bodyR * 0.78, bodyR * 0.84)
-    .fill({ color: shadeToNumber(palette.jersey) })
-    .stroke({ color: shadeToNumber(palette.jerseyDark), width: 1.4 })
-    // Directional helmet facing forward
-    .circle(bodyR * 0.68, 0, bodyR * 0.38)
-    .fill({ color: shadeToNumber(palette.helmet) })
-    .stroke({ color: 0x07111a, width: 1.5 })
-    // Visor / cage detail
-    .moveTo(bodyR * 0.78, -bodyR * 0.2)
-    .lineTo(bodyR * 0.78, bodyR * 0.2)
-    .stroke({ color: 0x4fc3f7, alpha: 0.75, width: 1.5 });
+    .moveTo(butt.x, butt.y)
+    .lineTo(heel.x, heel.y)
+    .stroke({ color: 0x1c2733, width: isGoalie ? 3.6 : 2.4, cap: 'round' })
+    .moveTo(heel.x, heel.y)
+    .lineTo(blade.x + r * 0.06, blade.y)
+    .stroke({ color: isGoalie ? 0xf1f5f9 : 0x0b1016, width: isGoalie ? 5 : 3.8, cap: 'round' });
+
+  const g = token.vectorBody.clear();
+  const outline = { color: 0x0b1622, alpha: 0.55, width: 1 };
+
+  // Skates, or a goalie's pads, show past the torso.
+  for (const side of [-1, 1]) {
+    if (isGoalie) {
+      g.roundRect(b * 0.18, side * b * 0.42 - b * 0.22, b * 0.74, b * 0.44, b * 0.13)
+        .fill(0xf8fafc)
+        .stroke(outline)
+        .rect(b * 0.6, side * b * 0.42 - b * 0.2, b * 0.09, b * 0.4)
+        .fill(palette.jersey);
+    } else {
+      g.roundRect(-b * 0.78, side * b * 0.34 - b * 0.12, b * 0.5, b * 0.24, b * 0.1).fill(0x131c26);
+    }
+  }
+
+  // Sleeves and gloves.
+  const near = along(0.1);
+  const far = along(isGoalie ? 0.7 : 0.8);
+  const hands = [
+    { side: nearSide, hand: far },
+    { side: -nearSide, hand: isGoalie ? { x: b * 0.62, y: -nearSide * b * 0.92 } : near },
+  ];
+  for (const { side, hand } of hands) {
+    const shoulder = { x: b * 0.04, y: side * b * 0.66 };
+    const elbow = { x: (shoulder.x + hand.x) / 2 + b * 0.08, y: (shoulder.y + hand.y) / 2 + side * b * 0.34 };
+    g.moveTo(shoulder.x, shoulder.y)
+      .quadraticCurveTo(elbow.x, elbow.y, hand.x, hand.y)
+      .stroke({ color: palette.jerseyDark, width: b * 0.4, cap: 'round' })
+      .moveTo(shoulder.x, shoulder.y)
+      .quadraticCurveTo(elbow.x, elbow.y, hand.x, hand.y)
+      .stroke({ color: palette.jersey, width: b * 0.31, cap: 'round' })
+      .circle(hand.x, hand.y, b * (isGoalie ? 0.25 : 0.19))
+      .fill(isGoalie ? 0xf8fafc : 0x16202b)
+      .stroke({ color: 0xffffff, alpha: isGoalie ? 0 : 0.5, width: 0.8 });
+  }
+
+  // Torso: a white keyline for contrast on the ice, then cloth and shading.
+  g.ellipse(-b * 0.12, 0, b * 0.67, b * 0.93)
+    .fill(0xffffff)
+    .ellipse(-b * 0.12, 0, b * 0.61, b * 0.87)
+    .fill(palette.jersey)
+    .stroke({ color: palette.jerseyDark, width: 1.2 })
+    .ellipse(-b * 0.24, 0, b * 0.42, b * 0.68)
+    .fill({ color: palette.jerseyLight, alpha: 0.22 });
+  for (const side of [-1, 1]) {
+    g.moveTo(-b * 0.4, side * b * 0.69)
+      .quadraticCurveTo(-b * 0.1, side * b * 0.8, b * 0.18, side * b * 0.67)
+      .stroke({ color: palette.trim, alpha: 0.9, width: b * 0.07, cap: 'round' });
+  }
+
+  // Helmet, a crown highlight, and a visor (skater) or cage (goalie).
+  const hx = b * 0.74;
+  g.circle(hx, 0, b * 0.3)
+    .fill(isGoalie ? 0xf8fafc : palette.helmet)
+    .stroke({ color: 0x0b1622, width: 1.3 })
+    .ellipse(hx - b * 0.08, -b * 0.07, b * 0.13, b * 0.09)
+    .fill({ color: 0xffffff, alpha: 0.35 })
+    .moveTo(hx + b * 0.24 * Math.cos(-0.85), b * 0.24 * Math.sin(-0.85))
+    .arc(hx, 0, b * 0.24, -0.85, 0.85)
+    .stroke({ color: isGoalie ? 0x64748b : 0x7dd3fc, width: isGoalie ? 3 : 2.4, cap: 'round' });
 }
 
 export interface UpdatePlayerTokenArgs {

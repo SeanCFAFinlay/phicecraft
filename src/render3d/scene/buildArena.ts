@@ -51,21 +51,22 @@ const CORNER_RADIUS = RINK.cornerRadius * RINK_SCALE;
 // the true-3D analogue of Pixi's `buildArenaFloor` (see rinkScene.dom.test.ts
 // - "drawn before the ice, so it only ever peeks out past the boards").
 const ARENA_FLOOR_COLOR = 0x1f2937;
-const ARENA_FLOOR_MARGIN = Math.max(ICE_WIDTH, ICE_HEIGHT) * 0.15;
+// Just far enough to run under the first row of the seating bowl.
+const ARENA_FLOOR_MARGIN = 2.3;
 const ARENA_FLOOR_Y = -0.02;
 
 // --- Boards + glass ------------------------------------------------------
 // Heights are absolute world units (not scaled by RINK_SCALE - chosen
 // directly against the already-converted rink footprint above, the same way
 // BASE_DISTANCE in orbit.ts is a tuned constant rather than a derived one).
-const BOARD_HEIGHT = 1.2;
-const GLASS_HEIGHT = 1.6;
-const GLASS_OPACITY = 0.18;
+export const BOARD_HEIGHT = 1.2;
+export const GLASS_HEIGHT = 1.6;
+const GLASS_OPACITY = 0.07;
 
 /** The board stack's own colours, matching `drawBoards`' cap rail + kick plate exactly (`src/canvas/RinkRenderer.ts`). */
 const BOARD_WHITE = 0xf5f8fb;
 const KICKPLATE_GOLD = 0xf2c94c;
-const KICKPLATE_HEIGHT = 0.15;
+export const KICKPLATE_HEIGHT = 0.15;
 const GLASS_TINT = 0xdcf3ff;
 
 /** How thick the extruded board/glass wall reads, in world units (~1 real-world foot). */
@@ -132,7 +133,8 @@ function extrudeWall(
   height: number,
   baseY: number,
   color: number,
-  opacity = 1
+  opacity = 1,
+  roughness = 0.6
 ): THREE.Mesh {
   const geometry = new THREE.ExtrudeGeometry(shape, {
     depth: height,
@@ -144,13 +146,16 @@ function extrudeWall(
 
   const material = new THREE.MeshStandardMaterial({
     color,
-    roughness: 0.6,
+    roughness,
     metalness: 0.05,
     transparent: opacity < 1,
     opacity,
-    side: THREE.DoubleSide,
+    // Seeing both faces of both glass skins is what made it look like milk.
+    side: opacity < 1 ? THREE.FrontSide : THREE.DoubleSide,
     depthWrite: opacity >= 1,
   });
+
+  if (opacity < 1) material.envMapIntensity = 0.35;
 
   return new THREE.Mesh(geometry, material);
 }
@@ -158,7 +163,7 @@ function extrudeWall(
 function buildIceMesh(iceCanvas: HTMLCanvasElement): THREE.Mesh {
   const texture = new THREE.CanvasTexture(iceCanvas);
   texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = 8;
+  texture.anisotropy = 16;
 
   const geometry = new THREE.PlaneGeometry(ICE_WIDTH, ICE_HEIGHT);
   // PlaneGeometry is authored flat in XY, facing +Z; rotate it down onto the
@@ -169,10 +174,10 @@ function buildIceMesh(iceCanvas: HTMLCanvasElement): THREE.Mesh {
   // Preserves roughness >= 0.4 and metalness = 0 for test contract.
   const material = new THREE.MeshPhysicalMaterial({
     map: texture,
-    roughness: 0.45,
+    roughness: 0.42,
     metalness: 0,
-    clearcoat: 0.65,
-    clearcoatRoughness: 0.25,
+    clearcoat: 0.8,
+    clearcoatRoughness: 0.16,
     reflectivity: 0.5,
     alphaTest: 0.05,
   });
@@ -216,7 +221,7 @@ function buildBoardsGroup(shape: THREE.Shape, quality: RenderQuality): THREE.Gro
 }
 
 function buildGlassMesh(shape: THREE.Shape): THREE.Mesh {
-  const glass = extrudeWall(shape, GLASS_HEIGHT, BOARD_HEIGHT, GLASS_TINT, GLASS_OPACITY);
+  const glass = extrudeWall(shape, GLASS_HEIGHT, BOARD_HEIGHT, GLASS_TINT, GLASS_OPACITY, 0.08);
   glass.name = 'glass';
   return glass;
 }
@@ -226,10 +231,10 @@ function buildLightsGroup(quality: RenderQuality): THREE.Group {
   group.name = 'lights';
 
   // Crisp arena floodfill dome lighting
-  const hemisphere = new THREE.HemisphereLight(0xf4f9ff, 0x6e7b8c, 1.8);
+  const hemisphere = new THREE.HemisphereLight(0xf4f9ff, 0x8fa3b8, 1.35);
   group.add(hemisphere);
 
-  const directional = new THREE.DirectionalLight(0xffffff, 2.4);
+  const directional = new THREE.DirectionalLight(0xfffaf2, 2.3);
   directional.position.set(ICE_WIDTH * 0.18, 36, -ICE_HEIGHT * 0.32);
   directional.target.position.set(0, 0, 0);
   directional.castShadow = quality === 'high';

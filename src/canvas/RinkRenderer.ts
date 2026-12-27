@@ -402,10 +402,11 @@ function drawArcTextTop(
   }
 }
 
+export const CREST_URL = '/assets/ph-logo-ice.webp';
 let centerLogoBadge: HTMLImageElement | null = null;
 if (typeof window !== 'undefined' && typeof Image !== 'undefined') {
   const img = new Image();
-  img.src = '/assets/ph-logo-badge.webp';
+  img.src = CREST_URL;
   img.onload = () => {
     centerLogoBadge = img;
   };
@@ -449,20 +450,8 @@ function drawCenterIceLogo(ctx: CanvasRenderingContext2D): void {
   ctx.stroke();
 
   if (centerLogoBadge && centerLogoBadge.complete && centerLogoBadge.naturalWidth > 0) {
-    const badgeR = R * 0.84;
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(0, 0, badgeR, 0, Math.PI * 2);
-    ctx.clip();
-    ctx.drawImage(centerLogoBadge, -badgeR, -badgeR, badgeR * 2, badgeR * 2);
-    ctx.restore();
-
-    // Ice rim highlight
-    ctx.lineWidth = 1.8;
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.38)';
-    ctx.beginPath();
-    ctx.arc(0, 0, badgeR, 0, Math.PI * 2);
-    ctx.stroke();
+    const half = R * 0.66;
+    ctx.drawImage(centerLogoBadge, -half, -half, half * 2, half * 2);
   } else {
     // High-fidelity vector crest fallback
     ctx.fillStyle = 'rgba(16, 185, 129, 0.85)';

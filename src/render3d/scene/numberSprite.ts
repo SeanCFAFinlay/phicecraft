@@ -79,13 +79,15 @@ export function createNumberSprite(
     map: texture,
     transparent: true,
     depthTest: true,
+    // Writing depth from the clear corners cut square holes in the glass behind.
+    depthWrite: false,
   });
 
   const sprite = new THREE.Sprite(material);
   sprite.name = 'number-sprite';
   // Position above player head (player model is ~1.85m tall)
   sprite.position.set(0, 2.05, 0);
-  sprite.scale.set(playerName ? 1.4 : 0.55, playerName ? 0.7 : 0.55, 1);
+  sprite.scale.set(playerName ? 1.4 : 0.48, playerName ? 0.7 : 0.48, 1);
 
   return {
     sprite,

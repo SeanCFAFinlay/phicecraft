@@ -173,7 +173,7 @@ export function PracticeRunner({ session, onClose, onOpenDrillOnIce }: PracticeR
       <div className="flex-1 overflow-y-auto p-4 max-w-4xl mx-auto w-full flex flex-col gap-4">
         {/* Large Prominent Timer Display */}
         <div className="rounded-3xl border border-white/10 bg-gradient-to-b from-[#0e2238] to-[#071320] p-6 shadow-xl text-center">
-          <div className="text-[12px] font-extrabold uppercase tracking-widest text-white/50 mb-1">
+          <div className="text-[12px] font-extrabold uppercase tracking-widest text-white/60 mb-1">
             {isOvertime ? 'Overtime Activity Time' : 'Time Remaining in Block'}
           </div>
 
@@ -251,7 +251,7 @@ export function PracticeRunner({ session, onClose, onOpenDrillOnIce }: PracticeR
 
             {currentBlock.coachingPoints && currentBlock.coachingPoints.length > 0 && (
               <div className="rounded-2xl border border-white/5 bg-white/[0.03] p-3">
-                <span className="text-[11px] font-black uppercase tracking-wider text-white/50 block mb-1.5">
+                <span className="text-[11px] font-black uppercase tracking-wider text-white/60 block mb-1.5">
                   Key Coaching Cues
                 </span>
                 <ul className="space-y-1 text-[12.5px] text-white/90">
@@ -267,7 +267,7 @@ export function PracticeRunner({ session, onClose, onOpenDrillOnIce }: PracticeR
 
             {/* Quick Coach Observation Note */}
             <div>
-              <label className="text-[11px] font-black uppercase tracking-wider text-white/50 block mb-1">
+              <label className="text-[11px] font-black uppercase tracking-wider text-white/60 block mb-1">
                 Coach Live Observation / Flow Notes
               </label>
               <input
@@ -281,7 +281,7 @@ export function PracticeRunner({ session, onClose, onOpenDrillOnIce }: PracticeR
 
             {/* Explicit Completion Controls */}
             <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-white/10">
-              <span className="text-[12px] font-bold text-white/50">Mark block outcome:</span>
+              <span className="text-[12px] font-bold text-white/60">Mark block outcome:</span>
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
@@ -313,7 +313,7 @@ export function PracticeRunner({ session, onClose, onOpenDrillOnIce }: PracticeR
         {nextBlock && (
           <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4 flex items-center justify-between gap-3">
             <div>
-              <span className="text-[10px] font-black uppercase tracking-wider text-white/40 block">
+              <span className="text-[10px] font-black uppercase tracking-wider text-white/60 block">
                 Up Next (Activity {currentBlockIndex + 2})
               </span>
               <span className="text-[14px] font-bold text-white/90">{nextBlock.title}</span>

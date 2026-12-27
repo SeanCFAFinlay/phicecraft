@@ -7,12 +7,15 @@ export default {
   theme: {
     extend: {
       colors: {
-        'app-bg': '#06101a',
-        'app-surface': '#0c1d2d',
-        'app-border': 'rgba(0, 185, 230, 0.16)',
-        'app-cyan': '#00c8f0',
+        'app-bg': '#0b0f14',
+        'app-surface': '#131920',
+        'app-raised': '#1c242e',
+        'app-muted': '#9aa7b5',
+        'app-ink': '#04151f',
+        'app-border': 'rgba(255, 255, 255, 0.10)',
+        'app-cyan': '#38bdf8',
         'app-cyan-dark': '#007fa8',
-        'app-text': '#daf0f8',
+        'app-text': '#e8edf2',
         'app-dim': 'rgba(150, 210, 230, 0.42)',
         'app-gold': '#ffd60a',
         'app-red': '#e63946',

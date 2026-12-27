@@ -100,18 +100,18 @@ export function EventInspector() {
             </div>
 
             <div className="mt-2 flex items-center justify-between rounded-xl bg-white/5 px-3 py-2.5 text-[13px]">
-              <span className="text-white/50">Bend points</span>
+              <span className="text-white/60">Bend points</span>
               <span className="font-bold text-app-text">{waypoints.length}</span>
             </div>
 
             {/* The puck flies the line, so the length of that line is a real
                 number the coach may want, not decoration. */}
             <div className="mt-1.5 flex items-center justify-between rounded-xl bg-white/5 px-3 py-2.5 text-[13px]">
-              <span className="text-white/50">Puck travels</span>
+              <span className="text-white/60">Puck travels</span>
               <span className="font-bold text-app-text">{Math.round(flightFeet)} ft</span>
             </div>
 
-            <p className="mt-1.5 text-[12px] leading-snug text-white/45">
+            <p className="mt-1.5 text-[12px] leading-snug text-white/60">
               Drag a gold handle on the rink to bend the line. Tap a “+” to add a bend point, or tap
               a bend point twice to remove it. Bending a line makes the puck travel further, so it
               takes longer to arrive.

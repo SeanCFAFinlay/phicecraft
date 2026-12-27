@@ -411,7 +411,7 @@ export function PracticePage({ isOpen }: { isOpen?: boolean } = {}) {
 
         {/* Practice Plan Selector Bar */}
         <div className="flex items-center gap-2 overflow-x-auto pb-1">
-          <span className="text-[12px] font-bold text-white/50 shrink-0">Plans:</span>
+          <span className="text-[12px] font-bold text-white/60 shrink-0">Plans:</span>
           {sessions.map(s => (
             <button
               key={s.id}
@@ -433,7 +433,7 @@ export function PracticePage({ isOpen }: { isOpen?: boolean } = {}) {
             {/* Session Settings & Metadata */}
             <div className="grid grid-cols-1 gap-3 rounded-2xl border border-app-border bg-[#0b1723] p-4 sm:grid-cols-2 lg:grid-cols-4">
               <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-white/50">
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-white/60">
                   Plan Title
                 </label>
                 <input
@@ -445,7 +445,7 @@ export function PracticePage({ isOpen }: { isOpen?: boolean } = {}) {
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-white/50">
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-white/60">
                   Team / Age Group
                 </label>
                 <input
@@ -457,7 +457,7 @@ export function PracticePage({ isOpen }: { isOpen?: boolean } = {}) {
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-white/50">
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-white/60">
                   Target Ice Time
                 </label>
                 <div className="mt-1 flex items-center gap-1.5">
@@ -479,7 +479,7 @@ export function PracticePage({ isOpen }: { isOpen?: boolean } = {}) {
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-white/50">
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-white/60">
                   Date
                 </label>
                 <input
@@ -491,7 +491,7 @@ export function PracticePage({ isOpen }: { isOpen?: boolean } = {}) {
               </div>
 
               <div className="sm:col-span-2 lg:col-span-4">
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-white/50">
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-white/60">
                   Primary Practice Focus / Objectives
                 </label>
                 <input
@@ -527,7 +527,7 @@ export function PracticePage({ isOpen }: { isOpen?: boolean } = {}) {
                   </span>
                 </div>
 
-                <div className="flex items-center gap-2 text-[11px] text-white/50">
+                <div className="flex items-center gap-2 text-[11px] text-white/60">
                   <span>{activeSession.blocks.length} Drill Blocks</span>
                 </div>
               </div>
@@ -613,7 +613,7 @@ export function PracticePage({ isOpen }: { isOpen?: boolean } = {}) {
               {/* Station & Engagement Breakdown */}
               <div className="mt-3 grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2 border-t border-white/10 text-[11.5px]">
                 <div className="rounded-xl bg-white/[0.04] p-2.5 border border-white/5">
-                  <div className="text-white/50 uppercase font-bold text-[10px]">Station Concurrency</div>
+                  <div className="text-white/60 uppercase font-bold text-[10px]">Station Concurrency</div>
                   <div className="mt-0.5 font-bold text-white flex items-center gap-1.5">
                     <span>🔄</span>
                     {activeSession.blocks.some(b => b.stationSplit && b.stationSplit !== 'full')
@@ -622,7 +622,7 @@ export function PracticePage({ isOpen }: { isOpen?: boolean } = {}) {
                   </div>
                 </div>
                 <div className="rounded-xl bg-white/[0.04] p-2.5 border border-white/5">
-                  <div className="text-white/50 uppercase font-bold text-[10px]">Puck Touch Density</div>
+                  <div className="text-white/60 uppercase font-bold text-[10px]">Puck Touch Density</div>
                   <div className="mt-0.5 font-bold text-white flex items-center gap-1.5">
                     <span>⚡</span>
                     {activeSession.blocks.some(b => b.stationSplit && b.stationSplit !== 'full')
@@ -631,7 +631,7 @@ export function PracticePage({ isOpen }: { isOpen?: boolean } = {}) {
                   </div>
                 </div>
                 <div className="rounded-xl bg-white/[0.04] p-2.5 border border-white/5">
-                  <div className="text-white/50 uppercase font-bold text-[10px]">Equipment Ready</div>
+                  <div className="text-white/60 uppercase font-bold text-[10px]">Equipment Ready</div>
                   <div className="mt-0.5 font-bold text-white flex items-center gap-1.5">
                     <span>📦</span>
                     {Object.keys(metrics.equipmentTotals).length > 0
@@ -667,7 +667,7 @@ export function PracticePage({ isOpen }: { isOpen?: boolean } = {}) {
               </div>
 
               {activeSession.blocks.length === 0 ? (
-                <div className="rounded-2xl border border-dashed border-app-border p-8 text-center text-white/50">
+                <div className="rounded-2xl border border-dashed border-app-border p-8 text-center text-white/60">
                   <p className="text-[14px] font-bold">No drills added to this practice plan yet.</p>
                   <p className="mt-1 text-[12px]">
                     Click “Add Drill from Playbook” above to select drills from the catalogue.
@@ -780,7 +780,7 @@ export function PracticePage({ isOpen }: { isOpen?: boolean } = {}) {
                                 type="button"
                                 onClick={() => handleRemoveBlock(block.id)}
                                 aria-label="Remove drill from practice"
-                                className="touch-target h-7 w-7 rounded-lg text-[13px] text-white/40 hover:bg-red-500/20 hover:text-red-300 transition-all flex items-center justify-center"
+                                className="touch-target h-7 w-7 rounded-lg text-[13px] text-white/60 hover:bg-red-500/20 hover:text-red-300 transition-all flex items-center justify-center"
                               >
                                 ✕
                               </button>
@@ -791,7 +791,7 @@ export function PracticePage({ isOpen }: { isOpen?: boolean } = {}) {
                             <div className="mt-3 rounded-xl border border-cyan-500/30 bg-[#06121e] p-3.5 flex flex-col gap-3">
                               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                                 <div>
-                                  <label className="block text-[10.5px] font-bold uppercase tracking-wider text-white/50">
+                                  <label className="block text-[10.5px] font-bold uppercase tracking-wider text-white/60">
                                     Block Title
                                   </label>
                                   <input
@@ -807,7 +807,7 @@ export function PracticePage({ isOpen }: { isOpen?: boolean } = {}) {
                                   />
                                 </div>
                                 <div>
-                                  <label className="block text-[10.5px] font-bold uppercase tracking-wider text-white/50">
+                                  <label className="block text-[10.5px] font-bold uppercase tracking-wider text-white/60">
                                     Rink Area
                                   </label>
                                   <select
@@ -828,7 +828,7 @@ export function PracticePage({ isOpen }: { isOpen?: boolean } = {}) {
                                   </select>
                                 </div>
                                 <div>
-                                  <label className="block text-[10.5px] font-bold uppercase tracking-wider text-white/50">
+                                  <label className="block text-[10.5px] font-bold uppercase tracking-wider text-white/60">
                                     Station Split (ADM)
                                   </label>
                                   <select
@@ -856,7 +856,7 @@ export function PracticePage({ isOpen }: { isOpen?: boolean } = {}) {
                               {block.stationSplit && block.stationSplit !== 'full' && (
                                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                                   <div>
-                                    <label className="block text-[10.5px] font-bold uppercase tracking-wider text-white/50">
+                                    <label className="block text-[10.5px] font-bold uppercase tracking-wider text-white/60">
                                       Rotations
                                     </label>
                                     <input
@@ -875,7 +875,7 @@ export function PracticePage({ isOpen }: { isOpen?: boolean } = {}) {
                                     />
                                   </div>
                                   <div>
-                                    <label className="block text-[10.5px] font-bold uppercase tracking-wider text-white/50">
+                                    <label className="block text-[10.5px] font-bold uppercase tracking-wider text-white/60">
                                       Changeover Time (minutes)
                                     </label>
                                     <input
@@ -897,7 +897,7 @@ export function PracticePage({ isOpen }: { isOpen?: boolean } = {}) {
                               )}
 
                               <div>
-                                <label className="block text-[10.5px] font-bold uppercase tracking-wider text-white/50">
+                                <label className="block text-[10.5px] font-bold uppercase tracking-wider text-white/60">
                                   Drill Summary & Instructions
                                 </label>
                                 <textarea
@@ -914,7 +914,7 @@ export function PracticePage({ isOpen }: { isOpen?: boolean } = {}) {
                               </div>
 
                               <div>
-                                <label className="block text-[10.5px] font-bold uppercase tracking-wider text-white/50">
+                                <label className="block text-[10.5px] font-bold uppercase tracking-wider text-white/60">
                                   Coaching Points (one per line)
                                 </label>
                                 <textarea
@@ -961,7 +961,7 @@ export function PracticePage({ isOpen }: { isOpen?: boolean } = {}) {
                   <h3 className="text-[13px] font-black uppercase tracking-wider text-white">
                     Consolidated Equipment Checklist
                   </h3>
-                  <p className="text-[11px] text-white/50">
+                  <p className="text-[11px] text-white/60">
                     Total gear needed at the rink to run this practice smoothly without delays.
                   </p>
                 </div>
@@ -973,7 +973,7 @@ export function PracticePage({ isOpen }: { isOpen?: boolean } = {}) {
               </div>
               <div className="mt-3 flex flex-wrap gap-2">
                 {Object.keys(metrics.equipmentTotals).length === 0 ? (
-                  <span className="text-[12px] italic text-white/40">Standard puck bucket.</span>
+                  <span className="text-[12px] italic text-white/60">Standard puck bucket.</span>
                 ) : (
                   Object.entries(metrics.equipmentTotals).map(([kind, count]) => {
                     const peak = metrics.peakConcurrentEquipment?.[kind];
@@ -986,7 +986,7 @@ export function PracticePage({ isOpen }: { isOpen?: boolean } = {}) {
                         <span className="font-extrabold text-app-cyan">{count}×</span>
                         <span className="font-bold uppercase tracking-wider text-white/90">{kind}</span>
                         {peak !== undefined && peak !== count && (
-                          <span className="text-[10px] text-white/50 font-medium">
+                          <span className="text-[10px] text-white/60 font-medium">
                             (peak {peak} concurrent)
                           </span>
                         )}
@@ -1057,7 +1057,7 @@ export function PracticePage({ isOpen }: { isOpen?: boolean } = {}) {
                 <button
                   type="button"
                   onClick={() => setIsAddingDrill(false)}
-                  className="touch-target rounded-lg px-2 text-[14px] text-white/50 hover:text-white"
+                  className="touch-target rounded-lg px-2 text-[14px] text-white/60 hover:text-white"
                 >
                   ✕
                 </button>
@@ -1144,7 +1144,7 @@ export function PracticePage({ isOpen }: { isOpen?: boolean } = {}) {
 
                   {smartMatchEnabled && (
                     <div className="flex flex-wrap items-center gap-2 text-[11px] pt-1 border-t border-white/5">
-                      <span className="text-white/50 font-bold uppercase text-[9.5px]">Ice Footprint:</span>
+                      <span className="text-white/60 font-bold uppercase text-[9.5px]">Ice Footprint:</span>
                       {(['all', 'full', 'half', 'station'] as const).map(area => (
                         <button
                           key={area}
@@ -1160,7 +1160,7 @@ export function PracticePage({ isOpen }: { isOpen?: boolean } = {}) {
                         </button>
                       ))}
 
-                      <span className="ml-2 text-white/50 font-bold uppercase text-[9.5px]">Goalies:</span>
+                      <span className="ml-2 text-white/60 font-bold uppercase text-[9.5px]">Goalies:</span>
                       {(['all', 0, 1, 2] as const).map(g => (
                         <button
                           key={String(g)}
@@ -1176,7 +1176,7 @@ export function PracticePage({ isOpen }: { isOpen?: boolean } = {}) {
                         </button>
                       ))}
 
-                      <span className="ml-2 text-white/50 font-bold uppercase text-[9.5px]">Age:</span>
+                      <span className="ml-2 text-white/60 font-bold uppercase text-[9.5px]">Age:</span>
                       {(['all', 'u9', 'u11', 'u13', 'u15', 'u18'] as const).map(age => (
                         <button
                           key={age}
@@ -1201,7 +1201,7 @@ export function PracticePage({ isOpen }: { isOpen?: boolean } = {}) {
                 {drillPickerTab === 'templates' ? (
                   smartMatchEnabled && scoredTemplates ? (
                     scoredTemplates.length === 0 ? (
-                      <p className="p-4 text-center text-[13px] text-white/40">No matching template drills for current criteria.</p>
+                      <p className="p-4 text-center text-[13px] text-white/60">No matching template drills for current criteria.</p>
                     ) : (
                       scoredTemplates.map(rec => {
                         const meta = rec.drill.metadata;
@@ -1259,7 +1259,7 @@ export function PracticePage({ isOpen }: { isOpen?: boolean } = {}) {
                       })
                     )
                   ) : filteredTemplates.length === 0 ? (
-                    <p className="p-4 text-center text-[13px] text-white/40">No template drills match search.</p>
+                    <p className="p-4 text-center text-[13px] text-white/60">No template drills match search.</p>
                   ) : (
                     filteredTemplates.map(tpl => {
                       const meta = tpl.document.metadata;
@@ -1294,7 +1294,7 @@ export function PracticePage({ isOpen }: { isOpen?: boolean } = {}) {
                     })
                   )
                 ) : filteredPersonalDrills.length === 0 ? (
-                  <p className="p-4 text-center text-[13px] text-white/40">
+                  <p className="p-4 text-center text-[13px] text-white/60">
                     {personalDrills.length === 0
                       ? 'No personal drills saved in library yet. Author drills on the ice to add them.'
                       : 'No saved personal drills match search.'}

@@ -83,7 +83,7 @@ export function ImportPreviewSheet({
               className="rounded-xl border border-app-border bg-white/[0.03] p-3"
             >
               <div className="truncate text-[14px] font-bold text-app-text">{candidate.name}</div>
-              <div className="mt-0.5 text-[12px] text-white/50">
+              <div className="mt-0.5 text-[12px] text-white/60">
                 {candidate.drill.players.length} players · {candidate.drill.skatePaths.length} routes ·{' '}
                 {candidate.drill.events.length} puck actions
               </div>
@@ -121,7 +121,7 @@ export function ImportPreviewSheet({
                   </div>
                 </>
               ) : (
-                <p className="mt-2 text-[12px] text-white/45">
+                <p className="mt-2 text-[12px] text-white/60">
                   Imported as a new play with fresh IDs.
                 </p>
               )}
@@ -149,7 +149,7 @@ export function ImportPreviewSheet({
                 </li>
               ))}
             </ul>
-            <p className="mt-1.5 text-[11px] text-white/45">
+            <p className="mt-1.5 text-[11px] text-white/60">
               The original values are kept; you can download them from the menu.
             </p>
           </li>

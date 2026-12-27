@@ -6,7 +6,10 @@
 //   top strip   (menu · brand · name · save status · undo · more)
 //   rink        (flex-1, everything else floats over it as a chip)
 //   transport   (compact playback)
-//   tool dock   (Select · Add · Action · Erase · Play)
+//   tool dock   (Move · Pass · Skate · Add · Play)
+//
+// Desktop and tablet swap the dock for a tool rail beside the rink and a
+// fixed-height context bar above it. A control lives in exactly one of them.
 //
 // Everything else is a sheet, opened on demand. Secondary surfaces are
 // lazy-loaded so none of them are on the path to first interaction.
@@ -24,6 +27,8 @@ import { loadBoard3D } from '@/render3d/loadBoard3D';
 import { CanvasSurface } from '@/components/canvas/CanvasSurface';
 import { TopStrip } from '@/components/shell/TopStrip';
 import { TacticalBar } from '@/components/shell/TacticalBar';
+import { EditorRail } from '@/components/shell/EditorRail';
+import { DrillSetup } from '@/components/shell/FormationQuickPicker';
 import { ContextTray } from '@/components/shell/ContextTray';
 import { Transport } from '@/components/shell/Transport';
 import { PreviewBar } from '@/components/shell/PreviewBar';
@@ -39,6 +44,7 @@ import { ValidationPanel } from '@/components/ValidationPanel';
 import { AddSheet, ModeSheet, PossessionSheet, ViewSheet, WorkflowSheet } from '@/components/sheets/QuickSheets';
 import { UpdateBanner } from '@/pwa/UpdateBanner';
 import { useResponsive } from '@/ui/useResponsive';
+import { useShellLayout } from '@/ui/useShellLayout';
 import { SketchReference } from '@/features/coaching/SketchReference';
 import { ReplayHud } from '@/components/shell/ReplayHud';
 
@@ -83,11 +89,6 @@ const EventInspector = lazy(() =>
 const DiagnosticsOverlay = lazy(() =>
   import('@/components/DiagnosticsOverlay').then(module => ({ default: module.DiagnosticsOverlay }))
 );
-const FormationQuickPicker = lazy(() =>
-  import('@/components/shell/FormationQuickPicker').then(module => ({
-    default: module.FormationQuickPicker,
-  }))
-);
 const PrintPreviewModal = lazy(() =>
   import('@/components/shell/PrintPreviewModal').then(module => ({
     default: module.PrintPreviewModal,
@@ -105,6 +106,7 @@ export function AppShell() {
   const { importPreviews } = useAppServices();
   const { camera, quality: qualityStore } = useEditorRuntime();
   const { isDesktop, isPhone, isCompactLandscape } = useResponsive();
+  const { hasRail } = useShellLayout();
   // Same threshold ViewControls uses to label its own toggle button - see
   // that component for why the store, not a local ref, is the source of
   // truth for "which view is this".
@@ -153,9 +155,11 @@ export function AppShell() {
   return (
     <div className="app-chrome flex h-full w-full flex-col overflow-hidden bg-app-bg text-app-text">
       {mode !== 'present' && <TopStrip />}
-      {mode === 'build' && <TacticalBar />}
+      {mode === 'build' && hasRail && <TacticalBar />}
 
-      <main className="relative min-h-0 flex-1 overflow-hidden bg-[#0a1520]">
+      <div className="flex min-h-0 flex-1">
+      {mode === 'build' && hasRail && <EditorRail />}
+      <main className="relative min-w-0 flex-1 overflow-hidden bg-app-bg">
         {is3D ? (
           // `is3D` only flips once ViewControls' toggle has already AWAITED
           // `loadBoard3D()` (see ViewControls.tsx's own header) - so by the
@@ -197,18 +201,20 @@ export function AppShell() {
 
         {mode === 'present' && <PresentOverlay />}
       </main>
+      </div>
 
       {/* On a landscape phone the transport lives inside the dock instead of
           taking a second row of its own. Outside Build, the dock and its
           transport are not rendered at all - Preview gets its own read-only
           surface below; Present gets one in a later task. */}
       {mode === 'build' && !isCompactLandscape && <Transport />}
-      {mode === 'build' && <ContextTray />}
+      {mode === 'build' && !hasRail && <ContextTray />}
       {mode === 'preview' && <PreviewBar />}
 
       {/* Sheets and inspectors. Conditionally mounted, so nothing focusable
           sits off-screen when they are closed. */}
       <AddSheet />
+      <DrillSetup />
       <PossessionSheet />
       <WorkflowSheet />
       <ViewSheet />
@@ -222,9 +228,6 @@ export function AppShell() {
         {state.ui.openSheet === 'more' && <MoreSheet />}
         {state.ui.openSheet === 'playback' && <PlaybackSheet />}
         {state.ui.openSheet === 'help' && <HelpSheet />}
-        {state.ui.openSheet === 'formations' && (
-          <FormationQuickPicker onClose={() => dispatch({ type: 'CLOSE_SHEET' })} />
-        )}
         {state.ui.openSheet === 'print-preview' && (
           <PrintPreviewModal onClose={() => dispatch({ type: 'CLOSE_SHEET' })} />
         )}

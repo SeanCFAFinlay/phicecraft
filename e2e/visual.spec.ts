@@ -29,7 +29,7 @@
 // ============================================================================
 
 import { expect, test, type Page } from '@playwright/test';
-import { LINEUP, clickWorld, dismissFirstRunHint, dragWorld } from './support';
+import { clickWorld, dismissFirstRunHint, drawRoute } from './support';
 
 const WEBGL_PROJECT = 'visual-webgl-shell';
 
@@ -298,7 +298,7 @@ test('main menu sheet', async ({ page }) => {
 
 test('drawn route on the rink', async ({ page }) => {
   await openFixture(page);
-  await dragWorld(page, LINEUP.home5, { x: 420, y: 300 });
+  await drawRoute(page, { x: 190, y: 267.5 }, { x: 420, y: 300 });
   await page.waitForTimeout(400);
   await expect(page).toHaveScreenshot('drawn-route.png', SHOT_OPTIONS);
 });

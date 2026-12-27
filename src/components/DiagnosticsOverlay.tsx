@@ -29,7 +29,7 @@ export function DiagnosticsOverlay() {
   return (
     <aside
       aria-label="Mechanics telemetry"
-      className="pointer-events-none absolute bottom-3 right-3 z-30 w-52 rounded-xl border border-cyan-300/25 bg-[#04111c]/92 p-3 font-mono text-[10px] text-cyan-100 shadow-xl backdrop-blur-md"
+      className="pointer-events-none absolute bottom-3 right-3 z-30 w-52 rounded-xl border border-cyan-300/25 bg-app-surface p-3 font-mono text-[10px] text-cyan-100 shadow-xl backdrop-blur-md"
     >
       <div className="font-black tracking-[0.14em] text-cyan-300">MECHANICS TELEMETRY</div>
       <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-white/55">
@@ -56,7 +56,7 @@ export function DiagnosticsOverlay() {
       {moving.slice(0, 4).map(item => {
         const player = state.drill.players.find(candidate => candidate.id === item.id);
         return (
-          <div key={item.id} className="mt-2 border-t border-white/10 pt-1 text-white/45">
+          <div key={item.id} className="mt-2 border-t border-white/10 pt-1 text-white/60">
             #{player?.number ?? '?'} {item.action} · {(item.speed / 5).toFixed(1)} ft/s ·{' '}
             {(item.routeProgress * 100).toFixed(0)}%
           </div>

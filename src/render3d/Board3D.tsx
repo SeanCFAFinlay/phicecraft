@@ -34,6 +34,7 @@ import { jerseyColor } from '@/core/types';
 import { orbitFromCamera, ORBIT_FOV_DEGREES } from './orbit';
 import { RINK_SCALE, rinkToWorld, worldToRink } from './worldMap';
 import { buildArena } from './scene/buildArena';
+import { createArenaDetails, createArenaEnvironment } from './scene/arenaDetails';
 import { createIceTexture } from './scene/iceTexture';
 import { createGoalNets } from './scene/goalNet';
 import { createRouteOverlay3D } from './scene/routeOverlay';
@@ -146,8 +147,8 @@ export default function Board3D({ quality = 'high' }: Board3DProps = {}) {
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, quality === 'low' ? 1 : quality === 'medium' ? 1.5 : MAX_DEVICE_PIXEL_RATIO));
     renderer.shadowMap.enabled = quality === 'high';
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.12;
+    renderer.toneMapping = THREE.NeutralToneMapping;
+    renderer.toneMappingExposure = 1;
         // Transparent: the scene sits over the container's own CSS gradient
     // (`.board3d-stage`, src/styles/index.css) around the arena floor's own
     // edges, rather than a solid clear.
@@ -160,9 +161,16 @@ export default function Board3D({ quality = 'high' }: Board3DProps = {}) {
     container.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
-    const iceTexture = createIceTexture();
+    const iceTexture = createIceTexture(quality);
     const arena = buildArena(iceTexture.canvas, { quality });
     scene.add(arena.root);
+    const details = createArenaDetails(quality);
+    scene.add(details.root);
+    const environment = quality === 'low' ? null : createArenaEnvironment(renderer);
+    if (environment) {
+      scene.environment = environment.texture;
+      scene.environmentIntensity = 0.42;
+    }
     const goalNets = createGoalNets(quality);
     scene.add(goalNets.root);
     sceneRef.current = scene;
@@ -294,6 +302,8 @@ export default function Board3D({ quality = 'high' }: Board3DProps = {}) {
         /* already lost - nothing left to release */
       }
       goalNets.dispose();
+      details.dispose();
+      environment?.dispose();
       arena.dispose();
       iceTexture.dispose();
       scene.clear();
@@ -486,7 +496,7 @@ export default function Board3D({ quality = 'high' }: Board3DProps = {}) {
       }
 
       for (const coach of drill.coaches ?? []) {
-        const marker = createCoachMarker();
+        const marker = createCoachMarker(quality);
         actorGroup.add(marker.root);
         coachMarkers.set(coach.id, marker);
       }

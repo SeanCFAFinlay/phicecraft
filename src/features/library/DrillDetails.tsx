@@ -77,7 +77,7 @@ export function DrillDetails({
             aria-pressed={isFavourite}
             className={`touch-target rounded-xl border px-3 text-[13px] font-bold ${
               isFavourite
-                ? 'border-app-gold/50 bg-app-gold/12 text-app-gold'
+                ? 'border-app-gold/50 bg-app-gold/10 text-app-gold'
                 : 'border-app-border bg-white/5 text-white/65'
             }`}
           >
@@ -107,7 +107,7 @@ export function DrillDetails({
           <img src="/assets/ph-logo.webp" alt="" className="h-3.5 w-3.5 rounded object-contain" />
           PhiceCraft Playbook
         </span>
-        <span className="text-[10px] font-bold uppercase tracking-widest text-white/40">
+        <span className="text-[10px] font-bold uppercase tracking-widest text-white/60">
           Train · Play · Improve
         </span>
       </div>
@@ -126,7 +126,7 @@ export function DrillDetails({
         <dl className="grid grid-cols-2 gap-1.5 px-3 pb-2">
           {facts.map(([label, value]) => (
             <div key={label} className="rounded-xl bg-white/5 px-3 py-2">
-              <dt className="text-[11px] uppercase tracking-wide text-white/40">{label}</dt>
+              <dt className="text-[11px] uppercase tracking-wide text-white/60">{label}</dt>
               <dd className="text-[13px] font-bold capitalize text-app-text">{value}</dd>
             </div>
           ))}
@@ -148,7 +148,7 @@ export function DrillDetails({
       <Points title="Variations" items={meta.variations} />
 
       <SheetSection title="Source">
-        <p className="px-3 pb-3 text-[12px] leading-snug text-white/45">
+        <p className="px-3 pb-3 text-[12px] leading-snug text-white/60">
           {meta.source
             ? `${meta.source.author} · ${meta.source.license}`
             : 'No source recorded for this drill.'}

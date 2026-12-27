@@ -26,6 +26,9 @@ async function waitForSaved(page: Page) {
   );
 }
 
+/** Every drill in `src/data/templates`. */
+const CATALOGUE = 30;
+
 test.beforeEach(async ({ page }) => {
   await openEditor(page);
 });
@@ -33,8 +36,8 @@ test.beforeEach(async ({ page }) => {
 test('opens a real catalogue, not a handful of examples', async ({ page }) => {
   const library = await openLibrary(page);
 
-  await expect(library).toContainText('24 of 24 drills');
-  expect(await cards(page).count()).toBe(24);
+  await expect(library).toContainText(`${CATALOGUE} of ${CATALOGUE} drills`);
+  expect(await cards(page).count()).toBe(CATALOGUE);
 });
 
 test('a drill card says what a coach decides from', async ({ page }) => {
@@ -53,7 +56,7 @@ test('search narrows the catalogue', async ({ page }) => {
 
   const count = await cards(page).count();
   expect(count).toBeGreaterThan(0);
-  expect(count).toBeLessThan(24);
+  expect(count).toBeLessThan(CATALOGUE);
   await expect(cards(page).first()).toContainText(/backcheck/i);
 });
 
@@ -71,7 +74,7 @@ test('filters compose the way a coach expects', async ({ page }) => {
   // One value narrows.
   await page.getByRole('button', { name: 'U9' }).click();
   const afterAge = await cards(page).count();
-  expect(afterAge).toBeLessThan(24);
+  expect(afterAge).toBeLessThan(CATALOGUE);
 
   // A second value in the SAME filter widens.
   await page.getByRole('button', { name: 'U13' }).click();
@@ -79,7 +82,7 @@ test('filters compose the way a coach expects', async ({ page }) => {
 
   // A value in a DIFFERENT filter narrows again.
   await page.getByRole('button', { name: 'No goalie' }).click();
-  expect(await cards(page).count()).toBeLessThan(24);
+  expect(await cards(page).count()).toBeLessThan(CATALOGUE);
 
   await expect(library).toContainText(/Clear 3/);
 });
@@ -87,10 +90,10 @@ test('filters compose the way a coach expects', async ({ page }) => {
 test('clearing the filters brings the catalogue back', async ({ page }) => {
   const library = await openLibrary(page);
   await page.getByRole('button', { name: 'U9' }).click();
-  expect(await cards(page).count()).toBeLessThan(24);
+  expect(await cards(page).count()).toBeLessThan(CATALOGUE);
 
   await page.getByRole('button', { name: /^Clear/ }).click();
-  await expect(library).toContainText('24 of 24 drills');
+  await expect(library).toContainText(`${CATALOGUE} of ${CATALOGUE} drills`);
 });
 
 test('details show the coaching content that makes a drill usable', async ({ page }) => {
@@ -162,7 +165,7 @@ test('every card carries a diagram of the drill', async ({ page }) => {
   // A coach scanning twenty-four drills decides from the shape of the thing
   // far faster than from a sentence.
   const images = page.getByRole('article').locator('img');
-  expect(await images.count()).toBe(24);
+  expect(await images.count()).toBe(CATALOGUE);
 
   // Really rendered, not a broken source.
   const rendered = await images.first().evaluate(
