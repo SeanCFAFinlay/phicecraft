@@ -20,5 +20,6 @@ export const loadBoard3D = () => {
   void import('@/render3d/modelCache')
     .then(({ loadModel }) => Promise.all([loadModel('skater'), loadModel('goalie')]))
     .catch(() => undefined);
+  void import('@/render3d/arena/bakedEnvironment').then(({ loadEnvironment }) => loadEnvironment()).catch(() => undefined);
   return import('@/render3d/Board3D');
 };

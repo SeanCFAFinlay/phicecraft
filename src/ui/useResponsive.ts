@@ -48,8 +48,12 @@ function matches(query: string): boolean {
 }
 
 let cached: ResponsiveState | null = null;
+/** How many components are listening. While any are, a change clears `cached`. */
+let watchers = 0;
 
 function computeSnapshot(): ResponsiveState {
+  if (cached && watchers > 0) return cached;
+
   const width = typeof window === 'undefined' ? 1024 : window.innerWidth;
   const height = typeof window === 'undefined' ? 768 : window.innerHeight;
 
@@ -106,8 +110,12 @@ function subscribe(listener: () => void): () => void {
   }
   window.addEventListener('resize', onChange);
   window.addEventListener('orientationchange', onChange);
+  // Nobody was watching until now, so an old answer may be out of date.
+  if (watchers === 0) cached = null;
+  watchers += 1;
 
   return () => {
+    watchers -= 1;
     for (const list of lists) {
       if (typeof list.removeEventListener === 'function') list.removeEventListener('change', onChange);
       else list.removeListener(onChange);

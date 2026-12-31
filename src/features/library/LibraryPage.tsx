@@ -9,7 +9,7 @@
 // coach at a laptop gets the overview.
 // ============================================================================
 
-import { startTransition, useEffect, useMemo, useState } from 'react';
+import { startTransition, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { Sheet } from '@/components/a11y/Sheet';
 import { useAppState, useCommands } from '@/hooks/useAppState';
 import { DRILL_TEMPLATES, findTemplate } from '@/data/templates/registry';
@@ -25,6 +25,8 @@ import {
 } from './libraryStore';
 import { useFavourites } from './useFavourites';
 import { DrillCard } from './DrillCard';
+import { scrollPanel } from './scrollPanel';
+import { useResponsive } from '@/ui/useResponsive';
 import { DrillDetails } from './DrillDetails';
 import {
   createBlankPracticeSession,
@@ -88,14 +90,20 @@ function Chip({
   );
 }
 
-const FIRST_CARDS = 24;
+/** Cards added at a time. The list grows as the coach nears its end. */
+const CARD_STEP = 24;
+/** Enough to fill a tablet, so the first screen is not kept waiting. */
+const FIRST_CARDS = 12;
 
 export function LibraryPage() {
   const { state, dispatch } = useAppState();
   const commands = useCommands();
   const { favourites, toggle } = useFavourites();
 
+  const { isPhone } = useResponsive();
   const [filters, setFilters] = useState<LibraryFilters>(EMPTY_FILTERS);
+  // The search box keeps up with typing; the list catches up behind it.
+  const listFilters = useDeferredValue(filters);
   const [sort, setSort] = useState<LibrarySort>('featured');
   const [openId, setOpenId] = useState<string | null>(null);
   const [showFilters, setShowFilters] = useState(false);
@@ -108,14 +116,37 @@ export function LibraryPage() {
 
   const facets = useMemo(() => availableFacets(DRILL_TEMPLATES), []);
   const entries = useMemo(
-    () => queryLibrary({ templates: DRILL_TEMPLATES, favourites, filters, sort }),
-    [favourites, filters, sort]
+    () => queryLibrary({ templates: DRILL_TEMPLATES, favourites, filters: listFilters, sort }),
+    [favourites, listFilters, sort]
   );
 
-  // The first screenful appears at once; the rest follow without blocking taps.
-  const [showAll, setShowAll] = useState(false);
-  useEffect(() => startTransition(() => setShowAll(true)), []);
-  const visibleEntries = showAll ? entries : entries.slice(0, FIRST_CARDS);
+  // Changing what is listed starts again from the top of the list.
+  const list = `${JSON.stringify(listFilters)}|${sort}`;
+  const [grown, setGrown] = useState({ list, count: FIRST_CARDS });
+  const count = grown.list === list ? grown.count : FIRST_CARDS;
+  const visibleEntries = entries.slice(0, count);
+
+  const listEnd = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const end = listEnd.current;
+    if (!end) return;
+    const grow = () => startTransition(() => setGrown({ list, count: count + CARD_STEP }));
+    if (typeof IntersectionObserver === 'undefined') {
+      grow();
+      return;
+    }
+    const observer = new IntersectionObserver(
+      seen => {
+        if (seen.some(item => item.isIntersecting)) grow();
+      },
+      { root: scrollPanel(end), rootMargin: '1200px 0px' }
+    );
+    observer.observe(end);
+    return () => observer.disconnect();
+  }, [list, count, entries.length, open, openId]);
+
+  const openCard = useCallback((id: string) => setOpenId(id), []);
+  const takeCard = useCallback((id: string) => void commands.useTemplate(id), [commands]);
 
   const activeCount = activeFilterCount(filters);
   // What the "Filters" button is hiding: everything except the search box,
@@ -295,14 +326,16 @@ export function LibraryPage() {
                 <li key={entry.id}>
                   <DrillCard
                     entry={entry}
-                    onOpen={() => setOpenId(entry.id)}
-                    onToggleFavourite={() => toggle(entry.id)}
-                    onUse={() => void commands.useTemplate(entry.id)}
+                    isPhone={isPhone}
+                    onOpen={openCard}
+                    onToggleFavourite={toggle}
+                    onUse={takeCard}
                   />
                 </li>
               ))}
             </ul>
           )}
+          {count < entries.length && <div ref={listEnd} aria-hidden="true" className="h-px" />}
         </div>
       </Sheet>
 

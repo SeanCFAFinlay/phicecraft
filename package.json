@@ -18,6 +18,7 @@
     "test:e2e:update": "playwright test --update-snapshots",
     "check:budgets": "node scripts/check-budgets.mjs",
     "assets:optimize": "node scripts/optimize-assets.mjs",
+    "bake:environment": "node scripts/bake-environment.mjs",
     "models:compress": "node scripts/compress-models.mjs",
     "lint": "eslint . --ext ts,tsx,mjs --report-unused-disable-directives --max-warnings 0"
   },

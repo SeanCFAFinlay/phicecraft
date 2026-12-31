@@ -32,6 +32,7 @@ import { createIceReflection, excludeFromReflection, type IceReflection } from '
 
 /** The colour around and beyond the building. */
 export const ARENA_BACKGROUND = 0x05080c;
+const ENVIRONMENT_INTENSITY = 0.55;
 
 export interface Arena {
   root: THREE.Group;
@@ -43,8 +44,8 @@ export interface Arena {
   setSize(width: number, height: number): void;
   /** Lights the red goal light behind the left or right net (or neither). */
   setGoalLight(side: 'left' | 'right' | null): void;
-  /** Bakes the arena into `scene.environment`. Returns its cleanup. */
-  captureEnvironment(renderer: THREE.WebGLRenderer, scene: THREE.Scene): () => void;
+  /** Lights `scene` with the arena's own reflection: `saved` if there is one, or worked out here. Returns its cleanup. */
+  captureEnvironment(renderer: THREE.WebGLRenderer, scene: THREE.Scene, saved?: THREE.Texture | null): () => void;
   /** Called when the centre-ice logo changes; the caller re-renders. */
   onLogoChange(listener: () => void): () => void;
   dispose(): void;
@@ -98,16 +99,36 @@ function buildFloor(): THREE.Mesh {
   return mesh;
 }
 
-export function createArena(quality: RenderQuality): Arena {
+/** The pieces that take real time to build: painted canvases and thousands of seats. */
+const PARTS = {
+  ice: createIceSurface,
+  rinkside: createRinkside,
+  bowl: createBowl,
+  roof: createRoof,
+  nets: createGoalNets,
+};
+type ArenaParts = { [K in keyof typeof PARTS]: ReturnType<(typeof PARTS)[K]> };
+
+/** The arena, built a piece at a time so taps and scrolling get a turn in between. */
+export async function createArenaInSteps(quality: RenderQuality): Promise<Arena> {
+  const parts: Partial<Record<keyof ArenaParts, unknown>> = {};
+  for (const key of Object.keys(PARTS) as (keyof ArenaParts)[]) {
+    parts[key] = PARTS[key](quality);
+    await new Promise(resolve => setTimeout(resolve));
+  }
+  return createArena(quality, parts as ArenaParts);
+}
+
+export function createArena(quality: RenderQuality, parts?: ArenaParts): Arena {
   const root = new THREE.Group();
   root.name = 'arena';
 
   const floor = buildFloor();
-  const ice = createIceSurface(quality);
-  const rinkside = createRinkside(quality);
-  const bowl = createBowl(quality);
-  const roof = createRoof(quality);
-  const nets = createGoalNets(quality);
+  const ice = parts?.ice ?? createIceSurface(quality);
+  const rinkside = parts?.rinkside ?? createRinkside(quality);
+  const bowl = parts?.bowl ?? createBowl(quality);
+  const roof = parts?.roof ?? createRoof(quality);
+  const nets = parts?.nets ?? createGoalNets(quality);
   const lights = buildLights(quality);
 
   root.add(floor, ice.mesh, rinkside.boards, rinkside.glass, rinkside.benches, nets.root, bowl.root, roof.roof, roof.scoreboard, lights);
@@ -225,8 +246,17 @@ export function createArena(quality: RenderQuality): Arena {
       lenses.left.material = side === 'left' ? lensOn : lensOff;
       lenses.right.material = side === 'right' ? lensOn : lensOff;
     },
-    captureEnvironment(renderer, scene) {
+    captureEnvironment(renderer, scene, baked) {
       if (quality === 'low') return () => {};
+      if (baked) {
+        scene.environment = baked;
+        scene.environmentIntensity = ENVIRONMENT_INTENSITY;
+        enableReflection();
+        // Kept for the next time 3D opens, so not disposed.
+        return () => {
+          if (scene.environment === baked) scene.environment = null;
+        };
+      }
       let target: THREE.WebGLRenderTarget | null = null;
       // Capture from just above centre ice with the whole building in place.
       const saved = [roof.roof.visible, roof.scoreboard.visible, ...bowl.sections.map(s => s.group.visible)];
@@ -244,10 +274,10 @@ export function createArena(quality: RenderQuality): Arena {
       scene.environment = null;
       try {
         const generator = new THREE.PMREMGenerator(renderer);
-        target = generator.fromScene(scene, 0.04, 0.1, 400, { size: quality === 'high' ? 256 : 128, position: new THREE.Vector3(0, 6, 0) });
+        target = generator.fromScene(scene, 0.04, 0.1, 400, { size: 128, position: new THREE.Vector3(0, 6, 0) });
         generator.dispose();
         scene.environment = target.texture;
-        scene.environmentIntensity = 0.55;
+        scene.environmentIntensity = ENVIRONMENT_INTENSITY;
       } catch {
         // No prefilter on this context: the arena still draws lit by its own lights.
         target?.dispose();

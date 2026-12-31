@@ -52,13 +52,13 @@ describe('loadModel', () => {
     const second = loadModel('skater');
     expect(first).toBe(second);
 
-    resolveLoad({ scene: {}, animations: [] });
+    resolveLoad({ scene: { traverse: () => {} }, animations: [] });
     await first;
     expect(loadAsyncMock).toHaveBeenCalledTimes(1);
   });
 
   it('reuses the resolved promise for a later call too, still without a second parse', async () => {
-    loadAsyncMock.mockResolvedValueOnce({ scene: {}, animations: [] });
+    loadAsyncMock.mockResolvedValueOnce({ scene: { traverse: () => {} }, animations: [] });
 
     await loadModel('goalie');
     await loadModel('goalie');
@@ -71,7 +71,7 @@ describe('loadModel', () => {
 
     await expect(loadModel('skater')).rejects.toThrow('network down');
 
-    loadAsyncMock.mockResolvedValueOnce({ scene: {}, animations: [] });
+    loadAsyncMock.mockResolvedValueOnce({ scene: { traverse: () => {} }, animations: [] });
     const retried = await loadModel('skater');
 
     expect(retried.scene).toBeDefined();
@@ -82,7 +82,7 @@ describe('loadModel', () => {
     loadAsyncMock.mockRejectedValueOnce(new Error('skater failed'));
     await expect(loadModel('skater')).rejects.toThrow('skater failed');
 
-    loadAsyncMock.mockResolvedValueOnce({ scene: {}, animations: [] });
+    loadAsyncMock.mockResolvedValueOnce({ scene: { traverse: () => {} }, animations: [] });
     await loadModel('goalie');
 
     expect(loadAsyncMock).toHaveBeenCalledTimes(2);

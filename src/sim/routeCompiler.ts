@@ -238,7 +238,9 @@ export function compileRoute(
       ...(warp ? { turnWarp: warp } : {}),
       durationSeconds: endSeconds,
       motion: motionFor(nominalTotal, path.mode ?? 'skate', path.finish, config),
-      warnings: validateRoute(path.points),
+      // Judged leg by leg: the skater stops at a seam, so a new heading there
+      // is a fresh start and not a turn at speed.
+      warnings: [...new Set((path.legs ?? []).flatMap(leg => validateRoute(leg.points)))],
       legs,
     };
   }

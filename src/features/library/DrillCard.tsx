@@ -7,9 +7,9 @@
 // ambiguous tap on the card.
 // ============================================================================
 
+import { memo } from 'react';
 import { DrillDiagram } from './DrillDiagram';
 import type { LibraryEntry } from './libraryStore';
-import { useResponsive } from '@/ui/useResponsive';
 
 const AREA_LABELS: Record<string, string> = {
   full: 'Full ice',
@@ -39,28 +39,29 @@ function Star({ filled }: { filled: boolean }) {
 
 export interface DrillCardProps {
   entry: LibraryEntry;
-  onOpen: () => void;
-  onToggleFavourite: () => void;
-  onUse: () => void;
+  /** Worked out once by the list rather than by every card in it. */
+  isPhone: boolean;
+  onOpen: (id: string) => void;
+  onToggleFavourite: (id: string) => void;
+  onUse: (id: string) => void;
 }
 
 /** One tag style for every card, phone or desktop. */
 const TAG = 'rounded-full border border-slate-400/15 bg-slate-800/70 px-2.5 py-0.5 text-[11px] font-semibold text-slate-300';
 const TAG_ACCENT = 'rounded-full border border-sky-400/25 bg-sky-400/15 px-2.5 py-0.5 text-[11px] font-semibold text-sky-300';
 
-export function DrillCard({ entry, onOpen, onToggleFavourite, onUse }: DrillCardProps) {
+/** Redrawn only when its own drill changes, not whenever the list does. */
+export const DrillCard = memo(function DrillCard({ entry, isPhone, onOpen, onToggleFavourite, onUse }: DrillCardProps) {
   const needs = [
     `${entry.skaterCount} skater${entry.skaterCount === 1 ? '' : 's'}`,
     entry.goalieCount > 0 ? `${entry.goalieCount} goalie` : 'no goalie',
     entry.equipmentCount > 0 ? `${entry.equipmentCount} pieces` : 'pucks only',
   ].join(' · ');
 
-  const { isPhone } = useResponsive();
-
   const starButton = (
     <button
       type="button"
-      onClick={onToggleFavourite}
+      onClick={() => onToggleFavourite(entry.id)}
       aria-pressed={entry.isFavourite}
       aria-label={entry.isFavourite ? `Unstar ${entry.title}` : `Star ${entry.title}`}
       className={`touch-target -mr-1 -mt-1 flex shrink-0 items-center justify-center rounded-xl ${
@@ -75,14 +76,14 @@ export function DrillCard({ entry, onOpen, onToggleFavourite, onUse }: DrillCard
     <div className={`flex gap-1.5 ${isPhone ? 'mt-2' : 'mt-3 pt-1'}`}>
       <button
         type="button"
-        onClick={onOpen}
+        onClick={() => onOpen(entry.id)}
         className="ui-btn touch-target flex-1"
       >
         Details
       </button>
       <button
         type="button"
-        onClick={onUse}
+        onClick={() => onUse(entry.id)}
         className="ui-btn ui-btn-primary touch-target flex-1"
       >
         Use drill
@@ -172,4 +173,4 @@ export function DrillCard({ entry, onOpen, onToggleFavourite, onUse }: DrillCard
       {actions}
     </article>
   );
-}
+});

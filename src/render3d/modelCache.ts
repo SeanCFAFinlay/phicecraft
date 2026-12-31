@@ -9,6 +9,7 @@
 // React Fast Refresh happy.
 // ============================================================================
 
+import { SkinnedMesh, type Object3D } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { MODEL_URLS, type ModelKey } from './modelAssets';
@@ -37,7 +38,10 @@ export function loadModel(key: ModelKey): Promise<ParsedActorModel> {
   // about a third of the bytes of a plain export, decoded off a WASM fast path.
   loader.setMeshoptDecoder(MeshoptDecoder);
   const promise = loader.loadAsync(MODEL_URLS[key]).then(
-    gltf => ({ scene: gltf.scene, animations: gltf.animations }),
+    gltf => {
+      measureOnce(gltf.scene);
+      return { scene: gltf.scene, animations: gltf.animations };
+    },
     error => {
       delete modelCache[key];
       throw error;
@@ -45,6 +49,21 @@ export function loadModel(key: ModelKey): Promise<ParsedActorModel> {
   );
   modelCache[key] = promise;
   return promise;
+}
+
+/**
+ * How far each body part can reach, worked out here so every player cloned
+ * from the model inherits it. Otherwise three poses every point of every
+ * player to find out, on the first frame that shows them.
+ */
+function measureOnce(scene: Object3D): void {
+  scene.traverse(node => {
+    if (!(node instanceof SkinnedMesh)) return;
+    scene.updateMatrixWorld(true);
+    node.computeBoundingSphere();
+    // Room for a full stride or a stretched save, not just the rest pose.
+    if (node.boundingSphere) node.boundingSphere.radius *= 2;
+  });
 }
 
 /** Test-only reset seam: clears the module-scope parsed-GLTF cache. */

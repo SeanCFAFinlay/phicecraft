@@ -22,6 +22,23 @@ const cards = (page: Page) => page.getByRole('article');
 /** Every drill the catalogue ships. Kept in step with DRILL_TEMPLATES. */
 const CATALOGUE = 202;
 
+/** How many drills match, whether or not their cards are on the page yet. */
+async function matching(page: Page) {
+  const text = await page.getByRole('dialog', { name: 'Playbook' }).getByText(/^\d+ of \d+ drills$/).innerText();
+  return Number.parseInt(text, 10);
+}
+
+/** The list grows as a coach nears its end; go all the way down. */
+async function scrollThrough(page: Page) {
+  await expect
+    .poll(async () => {
+      await cards(page).last().scrollIntoViewIfNeeded();
+      return cards(page).count();
+    }, { timeout: 20_000 })
+    .toBe(CATALOGUE);
+}
+
+
 /** Age, area and requirement chips sit behind the Filters button. */
 async function showFilters(page: Page) {
   await page.getByRole('button', { name: /^Filters/ }).click();
@@ -42,7 +59,7 @@ test('opens a real catalogue, not a handful of examples', async ({ page }) => {
   const library = await openLibrary(page);
 
   await expect(library).toContainText(`${CATALOGUE} of ${CATALOGUE} drills`);
-  await expect(cards(page)).toHaveCount(CATALOGUE);
+  await scrollThrough(page);
 });
 
 test('a drill card says what a coach decides from', async ({ page }) => {
@@ -79,16 +96,16 @@ test('filters compose the way a coach expects', async ({ page }) => {
 
   // One value narrows.
   await page.getByRole('button', { name: 'U9' }).click();
-  const afterAge = await cards(page).count();
+  const afterAge = await matching(page);
   expect(afterAge).toBeLessThan(CATALOGUE);
 
   // A second value in the SAME filter widens.
   await page.getByRole('button', { name: 'U13' }).click();
-  expect(await cards(page).count()).toBeGreaterThan(afterAge);
+  expect(await matching(page)).toBeGreaterThan(afterAge);
 
   // A value in a DIFFERENT filter narrows again.
   await page.getByRole('button', { name: 'No goalie' }).click();
-  expect(await cards(page).count()).toBeLessThan(CATALOGUE);
+  expect(await matching(page)).toBeLessThan(CATALOGUE);
 
   await expect(library).toContainText(/Clear 3/);
 });
@@ -97,7 +114,7 @@ test('clearing the filters brings the catalogue back', async ({ page }) => {
   const library = await openLibrary(page);
   await showFilters(page);
   await page.getByRole('button', { name: 'U9' }).click();
-  expect(await cards(page).count()).toBeLessThan(CATALOGUE);
+  expect(await matching(page)).toBeLessThan(CATALOGUE);
 
   await library.getByRole('button', { name: /^Clear/ }).click();
   await expect(library).toContainText(`${CATALOGUE} of ${CATALOGUE} drills`);
@@ -125,7 +142,7 @@ test('a drill can be starred, and the star survives a reload', async ({ page }) 
 
   await star.click();
   await page.getByRole('button', { name: 'Starred' }).click();
-  expect(await cards(page).count()).toBe(1);
+  expect(await matching(page)).toBe(1);
 
   await page.reload();
   await openLibrary(page);
@@ -174,7 +191,6 @@ test('every card carries a diagram of the drill', async ({ page }) => {
 
   // A coach decides from the shape of the thing far faster than from a
   // sentence. Pictures are drawn as they come into view, not all up front.
-  await expect(cards(page)).toHaveCount(CATALOGUE);
   const drawn = () =>
     cards(page)
       .locator('img')
@@ -183,8 +199,8 @@ test('every card carries a diagram of the drill', async ({ page }) => {
   expect(await drawn()).toBeLessThan(CATALOGUE);
 
   // Every one is there by the time a coach has scrolled past it.
+  await scrollThrough(page);
   for (let index = 0; index < CATALOGUE; index += 9) await cards(page).nth(index).scrollIntoViewIfNeeded();
-  await cards(page).last().scrollIntoViewIfNeeded();
   await expect.poll(drawn).toBe(CATALOGUE);
 });
 

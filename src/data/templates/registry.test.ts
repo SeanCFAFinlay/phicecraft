@@ -17,6 +17,7 @@ import { sampleFrame } from '@/sim/sampleFrame';
 import { RINK } from '@/core/constants';
 import { validateDrillMechanics } from '@/engine/drillValidation';
 import { distance } from '@/utils/geometry';
+import { paceFactor } from '@/sim/pace';
 import { validateDrillIntelligence } from '@/domain/validation/coachIntelligence';
 
 describe('every template', () => {
@@ -150,6 +151,11 @@ describe('every template', () => {
         if (policy === 'finish-with-shot') expect(hasShot).toBe(true);
       });
 
+      it('never asks a skater to turn back at full speed', () => {
+        const compiled = compileDrill(projectToV2(item.document).drill);
+        for (const [id, r] of compiled.routes) expect(r.warnings.filter(text => /too sharp/.test(text)), id).toEqual([]);
+      });
+
       it('has active skater movement and no long dead-air tail', () => {
         const { drill } = projectToV2(item.document);
         const compiled = compileDrill(drill);
@@ -169,7 +175,8 @@ describe('every template', () => {
             : (r.startAtSeconds ?? 0) + r.motion.duration;
           lastActive = Math.max(lastActive, Math.min(compiled.durationSeconds, end));
         }
-        const deadTail = Math.max(0, compiled.durationSeconds - lastActive);
+        // Judged at standard pace: a younger group's drill is slowed as a whole.
+        const deadTail = Math.max(0, compiled.durationSeconds - lastActive) * paceFactor(drill.settings?.pace);
         expect(deadTail, `dead tail ${deadTail.toFixed(1)}s`).toBeLessThanOrEqual(2.2);
       });
     });

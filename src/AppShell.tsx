@@ -19,6 +19,7 @@ import { useAppServices, useAppState } from '@/hooks/useAppState';
 import { useEditorRuntime } from '@/hooks/useEditorRuntime';
 import { TABLETOP_MIN_TILT } from '@/core/constants';
 import { loadBoard3D } from '@/render3d/loadBoard3D';
+import { fetchScreensWhenIdle } from '@/ui/fetchScreensWhenIdle';
 import { setCentreIceLogo } from '@/render/teamLogo';
 import { CanvasSurface } from '@/components/canvas/CanvasSurface';
 import { TopStrip } from '@/components/shell/TopStrip';
@@ -170,6 +171,7 @@ export function AppShell() {
   );
 
   useKeyboardShortcuts();
+  useEffect(() => fetchScreensWhenIdle(), []);
 
   // The home team's logo is painted at centre ice by every renderer.
   const homeLogo = state.drill.settings?.coaching?.logos?.home;

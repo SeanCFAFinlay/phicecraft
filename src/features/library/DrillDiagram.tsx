@@ -9,31 +9,21 @@
 import { useEffect, useRef, useState } from 'react';
 import { findTemplate } from '@/data/templates/registry';
 import { projectToV2 } from '@/domain/v3/projectToV2';
-import { cachedThumbnail } from './thumbnailRenderer';
+import { readyCardImage, requestCardImage } from './thumbnailRenderer';
+import { scrollPanel } from './scrollPanel';
 
 /** Wider than tall, because a rink is. */
 const THUMB = { width: 400, height: 170 };
 
-function draw(id: string): string | null {
+function drillFor(id: string) {
   const template = findTemplate(id);
-  return template ? cachedThumbnail(id, projectToV2(template.document).drill, THUMB) : null;
-}
-
-/**
- * The panel the list scrolls in. The look-ahead margin only counts when it is
- * measured from the element that scrolls, not from the window.
- */
-function scrollPanel(element: HTMLElement): HTMLElement | null {
-  for (let node = element.parentElement; node; node = node.parentElement) {
-    if (/auto|scroll/.test(getComputedStyle(node).overflowY)) return node;
-  }
-  return null;
+  return template ? projectToV2(template.document).drill : null;
 }
 
 export function DrillDiagram({ id, className }: { id: string; className: string }) {
   const frame = useRef<HTMLDivElement>(null);
   const [near, setNear] = useState(() => typeof IntersectionObserver === 'undefined');
-  const [image, setImage] = useState<string | null | undefined>(undefined);
+  const [image, setImage] = useState(() => readyCardImage(id));
 
   useEffect(() => {
     if (near || !frame.current) return;
@@ -48,8 +38,11 @@ export function DrillDiagram({ id, className }: { id: string; className: string 
   }, [near]);
 
   useEffect(() => {
-    if (near) setImage(draw(id));
-  }, [near, id]);
+    if (!near || image !== undefined) return;
+    // As sharp as this screen can show, and no sharper.
+    const scale = Math.min(2, Math.max(1, window.devicePixelRatio || 1));
+    return requestCardImage(id, () => drillFor(id), { ...THUMB, scale }, setImage);
+  }, [near, id, image]);
 
   // No canvas in this browser: the card's words are enough on their own.
   if (image === null) return null;

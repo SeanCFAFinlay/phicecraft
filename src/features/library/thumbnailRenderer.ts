@@ -129,10 +129,8 @@ export interface ThumbnailOptions {
   scale?: number;
 }
 
-/**
- * Draw the drill and return a PNG data URL, or null when there is no canvas.
- */
-export function renderThumbnail(drill: Drill, options: ThumbnailOptions): string | null {
+/** Draw the drill, or return null when there is no canvas to draw on. */
+function paintThumbnail(drill: Drill, options: ThumbnailOptions): HTMLCanvasElement | null {
   const { width, height, scale = 2 } = options;
   if (typeof document === 'undefined') return null;
 
@@ -261,7 +259,71 @@ export function renderThumbnail(drill: Drill, options: ThumbnailOptions): string
   }
 
   ctx.restore();
-  return canvas.toDataURL('image/png');
+  return canvas;
+}
+
+/** The drill as a PNG data URL, or null when there is no canvas. */
+export function renderThumbnail(drill: Drill, options: ThumbnailOptions): string | null {
+  return paintThumbnail(drill, options)?.toDataURL('image/png') ?? null;
+}
+
+// ----------------------------------------------------------------------------
+// Cards
+//
+// A scrolling list asks for several pictures at once. They are drawn one per
+// frame, and turned into image files off to the side, so scrolling and taps
+// are never held up behind them.
+// ----------------------------------------------------------------------------
+
+const waiting: (() => void)[] = [];
+let pumping = false;
+
+function pump(): void {
+  const next = waiting.shift();
+  if (!next) {
+    pumping = false;
+    return;
+  }
+  next();
+  requestAnimationFrame(() => setTimeout(pump));
+}
+
+const cardImages = new Map<string, string | null>();
+
+/** The finished picture if there is one, or undefined if it is still to draw. */
+export function readyCardImage(key: string): string | null | undefined {
+  return cardImages.get(key);
+}
+
+/** Draw a card's picture when its turn comes. Returns a way to call it off. */
+export function requestCardImage(
+  key: string,
+  drill: () => Drill | null,
+  options: ThumbnailOptions,
+  done: (image: string | null) => void
+): () => void {
+  let wanted = true;
+  const finish = (image: string | null) => {
+    cardImages.set(key, image);
+    if (wanted) done(image);
+  };
+
+  waiting.push(() => {
+    if (!wanted) return;
+    const known = cardImages.get(key);
+    if (known !== undefined) return finish(known);
+    const source = drill();
+    const canvas = source ? paintThumbnail(source, options) : null;
+    if (!canvas) return finish(null);
+    canvas.toBlob(blob => finish(blob ? URL.createObjectURL(blob) : null));
+  });
+  if (!pumping) {
+    pumping = true;
+    pump();
+  }
+  return () => {
+    wanted = false;
+  };
 }
 
 // ----------------------------------------------------------------------------

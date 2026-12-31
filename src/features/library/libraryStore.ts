@@ -155,22 +155,32 @@ export function toEntry(template: DrillTemplate, favourites: ReadonlySet<string>
  * band. Requiring all the words rather than any of them is what lets "u11
  * passing" mean what it looks like it means.
  */
+const searchText = new WeakMap<LibraryEntry, string>();
+
+function textOf(entry: LibraryEntry): string {
+  let text = searchText.get(entry);
+  if (text === undefined) {
+    text = [
+      entry.title,
+      entry.summary,
+      ...entry.tags,
+      ...entry.categories,
+      ...entry.ageBands,
+      entry.skillLevel,
+      entry.rinkArea,
+    ]
+      .join(' ')
+      .toLowerCase();
+    searchText.set(entry, text);
+  }
+  return text;
+}
+
 function matchesQuery(entry: LibraryEntry, query: string): boolean {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   if (words.length === 0) return true;
 
-  const haystack = [
-    entry.title,
-    entry.summary,
-    ...entry.tags,
-    ...entry.categories,
-    ...entry.ageBands,
-    entry.skillLevel,
-    entry.rinkArea,
-  ]
-    .join(' ')
-    .toLowerCase();
-
+  const haystack = textOf(entry);
   return words.every(word => haystack.includes(word));
 }
 
@@ -204,15 +214,18 @@ export function matchesFilters(entry: LibraryEntry, filters: LibraryFilters): bo
  * the order is by how much a session has to be built around them - beginner
  * before elite, less equipment before more, shorter before longer.
  */
+const PRO_ORDER = new Map(PRO_DRILL_TEMPLATES.map((item, index) => [item.id, index]));
+const TOP_TEN_ORDER = new Map(TOP_TEN_TEMPLATES.map((item, index) => [item.id, index]));
+
 function featuredRank(entry: LibraryEntry): number {
   // Lead with the beginner-friendly 3v3 mini-net game, followed by the full
   // Pro Drills pack and the Top Ten scoring pack so coaches immediately see
   // high-tempo, game-realistic animated hockey drills on the first screen.
   if (entry.id === 'tpl-pro-3v3-mininet-compete') return 0;
-  const proIndex = PRO_DRILL_TEMPLATES.findIndex(item => item.id === entry.id);
-  if (proIndex >= 0) return 10 + proIndex;
-  const topTenIndex = TOP_TEN_TEMPLATES.findIndex(item => item.id === entry.id);
-  if (topTenIndex >= 0) return 20 + topTenIndex;
+  const proIndex = PRO_ORDER.get(entry.id);
+  if (proIndex !== undefined) return 10 + proIndex;
+  const topTenIndex = TOP_TEN_ORDER.get(entry.id);
+  if (topTenIndex !== undefined) return 20 + topTenIndex;
   const skill = { beginner: 0, developing: 1, advanced: 2, elite: 3 }[entry.skillLevel];
   return 100 + skill * 100 + Math.min(entry.equipmentCount, 9) * 10 + Math.min(entry.durationMinutes, 9);
 }
@@ -238,6 +251,17 @@ export function sortEntries(entries: LibraryEntry[], sort: LibrarySort): Library
   }
 }
 
+const entryCache = new WeakMap<DrillTemplate, LibraryEntry>();
+
+/** The same object until its star changes, so an unchanged card is not redrawn. */
+function entryFor(template: DrillTemplate, favourites: ReadonlySet<string>): LibraryEntry {
+  const known = entryCache.get(template);
+  if (known && known.isFavourite === favourites.has(template.id)) return known;
+  const entry = toEntry(template, favourites);
+  entryCache.set(template, entry);
+  return entry;
+}
+
 export interface LibraryQuery {
   templates: DrillTemplate[];
   favourites: ReadonlySet<string>;
@@ -247,7 +271,7 @@ export interface LibraryQuery {
 
 export function queryLibrary({ templates, favourites, filters, sort }: LibraryQuery): LibraryEntry[] {
   const entries = templates
-    .map(template => toEntry(template, favourites))
+    .map(template => entryFor(template, favourites))
     .filter(entry => matchesFilters(entry, filters));
 
   return sortEntries(entries, sort);

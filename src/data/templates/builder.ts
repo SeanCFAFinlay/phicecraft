@@ -43,6 +43,7 @@ import {
   type SkaterPosition,
   type SkillLevel,
 } from '@/domain/v3/types';
+import { FT } from '@/core/constants';
 import { projectToV2 } from '@/domain/v3/projectToV2';
 import { compileDrill } from '@/sim/compileDrill';
 import { sampleRawFrame } from '@/sim/sampleFrame';
@@ -241,6 +242,30 @@ function arrivalPointFor(spec: TemplateSpec, actorId: string): Point {
   return end ? { ...end } : positionOf(spec, actorId);
 }
 
+/** Turning back harder than this means stopping first. Matches routeValidation. */
+const REVERSAL = Math.PI * 0.72;
+/** Top skating speed at standard pace, in world units a second. */
+const TOP_SPEED = 22 * FT;
+
+/** One skate per stretch between reversals: down, stop, and back is two. */
+function splitAtReversals(points: Point[]): Point[][] {
+  const pieces: Point[][] = [];
+  let from = 0;
+  for (let index = 1; index < points.length - 1; index++) {
+    const before = Math.atan2(points[index].y - points[index - 1].y, points[index].x - points[index - 1].x);
+    const after = Math.atan2(points[index + 1].y - points[index].y, points[index + 1].x - points[index].x);
+    if (Math.abs(Math.atan2(Math.sin(after - before), Math.cos(after - before))) <= REVERSAL) continue;
+    pieces.push(points.slice(from, index + 1));
+    from = index;
+  }
+  pieces.push(points.slice(from));
+  return pieces;
+}
+
+function pathLength(points: Point[]): number {
+  return points.slice(1).reduce((sum, point, index) => sum + Math.hypot(point.x - points[index].x, point.y - points[index].y), 0);
+}
+
 function buildTracks(spec: TemplateSpec, duration: number): ActorTrack[] {
   const byActor = new Map<string, MovementSegment[]>();
 
@@ -253,15 +278,25 @@ function buildTracks(spec: TemplateSpec, duration: number): ActorTrack[] {
       item.startAt ?? (previous ? previous.startAtSeconds + previous.durationSeconds : 0);
     const durationSeconds = item.durationSeconds ?? Math.max(1, duration - startAt);
 
-    existing.push({
-      id: `seg-${item.actorId}-${index + 1}`,
-      phaseId: PHASE_ID,
-      startAtSeconds: startAt,
-      durationSeconds,
-      points: item.points.map(point => ({ ...point })),
-      curve: 'spline',
-      movement: item.movement ?? 'forward',
-    });
+    const pieces = splitAtReversals(item.points);
+    let pieceStart = startAt;
+    for (const [part, points] of pieces.entries()) {
+      const last = part === pieces.length - 1;
+      const remaining = startAt + durationSeconds - pieceStart;
+      // Quicker than anyone can skate it, so playback sets off again the moment
+      // the skater has actually stopped rather than waiting on a guess.
+      const pieceSeconds = last ? remaining : Math.min(remaining / 2, pathLength(points) / TOP_SPEED);
+      existing.push({
+        id: `seg-${item.actorId}-${index + 1}${part > 0 ? `-${part + 1}` : ''}`,
+        phaseId: PHASE_ID,
+        startAtSeconds: pieceStart,
+        durationSeconds: pieceSeconds,
+        points: points.map(point => ({ ...point })),
+        curve: 'spline',
+        movement: item.movement ?? 'forward',
+      });
+      pieceStart += pieceSeconds;
+    }
     byActor.set(item.actorId, existing);
   }
 
@@ -437,10 +472,58 @@ function trimDeadTail(document: DrillDocumentV3): void {
   }
 }
 
-export function template(spec: TemplateSpec): DrillTemplate {
-  const duration = spec.durationSeconds ?? (spec.rinkArea === 'full' ? 12 : 9);
+/** The parts of a document that take a simulation to work out. */
+const SIMULATED = ['phases', 'actorTracks', 'puckTracks', 'presentation'] as const;
+type SimulatedKey = (typeof SIMULATED)[number];
+
+/** Everything about a template that is simply what its author wrote. */
+function authoredParts(spec: TemplateSpec): Omit<DrillDocumentV3, SimulatedKey> {
   const skaters = spec.actors.filter(actor => actor.kind === 'skater').length;
   const goalies = spec.actors.filter(actor => actor.kind === 'goalie').length;
+  return {
+    schemaVersion: DRILL_SCHEMA_VERSION_3,
+    id: spec.id,
+    metadata: {
+      title: spec.title,
+      summary: spec.summary,
+      categories: spec.categories,
+      tags: spec.tags,
+      ageBands: spec.ageBands,
+      skillLevel: spec.skillLevel,
+      rinkArea: spec.rinkArea,
+      durationMinutes: spec.durationMinutes,
+      skaterCount: { min: skaters, max: skaters },
+      goalieCount: spec.goalieCount ?? goalies,
+      equipmentSummary: spec.equipmentSummary ?? [],
+      setupNotes: spec.setupNotes,
+      coachingPoints: spec.coachingPoints,
+      progressions: spec.progressions ?? [],
+      variations: spec.variations ?? [],
+      source: { author: 'PHormation', license: 'First-party' },
+    },
+    rink: {
+      area: spec.rinkArea,
+      orientation: 'horizontal',
+      nets: ['left', 'right'],
+    },
+    actors: spec.actors,
+    groups: [],
+    equipment: spec.equipment ?? [],
+    annotations: spec.annotations ?? [],
+    createdAt: 0,
+    updatedAt: 0,
+  };
+}
+
+/** A drill only for the youngest groups plays at the speed of its oldest one. */
+function youngPace(bands: AgeBand[]): AgeBand | null {
+  const YOUNG: AgeBand[] = ['u11', 'u9', 'u7'];
+  if (bands.some(band => !YOUNG.includes(band))) return null;
+  return YOUNG.find(band => bands.includes(band)) ?? null;
+}
+
+function buildDocument(spec: TemplateSpec): DrillDocumentV3 {
+  const duration = spec.durationSeconds ?? (spec.rinkArea === 'full' ? 12 : 9);
 
   const phase: DrillPhase = {
     id: PHASE_ID,
@@ -470,38 +553,10 @@ export function template(spec: TemplateSpec): DrillTemplate {
   }
 
   const document: DrillDocumentV3 = {
-    schemaVersion: DRILL_SCHEMA_VERSION_3,
-    id: spec.id,
-    metadata: {
-      title: spec.title,
-      summary: spec.summary,
-      categories: spec.categories,
-      tags: spec.tags,
-      ageBands: spec.ageBands,
-      skillLevel: spec.skillLevel,
-      rinkArea: spec.rinkArea,
-      durationMinutes: spec.durationMinutes,
-      skaterCount: { min: skaters, max: skaters },
-      goalieCount: spec.goalieCount ?? goalies,
-      equipmentSummary: spec.equipmentSummary ?? [],
-      setupNotes: spec.setupNotes,
-      coachingPoints: spec.coachingPoints,
-      progressions: spec.progressions ?? [],
-      variations: spec.variations ?? [],
-      source: { author: 'PHormation', license: 'First-party' },
-    },
-    rink: {
-      area: spec.rinkArea,
-      orientation: 'horizontal',
-      nets: ['left', 'right'],
-    },
-    actors: spec.actors,
-    groups: [],
-    equipment: spec.equipment ?? [],
+    ...authoredParts(spec),
     phases: [phase],
     actorTracks: buildTracks(spec, duration),
     puckTracks,
-    annotations: spec.annotations ?? [],
     presentation: {
       durationSeconds: duration,
       jerseys: { home: '#e63946', away: '#2f80ed' },
@@ -509,12 +564,50 @@ export function template(spec: TemplateSpec): DrillTemplate {
       defaultView: '2d',
       showPlayerNumbers: true,
     },
-    createdAt: 0,
-    updatedAt: 0,
   };
 
   aimPassesInStride(document, pinned);
   trimDeadTail(document);
+
+  // Set last: the timings above are authored at standard pace, and playback
+  // slows the whole drill evenly from there.
+  const pace = youngPace(spec.ageBands);
+  if (pace) document.presentation.pace = pace;
+
+  return document;
+}
+
+/**
+ * A template whose title, players and equipment are ready at once, and whose
+ * movement is worked out the first time something asks for it.
+ *
+ * Aiming passes means simulating the drill. Doing that for the whole catalogue
+ * as it loaded held the playbook shut for seconds on a tablet, to show cards
+ * that need none of it.
+ */
+export function template(spec: TemplateSpec): DrillTemplate {
+  const document = authoredParts(spec) as DrillDocumentV3;
+
+  const settle = () => {
+    const built = buildDocument(spec);
+    for (const key of SIMULATED) {
+      Object.defineProperty(document, key, { value: built[key], writable: true, enumerable: true, configurable: true });
+    }
+  };
+  for (const key of SIMULATED) {
+    Object.defineProperty(document, key, {
+      enumerable: true,
+      configurable: true,
+      get: () => {
+        settle();
+        return document[key];
+      },
+      set: value => {
+        settle();
+        Object.assign(document, { [key]: value });
+      },
+    });
+  }
 
   return { id: spec.id, document };
 }

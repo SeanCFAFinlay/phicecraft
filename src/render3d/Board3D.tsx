@@ -27,6 +27,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
 import { useAppState, useCommands } from '@/hooks/useAppState';
+import { prepareShaders } from './prepareShaders';
 import { useEditorRuntime } from '@/hooks/useEditorRuntime';
 import type { RenderQuality } from '@/render/quality';
 import type { CoachMarker, Drill, ID, Point, Player } from '@/core/types';
@@ -35,7 +36,8 @@ import { RINK } from '@/core/constants';
 import { orbitFromCamera, ORBIT_FOV_DEGREES } from './orbit';
 import { RINK_SCALE, rinkToWorld, worldToRink } from './worldMap';
 import { worldToScreen } from '@/utils/geometry';
-import { createArena, ARENA_BACKGROUND } from './arena/arena';
+import { createArenaInSteps, type Arena, ARENA_BACKGROUND } from './arena/arena';
+import { loadEnvironment } from './arena/bakedEnvironment';
 import { createPostFx, type PostFx } from './arena/postfx';
 import { excludeFromReflection, NO_REFLECT_LAYER } from './arena/iceReflection';
 import { isSoftwareRenderer } from './gpuTier';
@@ -164,6 +166,11 @@ export default function Board3D({ quality: requestedQuality = 'high' }: Board3DP
   // down and rebuilds the whole scene, and without this the actor effect
   // would keep adding to the torn-down scene object instead of the new one.
   const [sceneEpoch, setSceneEpoch] = useState(0);
+  /** True until the first frame is drawn; the arena is being prepared. */
+  const [preparing, setPreparing] = useState(true);
+  /** Settles when the arena can be drawn. Replaced along with the scene. */
+  const arenaReadyRef = useRef<Promise<void>>(Promise.resolve());
+  const prepareActorsRef = useRef<(actors: THREE.Object3D, cancelled: () => boolean) => Promise<void>>(async () => {});
 
   useEffect(() => {
     const container = containerRef.current;
@@ -193,6 +200,8 @@ export default function Board3D({ quality: requestedQuality = 'high' }: Board3DP
     renderer.setClearColor(ARENA_BACKGROUND, 1);
     // Draw calls and triangles are counted across every pass of a frame.
     renderer.info.autoReset = false;
+    // Asking for each program's build log stops the page until it is built.
+    renderer.debug.checkShaderErrors = import.meta.env.DEV;
     // A stable hook for e2e (board3d.spec.ts) and the "tabletop rink" visual
     // baseline to find this canvas by, independent of DOM order - unlike the
     // flat 2D pair, there is exactly one of these and it is the only canvas
@@ -209,13 +218,12 @@ export default function Board3D({ quality: requestedQuality = 'high' }: Board3DP
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(ARENA_BACKGROUND);
     scene.fog = new THREE.Fog(ARENA_BACKGROUND, 150, 340);
-    const arena = createArena(quality);
-    scene.add(arena.root);
-    // A new team logo re-bakes the sheet; the arena re-uploads it.
-    const unsubscribeLogo = arena.onLogoChange(() => renderRef.current());
-    goalLightRef.current = side => arena.setGoalLight(side);
-    // The building reflects in the ice, glass and helmets: bake it once (and again on context restore).
-    let removeEnvironment = arena.captureEnvironment(renderer, scene);
+    // Arrives a piece at a time; see `prepare`. Nothing is drawn until it has.
+    let arena: Arena | null = null;
+    let unsubscribeLogo = () => {};
+    // The building reflects in the ice, glass and helmets: baked once in
+    // `prepare` below (and again on context restore).
+    let removeEnvironment = () => {};
     sceneRef.current = scene;
     setSceneEpoch(epoch => epoch + 1);
 
@@ -299,9 +307,13 @@ export default function Board3D({ quality: requestedQuality = 'high' }: Board3DP
     };
 
     let playbackRenderTick = 0;
+    let disposed = false;
+    /** Nothing is drawn before the shaders are ready; drawing would wait for them. */
+    let prepared = false;
 
     /** `cameraOnly`: nothing on the ice moved, so the shadow map can be reused. */
     const render = (cameraOnly = false) => {
+      if (!prepared || !arena) return;
       const playing = playback.isPlaying;
       // During continuous 60fps playback, interleave the soft shadow-map pass
       // and the planar ice-reflection pass on alternating frames (30Hz each)
@@ -341,7 +353,7 @@ export default function Board3D({ quality: requestedQuality = 'high' }: Board3DP
       renderer.setSize(width, height, false);
       postFx?.setSize(width, height);
       const buffer = renderer.getDrawingBufferSize(new THREE.Vector2());
-      arena.setSize(buffer.x, buffer.y);
+      arena?.setSize(buffer.x, buffer.y);
       perspectiveCamera.aspect = width / height;
       perspectiveCamera.updateProjectionMatrix();
       render();
@@ -355,7 +367,53 @@ export default function Board3D({ quality: requestedQuality = 'high' }: Board3DP
     // rAF-driven spin/tilt animation, all synchronously - the same contract
     // CanvasSurface's own camera subscription follows.
     const unsubscribe = cameraStore.subscribe(() => render(true));
-    render();
+
+    // High tier draws into a texture first; the others straight to the screen.
+    const offscreen = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
+    const drawTarget = postFx ? offscreen : null;
+    const isDisposed = () => disposed;
+    prepareActorsRef.current = (actors, cancelled) =>
+      prepareShaders(renderer, [actors], perspectiveCamera, scene, drawTarget, () => disposed || cancelled());
+    const prepare = async () => {
+      const [built, saved] = await Promise.all([createArenaInSteps(quality), loadEnvironment()]);
+      if (disposed) return built.dispose();
+      arena = built;
+      scene.add(arena.root);
+      // A new team logo re-bakes the sheet; the arena re-uploads it.
+      unsubscribeLogo = arena.onLogoChange(() => renderRef.current());
+      goalLightRef.current = side => built.setGoalLight(side);
+      const buffer = renderer.getDrawingBufferSize(new THREE.Vector2());
+      arena.setSize(buffer.x, buffer.y);
+
+      // Lights are counted from the scene, so they are not prepared themselves.
+      // Players are not here either: they prepare on their own once loaded.
+      const pieces = () => [
+        ...built.root.children.filter(child => child.name !== 'lights'),
+        ...scene.children.filter(child => child !== built.root && child.name !== 'actors'),
+      ];
+      if (!saved && quality !== 'low') {
+        // Working the reflection out means drawing the arena without it first,
+        // which takes a program of its own for every surface.
+        await prepareShaders(renderer, pieces(), perspectiveCamera, scene, offscreen, isDisposed);
+        if (disposed) return;
+      }
+      removeEnvironment = arena.captureEnvironment(renderer, scene, saved);
+      await prepareShaders(renderer, pieces(), perspectiveCamera, scene, drawTarget, isDisposed);
+      if (disposed) return;
+      // The first drawing sends every painted surface to the graphics chip.
+      // The mirrored view is a drawing of its own, so it takes a turn first.
+      applyOrbit();
+      perspectiveCamera.updateMatrixWorld();
+      arena.update(perspectiveCamera);
+      arena.renderReflection(renderer, scene, perspectiveCamera);
+      await new Promise(resolve => setTimeout(resolve));
+      if (disposed) return;
+      prepared = true;
+      render();
+      setPreparing(false);
+    };
+    setPreparing(true);
+    arenaReadyRef.current = prepare();
 
     // Cancel webglcontextlost so the browser is allowed to restore the context,
     // and re-bake the PMREM environment map once the GPU context returns.
@@ -363,9 +421,14 @@ export default function Board3D({ quality: requestedQuality = 'high' }: Board3DP
       event.preventDefault();
     };
     const onContextRestored = () => {
+      if (!prepared || !arena) return;
+      const restored = arena;
       removeEnvironment();
-      removeEnvironment = arena.captureEnvironment(renderer, scene);
-      render();
+      void loadEnvironment().then(saved => {
+        if (disposed) return;
+        removeEnvironment = restored.captureEnvironment(renderer, scene, saved);
+        render();
+      });
     };
     renderer.domElement.addEventListener('webglcontextlost', onContextLost);
     renderer.domElement.addEventListener('webglcontextrestored', onContextRestored);
@@ -381,8 +444,10 @@ export default function Board3D({ quality: requestedQuality = 'high' }: Board3DP
     }
 
     return () => {
+      disposed = true;
       unsubscribe();
       resizeObserver.disconnect();
+      offscreen.dispose();
       renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
       renderer.domElement.removeEventListener('webglcontextrestored', onContextRestored);
       if (typeof window !== 'undefined') {
@@ -398,7 +463,7 @@ export default function Board3D({ quality: requestedQuality = 'high' }: Board3DP
       goalLightRef.current = () => {};
       removeEnvironment();
       postFx?.dispose();
-      arena.dispose();
+      arena?.dispose();
       unsubscribeLogo();
       scene.clear();
       sceneRef.current = null;
@@ -422,6 +487,8 @@ export default function Board3D({ quality: requestedQuality = 'high' }: Board3DP
     let cancelled = false;
     const actorGroup = new THREE.Group();
     actorGroup.name = 'actors';
+    // Shown once its shaders are ready: drawing it sooner would stop the page.
+    actorGroup.visible = false;
     scene.add(actorGroup);
 
     const skaterActors = new Map<ID, Actor>();
@@ -705,38 +772,12 @@ export default function Board3D({ quality: requestedQuality = 'high' }: Board3DP
       // `renderFrame`'s own doc comment for why this cannot just be
       // `renderRef.current()`.
       positionFrame();
-      // Compile the skinned player shaders off the main thread where the
-      // browser can (KHR_parallel_shader_compile) before the first frame that
-      // needs them: otherwise that frame compiles them synchronously and the
-      // whole page stalls for hundreds of milliseconds on tilting into 3D.
-      const renderer = rendererRef.current;
-      const camera = cameraRef.current;
-      // Only where the browser really compiles in parallel: without
-      // the extension three polls a synchronous compile on timers, which is
-      // slower than simply letting the first frame compile.
-      if (renderer && camera && renderer.extensions.has('KHR_parallel_shader_compile')) {
-        // Not `renderer.compileAsync`: its internal poll throws (uncaught,
-        // from a timer) if any material it waits on is disposed mid-compile -
-        // which happens whenever an edit rebuilds the actors. Compile just the
-        // actors, and poll their programs ourselves, giving up on cancel.
-        try {
-          const materials = renderer.compile(actorGroup, camera, scene);
-          const deadline = performance.now() + 4000;
-          while (!cancelled && performance.now() < deadline) {
-            let pending = 0;
-            for (const material of materials) {
-              const program = (renderer.properties.get(material) as { currentProgram?: { isReady?: () => boolean } })
-                .currentProgram;
-              if (program?.isReady && !program.isReady()) pending++;
-            }
-            if (pending === 0) break;
-            await new Promise(resolve => setTimeout(resolve, 16));
-          }
-        } catch {
-          /* the first render compiles them instead */
-        }
-      }
+      // The players' shaders depend on the arena's lighting, so they wait for it.
+      await arenaReadyRef.current;
       if (cancelled) return;
+      await prepareActorsRef.current(actorGroup, () => cancelled);
+      if (cancelled) return;
+      actorGroup.visible = true;
       renderFrame();
       markBoard3DActorsBuilt();
     };
@@ -1271,6 +1312,12 @@ export default function Board3D({ quality: requestedQuality = 'high' }: Board3DP
       onPointerMove={handlePointerMove}
       onPointerUp={endPointer}
       onPointerCancel={endPointer}
-    />
+    >
+      {preparing && (
+        <p className="glass-pill pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full px-4 py-2 text-[13px] font-semibold text-slate-200">
+          Setting up the rink…
+        </p>
+      )}
+    </div>
   );
 }
