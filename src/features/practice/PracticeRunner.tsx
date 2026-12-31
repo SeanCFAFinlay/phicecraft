@@ -8,6 +8,7 @@
 
 import { useState, useEffect, useMemo, useRef } from 'react';
 import type { PracticeSession, PracticeBlock } from '@/domain/practice/types';
+import { recordDrillRun } from '@/domain/practice/drillHistory';
 import { downloadText } from '@/ui/download';
 import {
   type SessionRunState,
@@ -190,6 +191,7 @@ export function PracticeRunner({
   const handleCompleteBlock = () => {
     if (!currentBlock) return;
     if (runState.completedBlockIds.includes(currentBlock.id)) return; // prevent duplicate completion
+    recordDrillRun(session, currentBlock);
     advanceToNext({
       completedBlockIds: [...runState.completedBlockIds, currentBlock.id],
     });
@@ -198,6 +200,7 @@ export function PracticeRunner({
   const handleModifyBlock = () => {
     if (!currentBlock) return;
     if (runState.modifiedBlockIds.includes(currentBlock.id)) return;
+    recordDrillRun(session, currentBlock);
     advanceToNext({
       modifiedBlockIds: [...runState.modifiedBlockIds, currentBlock.id],
     });

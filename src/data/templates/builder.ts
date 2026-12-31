@@ -16,7 +16,7 @@
 //
 //   goal lines      x = 55  and 945          blue lines   x = 375 and 625
 //   centre          (500, 212.5)             end faceoff  x = 155 and 845
-//   faceoff y       102.5 and 322.5          neutral dots x = 350 and 650
+//   faceoff y       102.5 and 322.5          neutral dots x = 400 and 600
 //   boards          y = 0 and 425
 // ============================================================================
 
@@ -58,8 +58,8 @@ export const RINK_LANDMARKS = {
   faceoffRightX: 845,
   faceoffTopY: 102.5,
   faceoffBottomY: 322.5,
-  neutralLeftX: 350,
-  neutralRightX: 650,
+  neutralLeftX: 400,
+  neutralRightX: 600,
   topBoards: 40,
   bottomBoards: 385,
 } as const;

@@ -307,8 +307,8 @@ export const threeVThreeMiniNetGame: DrillTemplate = template({
     gear('div-2', 'barrier', { x: 500, y: 165 }, { size: { width: 70, height: 16 }, rotation: Math.PI / 2 }),
     gear('div-3', 'barrier', { x: 500, y: 265 }, { size: { width: 70, height: 16 }, rotation: Math.PI / 2 }),
     gear('div-4', 'barrier', { x: 500, y: 365 }, { size: { width: 70, height: 16 }, rotation: Math.PI / 2 }),
-    gear('mnet-1', 'mini-net', { x: 565, y: 212 }, { rotation: -Math.PI / 2 }),
-    gear('mnet-2', 'mini-net', { x: 895, y: 212 }, { rotation: Math.PI / 2 }),
+    gear('mnet-1', 'mini-net', { x: 565, y: 212 }, { rotation: Math.PI / 2 }),
+    gear('mnet-2', 'mini-net', { x: 895, y: 212 }, { rotation: -Math.PI / 2 }),
   ],
   routes: [
     route('h1', [{ x: 645, y: 135 }, { x: 690, y: 112 }, { x: 765, y: 120 }], { durationSeconds: 4.5 }),

@@ -47,6 +47,19 @@ describe('every template', () => {
         expect(item.document.metadata.source?.license).toBeTruthy();
       });
 
+      it('shoots into the open side of a mini-net', () => {
+        const { equipment, puckTracks } = item.document;
+        for (const net of equipment.filter(gear => gear.kind === 'mini-net')) {
+          const mouth = { x: Math.sin(net.rotation ?? 0), y: -Math.cos(net.rotation ?? 0) };
+          for (const action of puckTracks.flatMap(track => track.actions)) {
+            if (action.type !== 'shot' || distance(action.target, net.position) > 30) continue;
+            const side =
+              (action.fromPoint.x - net.position.x) * mouth.x + (action.fromPoint.y - net.position.y) * mouth.y;
+            expect(side, net.id).toBeGreaterThan(0);
+          }
+        }
+      });
+
       it('keeps everybody on the ice', () => {
         for (const actor of item.document.actors) {
           expect(actor.position.x, `${actor.id} x`).toBeGreaterThanOrEqual(RINK.x);

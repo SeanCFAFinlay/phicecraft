@@ -20,7 +20,7 @@ async function openLibrary(page: Page) {
 const cards = (page: Page) => page.getByRole('article');
 
 /** Every drill the catalogue ships. Kept in step with DRILL_TEMPLATES. */
-const CATALOGUE = 82;
+const CATALOGUE = 202;
 
 /** Age, area and requirement chips sit behind the Filters button. */
 async function showFilters(page: Page) {
@@ -42,7 +42,7 @@ test('opens a real catalogue, not a handful of examples', async ({ page }) => {
   const library = await openLibrary(page);
 
   await expect(library).toContainText(`${CATALOGUE} of ${CATALOGUE} drills`);
-  expect(await cards(page).count()).toBe(CATALOGUE);
+  await expect(cards(page)).toHaveCount(CATALOGUE);
 });
 
 test('a drill card says what a coach decides from', async ({ page }) => {
@@ -172,24 +172,20 @@ test('the copy has its own identity, so editing it cannot reach the template', a
 test('every card carries a diagram of the drill', async ({ page }) => {
   await openLibrary(page);
 
-  // A coach scanning twenty-four drills decides from the shape of the thing
-  // far faster than from a sentence.
-  const images = page.getByRole('article').locator('img');
-  expect(await images.count()).toBe(CATALOGUE);
+  // A coach decides from the shape of the thing far faster than from a
+  // sentence. Pictures are drawn as they come into view, not all up front.
+  await expect(cards(page)).toHaveCount(CATALOGUE);
+  const drawn = () =>
+    cards(page)
+      .locator('img')
+      .evaluateAll(nodes => nodes.filter(node => (node as HTMLImageElement).naturalWidth > 100).length);
+  await expect.poll(drawn).toBeGreaterThan(3);
+  expect(await drawn()).toBeLessThan(CATALOGUE);
 
-  // Really rendered, not a broken source.
-  const rendered = await images.first().evaluate(
-    node => (node as HTMLImageElement).naturalWidth
-  );
-  expect(rendered).toBeGreaterThan(100);
-
-  // Previews decode lazily, but the next one is ready when the coach scrolls
-  // it into view rather than leaving a blank card at the bottom of the list.
-  const lastCard = cards(page).last();
-  await lastCard.scrollIntoViewIfNeeded();
-  const lastImage = lastCard.locator('img');
-  await expect.poll(() => lastImage.evaluate(node => (node as HTMLImageElement).naturalWidth)).toBeGreaterThan(100);
-  await expect(lastImage).toHaveAttribute('loading', 'lazy');
+  // Every one is there by the time a coach has scrolled past it.
+  for (let index = 0; index < CATALOGUE; index += 9) await cards(page).nth(index).scrollIntoViewIfNeeded();
+  await cards(page).last().scrollIntoViewIfNeeded();
+  await expect.poll(drawn).toBe(CATALOGUE);
 });
 
 test('the repaired passing and loose-puck drills all start playback', async ({ page }) => {

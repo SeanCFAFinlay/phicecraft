@@ -47,6 +47,12 @@ import { ReplayHud } from '@/components/shell/ReplayHud';
 // The library carries the whole drill catalogue with it. A coach who never
 // opens it should not pay for 24 drill documents on the way to first paint.
 const CoachWorkspace = lazy(() => import('@/features/coaching/CoachWorkspace').then(module => ({ default: module.CoachWorkspace })));
+const SharedPracticeSheet = lazy(() =>
+  import('@/features/practice/SharedPracticeSheet').then(module => ({ default: module.SharedPracticeSheet }))
+);
+const LineupSheet = lazy(() =>
+  import('@/features/lineup/LineupSheet').then(module => ({ default: module.LineupSheet }))
+);
 const PracticePage = lazy(() =>
   import('@/features/practice/PracticePage').then(module => ({ default: module.PracticePage }))
 );
@@ -261,6 +267,10 @@ export function AppShell() {
         {state.ui.openSheet === 'coach' && <CoachWorkspace />}
         {state.ui.openSheet === 'library' && <LibraryPage />}
         {state.ui.openSheet === 'practice' && <PracticePage />}
+        {state.ui.openSheet === 'shared-practice' && (
+          <SharedPracticeSheet onClose={() => dispatch({ type: 'CLOSE_SHEET' })} />
+        )}
+        {state.ui.openSheet === 'lineup' && <LineupSheet onClose={() => dispatch({ type: 'CLOSE_SHEET' })} />}
         {state.ui.showMenu && <MenuSheet />}
         {state.ui.openSheet === 'more' && <MoreSheet />}
         {state.ui.openSheet === 'playback' && <PlaybackSheet />}

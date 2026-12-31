@@ -92,6 +92,9 @@ export default defineConfig({
     { name: 'explain', testMatch: /explain\.spec\.ts/, use: { ...devices['Desktop Chrome'], viewport: VIEWPORTS['desktop-1366'] } },
     { name: 'explain-phone', testMatch: /explain\.spec\.ts/, use: { ...devices['Desktop Chrome'], viewport: VIEWPORTS['phone-390-portrait'] } },
     { name: 'coaching-phone', testMatch: /coaching\.spec\.ts/, use: { ...devices['Desktop Chrome'], viewport: VIEWPORTS['phone-390-portrait'] } },
+    { name: 'planning', testMatch: /planning\.spec\.ts/, use: { ...devices['Desktop Chrome'], viewport: VIEWPORTS['desktop-1366'] } },
+    { name: 'planning-phone', testMatch: /planning\.spec\.ts/, use: { ...devices['Desktop Chrome'], viewport: VIEWPORTS['phone-320-portrait'], hasTouch: true } },
+    { name: 'planning-tablet', testMatch: /planning\.spec\.ts/, use: { ...devices['Desktop Chrome'], viewport: VIEWPORTS['tablet-768'], hasTouch: true } },
     // The functional flows only need to run once; they are viewport-agnostic.
     {
       name: 'flows',

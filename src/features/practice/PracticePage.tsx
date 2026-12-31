@@ -31,6 +31,13 @@ import {
   validateBundlePayload,
   restorePracticeBundle,
 } from '@/domain/practice/practiceBundle';
+import { describeUsage, summariseUsage } from '@/domain/practice/drillHistory';
+import { loadDrillVideos, normaliseVideoUrl, videoForBlock, videoSiteName } from '@/domain/practice/drillVideos';
+import { copySessionToDay, isScheduled } from '@/domain/practice/practiceCalendar';
+import { buildPracticeUrl } from '@/features/share/practiceLink';
+import { MAX_SHARE_URL_LENGTH, shareUrl } from '@/features/share/shareLink';
+import { buildExportPayload } from '@/persistence/exportService';
+import { PracticeCalendar } from './PracticeCalendar';
 import { PracticeRunner } from './PracticeRunner';
 import { PracticeBuilder } from './PracticeBuilder';
 import { AgeCheckPanel } from './AgeCheckPanel';
@@ -56,6 +63,7 @@ export function PracticePage({ isOpen }: { isOpen?: boolean } = {}) {
 
   const [isAddingDrill, setIsAddingDrill] = useState(false);
   const [isBuilding, setIsBuilding] = useState(false);
+  const [showCalendar, setShowCalendar] = useState(false);
   const [drillPickerTab, setDrillPickerTab] = useState<'templates' | 'personal'>('templates');
   const [personalDrills, setPersonalDrills] = useState<DrillDocumentV3[]>([]);
   const [drillSearch, setDrillSearch] = useState('');
@@ -92,6 +100,10 @@ export function PracticePage({ isOpen }: { isOpen?: boolean } = {}) {
     return activeSession ? calculatePracticeMetrics(activeSession) : null;
   }, [activeSession]);
 
+  // Read again when the runner closes: that is when runs get added.
+  const usage = useMemo(() => (isRunnerOpen ? null : summariseUsage()), [isRunnerOpen]);
+  const drillVideos = useMemo(() => loadDrillVideos(), []);
+
   const open = isOpen ?? (state.ui.openSheet === 'practice');
   const close = () => dispatch({ type: 'CLOSE_SHEET' });
 
@@ -100,8 +112,14 @@ export function PracticePage({ isOpen }: { isOpen?: boolean } = {}) {
     setSessions(loadPracticeSessions());
   };
 
-  const handleCreateNew = (targetMin: number = 60) => {
-    const newSession = createBlankPracticeSession(targetMin, `Practice Plan (${targetMin} min)`);
+  const showMessage = (text: string, isError = false) => {
+    setImportMessage({ text, isError });
+    setTimeout(() => setImportMessage(null), 5000);
+  };
+
+  const handleCreateNew = (targetMin: number = 60, day?: string) => {
+    const blank = createBlankPracticeSession(targetMin, `Practice Plan (${targetMin} min)`);
+    const newSession = day ? { ...blank, date: day } : blank;
     upsertPracticeSession(newSession);
     setSessions(loadPracticeSessions());
     setActiveSessionId(newSession.id);
@@ -221,6 +239,40 @@ export function PracticePage({ isOpen }: { isOpen?: boolean } = {}) {
     updateActiveSession(updated);
   };
 
+  const handleCopyToDays = (days: string[]): boolean => {
+    if (!activeSession) return false;
+    const saved = days.every(day => upsertPracticeSession(copySessionToDay(activeSession, day)));
+    setSessions(loadPracticeSessions());
+    if (!saved) showMessage('Some copies could not be saved on this device. Free space and try again.', true);
+    return saved;
+  };
+
+  const handleBlockVideo = (blockId: string, text: string) => {
+    if (!activeSession) return;
+    const videoUrl = normaliseVideoUrl(text) ?? undefined;
+    if (text.trim() && !videoUrl) {
+      showMessage('That does not look like a web link. Copy it from YouTube and paste it again.', true);
+      return;
+    }
+    if (activeSession.blocks.find(b => b.id === blockId)?.videoUrl === videoUrl) return;
+    updateActiveSession({
+      ...activeSession,
+      blocks: activeSession.blocks.map(b => (b.id === blockId ? { ...b, videoUrl } : b)),
+    });
+  };
+
+  const handleShareLink = async () => {
+    if (!activeSession) return;
+    const url = await buildPracticeUrl(activeSession, `${window.location.origin}${window.location.pathname}`);
+    if (url.length > MAX_SHARE_URL_LENGTH) {
+      showMessage('This practice has too many of your own drills to fit in a link. Use Export JSON and send the file.', true);
+      return;
+    }
+    const outcome = await shareUrl(url, activeSession.title);
+    if (outcome === 'copied') showMessage('Practice link copied. Paste it into a text or the team chat.');
+    if (outcome === 'failed') showMessage('The link could not be shared from this browser.', true);
+  };
+
   const handleLoadDrillOnIce = async (block: PracticeBlock, options?: { loopAndPlay?: boolean }) => {
     setIsRunnerOpen(false);
     close();
@@ -229,6 +281,12 @@ export function PracticePage({ isOpen }: { isOpen?: boolean } = {}) {
       if (isTemplate) {
         await commands.useTemplate(block.drillId);
       } else {
+        // A practice from someone else can hold a drill this device never had.
+        const own = block.pinnedRevision ? await getRepository().read(block.drillId) : null;
+        if (own && !own.ok && block.pinnedRevision) {
+          await commands.prepareImport(JSON.stringify(buildExportPayload([block.pinnedRevision], false, Date.now())));
+          return;
+        }
         await commands.loadDrill(block.drillId);
       }
     }
@@ -354,6 +412,22 @@ export function PracticePage({ isOpen }: { isOpen?: boolean } = {}) {
             </button>
             <button
               type="button"
+              onClick={() => setShowCalendar(value => !value)}
+              aria-expanded={showCalendar}
+              className="ui-btn touch-target"
+            >
+              Calendar
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleShareLink()}
+              disabled={!activeSession || activeSession.blocks.length === 0}
+              className="ui-btn touch-target"
+            >
+              Share link
+            </button>
+            <button
+              type="button"
               onClick={() => fileInputRef.current?.click()}
               className="ui-btn touch-target"
             >
@@ -418,6 +492,22 @@ export function PracticePage({ isOpen }: { isOpen?: boolean } = {}) {
           />
         )}
 
+        {showCalendar && (
+          <PracticeCalendar
+            sessions={sessions}
+            active={activeSession}
+            onOpen={id => {
+              setActiveSessionId(id);
+              setShowCalendar(false);
+            }}
+            onCreate={day => {
+              handleCreateNew(60, day);
+              setShowCalendar(false);
+            }}
+            onCopy={handleCopyToDays}
+          />
+        )}
+
         {/* Practice Plan Selector Bar */}
         <div className="flex items-center gap-2 overflow-x-auto pb-1">
           <span className="ui-label shrink-0">Plans</span>
@@ -429,6 +519,7 @@ export function PracticePage({ isOpen }: { isOpen?: boolean } = {}) {
               aria-pressed={s.id === activeSession?.id}
               className="ui-chip touch-target shrink-0"
             >
+              {isScheduled(s) && `${new Date(`${s.date}T12:00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} · `}
               {s.title} · {s.targetMinutes} min
             </button>
           ))}
@@ -443,6 +534,7 @@ export function PracticePage({ isOpen }: { isOpen?: boolean } = {}) {
                   Plan title
                 </label>
                 <input
+                  aria-label="Plan title"
                   type="text"
                   value={activeSession.title}
                   onChange={e => updateActiveSession({ ...activeSession, title: e.target.value })}
@@ -455,6 +547,7 @@ export function PracticePage({ isOpen }: { isOpen?: boolean } = {}) {
                   Team or age group
                 </label>
                 <input
+                  aria-label="Team or age group"
                   type="text"
                   value={activeSession.team}
                   onChange={e => updateActiveSession({ ...activeSession, team: e.target.value })}
@@ -463,9 +556,9 @@ export function PracticePage({ isOpen }: { isOpen?: boolean } = {}) {
               </div>
 
               <div>
-                <label className="ui-label block">
+                <span className="ui-label block">
                   Ice time
-                </label>
+                </span>
                 <div className="mt-1 flex flex-wrap items-center gap-1.5">
                   {TARGET_PRESETS.map(min => (
                     <button
@@ -482,15 +575,23 @@ export function PracticePage({ isOpen }: { isOpen?: boolean } = {}) {
               </div>
 
               <div>
-                <label className="ui-label block">
-                  Date
-                </label>
-                <input
-                  type="date"
-                  value={activeSession.date || ''}
-                  onChange={e => updateActiveSession({ ...activeSession, date: e.target.value })}
-                  className="ui-input mt-1"
-                />
+                <span className="ui-label block">Date and start time</span>
+                <div className="mt-1 flex gap-1.5">
+                  <input
+                    type="date"
+                    aria-label="Date"
+                    value={activeSession.date || ''}
+                    onChange={e => updateActiveSession({ ...activeSession, date: e.target.value })}
+                    className="ui-input min-w-0 flex-1"
+                  />
+                  <input
+                    type="time"
+                    aria-label="Start time"
+                    value={activeSession.startTime || ''}
+                    onChange={e => updateActiveSession({ ...activeSession, startTime: e.target.value || undefined })}
+                    className="ui-input min-w-0 flex-1"
+                  />
+                </div>
               </div>
 
               <div className="sm:col-span-2 lg:col-span-4">
@@ -498,6 +599,7 @@ export function PracticePage({ isOpen }: { isOpen?: boolean } = {}) {
                   Focus
                 </label>
                 <input
+                  aria-label="Focus"
                   type="text"
                   value={activeSession.focus || ''}
                   placeholder="e.g. Neutral zone angling, passing precision, and quick breakout support"
@@ -763,6 +865,7 @@ export function PracticePage({ isOpen }: { isOpen?: boolean } = {}) {
                                     Block title
                                   </label>
                                   <input
+                                    aria-label="Block title"
                                     type="text"
                                     value={block.title}
                                     onChange={e => {
@@ -779,6 +882,7 @@ export function PracticePage({ isOpen }: { isOpen?: boolean } = {}) {
                                     Rink area
                                   </label>
                                   <select
+                                    aria-label="Rink area"
                                     value={block.rinkArea}
                                     onChange={e => {
                                       const updated = activeSession.blocks.map(b =>
@@ -800,6 +904,7 @@ export function PracticePage({ isOpen }: { isOpen?: boolean } = {}) {
                                     Station split
                                   </label>
                                   <select
+                                    aria-label="Station split"
                                     value={block.stationSplit || 'full'}
                                     onChange={e => {
                                       const updated = activeSession.blocks.map(b =>
@@ -828,6 +933,7 @@ export function PracticePage({ isOpen }: { isOpen?: boolean } = {}) {
                                       Rotations
                                     </label>
                                     <input
+                                      aria-label="Rotations"
                                       type="number"
                                       min={1}
                                       max={10}
@@ -847,6 +953,7 @@ export function PracticePage({ isOpen }: { isOpen?: boolean } = {}) {
                                       Changeover (minutes)
                                     </label>
                                     <input
+                                      aria-label="Changeover (minutes)"
                                       type="number"
                                       min={0}
                                       max={10}
@@ -869,6 +976,7 @@ export function PracticePage({ isOpen }: { isOpen?: boolean } = {}) {
                                   Summary and instructions
                                 </label>
                                 <textarea
+                                  aria-label="Summary and instructions"
                                   rows={2}
                                   value={block.drillSummary || ''}
                                   onChange={e => {
@@ -886,6 +994,7 @@ export function PracticePage({ isOpen }: { isOpen?: boolean } = {}) {
                                   Coaching points (one per line)
                                 </label>
                                 <textarea
+                                  aria-label="Coaching points (one per line)"
                                   rows={2}
                                   value={(block.coachingPoints || []).join('\n')}
                                   onChange={e => {
@@ -898,12 +1007,49 @@ export function PracticePage({ isOpen }: { isOpen?: boolean } = {}) {
                                   className="ui-input mt-1"
                                 />
                               </div>
+
+                              <div>
+                                <label className="ui-label block" htmlFor={`video-${block.id}`}>
+                                  Video link
+                                </label>
+                                <input
+                                  id={`video-${block.id}`}
+                                  type="text"
+                                  inputMode="url"
+                                  key={block.videoUrl ?? 'none'}
+                                  defaultValue={block.videoUrl ?? ''}
+                                  placeholder="Paste a YouTube link"
+                                  onBlur={e => handleBlockVideo(block.id, e.target.value)}
+                                  className="ui-input mt-1"
+                                />
+                              </div>
                             </div>
                           )}
 
                           {block.drillSummary && (
                             <p className="ui-hint pl-1.5">{block.drillSummary}</p>
                           )}
+
+                          {(() => {
+                            const video = videoForBlock(block, drillVideos);
+                            if (!block.drillId && !video) return null;
+                            return (
+                              <div className="ui-hint flex flex-wrap items-center gap-3 pl-1.5 text-[12px]">
+                                {block.drillId && <span>{describeUsage(usage?.get(block.drillId))}</span>}
+                                {video && (
+                                  <a
+                                    href={video}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    aria-label={`Video (${videoSiteName(video)}): ${block.title}`}
+                                    className="touch-target inline-flex items-center font-semibold text-app-cyan underline"
+                                  >
+                                    Video ({videoSiteName(video)})
+                                  </a>
+                                )}
+                              </div>
+                            );
+                          })()}
 
                           {block.coachingPoints && block.coachingPoints.length > 0 && (
                             <div className="ui-hint flex flex-wrap gap-x-4 gap-y-1 pl-1.5">

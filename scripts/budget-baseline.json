@@ -1,6 +1,6 @@
 {
-  "recordedAt": "2026-11-26",
-  "note": "Rebuilt 3D arena (seating bowl, roof lights, scoreboard, dasher boards, glass, nets, ice painter), planar ice reflection and high-tier post-processing (ambient occlusion, bloom) in the lazily loaded 3D chunk.",
-  "jsBytes": 2324353.0,
-  "cssBytes": 61967
+  "recordedAt": "2026-12-30",
+  "note": "Library grown from 82 to 202 first-party drills (loaded only when the playbook or planner opens), plus the practice calendar, practice links, drill videos and history, and lineup sheet.",
+  "jsBytes": 2786412,
+  "cssBytes": 71272
 }

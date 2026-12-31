@@ -154,7 +154,7 @@ export const crossIce2v1: DrillTemplate = template({
     skater('cd', 'away', '6', { x: 240, y: 230 }, 'D'),
   ],
   equipment: [
-    gear('net-a', 'mini-net', { x: 230, y: 45 }, { label: 'Attack' }),
+    gear('net-a', 'mini-net', { x: 230, y: 45 }, { label: 'Attack', rotation: Math.PI }),
     gear('net-b', 'mini-net', { x: 230, y: 385 }, { label: 'Defend' }),
   ],
   routes: [
@@ -336,8 +336,8 @@ export const threeOnThreeEmptyNet: DrillTemplate = template({
     skater('f3', 'away', '25', { x: 540, y: 350 }),
   ],
   equipment: [
-    gear('mn-1', 'mini-net', { x: 120, y: L.centreY }),
-    gear('mn-2', 'mini-net', { x: 760, y: L.centreY }),
+    gear('mn-1', 'mini-net', { x: 120, y: L.centreY }, { rotation: Math.PI / 2 }),
+    gear('mn-2', 'mini-net', { x: 760, y: L.centreY }, { rotation: -Math.PI / 2 }),
   ],
   routes: [
     route('e1', [

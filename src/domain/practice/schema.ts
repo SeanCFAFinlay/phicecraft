@@ -57,6 +57,7 @@ export const practiceBlockSchema = z.object({
   changeoverMinutes: z.number().min(0).max(60).optional(),
   retainedSetup: z.boolean().optional(),
   locked: z.boolean().optional(),
+  videoUrl: z.string().max(500).regex(/^https:\/\//i).optional(),
   pinnedRevision: drillDocumentV3Schema.optional(),
 }) as z.ZodType<PracticeBlock>;
 
@@ -66,6 +67,7 @@ export const practiceSessionSchema = z.object({
   team: z.string().max(100),
   targetMinutes: finiteNumber.refine(n => n >= 5 && n <= 300, 'target minutes must be 5-300'),
   date: z.string().max(50).optional(),
+  startTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).optional(),
   focus: z.string().max(500),
   ageBand: z.enum(['u7', 'u9', 'u11', 'u13', 'u15', 'u18', 'adult']).optional(),
   blocks: z.array(practiceBlockSchema).max(100),

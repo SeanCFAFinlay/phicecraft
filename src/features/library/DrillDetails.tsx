@@ -15,6 +15,8 @@ import { projectToV2 } from '@/domain/v3/projectToV2';
 import { PrintIcon } from '@/ui/icons';
 import { printSingleDrillCard } from '@/ui/exportDrillCard';
 import { analyzeDrillEfficiency } from '@/domain/validation/drillEfficiency';
+import { describeUsage, summariseUsage } from '@/domain/practice/drillHistory';
+import { DrillVideoLink } from './DrillVideoLink';
 import { EfficiencySummary } from '@/components/intelligence/EfficiencySummary';
 
 function Points({ title, items }: { title: string; items: string[] }) {
@@ -62,6 +64,8 @@ export function DrillDetails({
   }, [template.document]);
 
   const efficiency = useMemo(() => analyzeDrillEfficiency(template.document), [template.document]);
+
+  const usage = useMemo(() => summariseUsage().get(template.id), [template.id]);
 
   const facts: [string, string][] = [
     ['Rink area', meta.rinkArea],
@@ -151,6 +155,14 @@ export function DrillDetails({
             </div>
           ))}
         </dl>
+        <p className="ui-hint px-3 pb-2">
+          {describeUsage(usage)}
+          {usage?.lastTeam ? ` · ${usage.lastTeam}` : ''}
+        </p>
+      </SheetSection>
+
+      <SheetSection title="Video">
+        <DrillVideoLink drillId={template.id} />
       </SheetSection>
 
       <SheetSection title="Activity">

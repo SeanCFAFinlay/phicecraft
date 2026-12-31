@@ -534,6 +534,8 @@ export type SheetKind =
   | 'add'
   | 'library'
   | 'practice'
+  | 'shared-practice'
+  | 'lineup'
   | 'possession'
   | 'workflow'
   | 'view'

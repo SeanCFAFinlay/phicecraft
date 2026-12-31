@@ -117,6 +117,15 @@ export function MoreSheet() {
             dispatch({ type: 'OPEN_SHEET', sheet: 'practice' });
           }}
         />
+        <SheetItem
+          icon={<ChartIcon />}
+          label="Lineup"
+          detail="Lines, pairs, goalies and special teams, ready to print"
+          onClick={() => {
+            close();
+            dispatch({ type: 'OPEN_SHEET', sheet: 'lineup' });
+          }}
+        />
         <SheetItem icon={<DrillIcon />} label="Coach workspace" detail="Explain the drill, rosters, and importing a sketch"
           onClick={() => { dispatch({ type: 'CLOSE_MENU' }); dispatch({ type: 'OPEN_SHEET', sheet: 'coach' }); }} />
       </SheetSection>

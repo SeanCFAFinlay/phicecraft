@@ -12,11 +12,11 @@
 
 import { useCallback, useEffect, useState } from 'react';
 
-const KEY = 'phicecraft_favourite_drills';
+export const FAVOURITES_KEY = 'phicecraft_favourite_drills';
 
 function read(): Set<string> {
   try {
-    const raw = localStorage.getItem(KEY);
+    const raw = localStorage.getItem(FAVOURITES_KEY);
     if (!raw) return new Set();
     const parsed: unknown = JSON.parse(raw);
     return Array.isArray(parsed) ? new Set(parsed.filter(item => typeof item === 'string')) : new Set();
@@ -27,7 +27,7 @@ function read(): Set<string> {
 
 function write(values: Set<string>): void {
   try {
-    localStorage.setItem(KEY, JSON.stringify([...values]));
+    localStorage.setItem(FAVOURITES_KEY, JSON.stringify([...values]));
   } catch {
     /* a coach with storage disabled simply does not keep their stars */
   }

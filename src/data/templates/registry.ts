@@ -26,6 +26,10 @@ import { SYSTEM_TEMPLATES } from './systems';
 import { CYCLE_TEMPLATES } from './cycle';
 import { FUNDAMENTAL_TEMPLATES } from './fundamentals';
 import { PRO_DRILL_TEMPLATES } from './proDrills';
+import { SKILLS_LIBRARY_TEMPLATES } from './libSkills';
+import { FLOW_LIBRARY_TEMPLATES } from './libFlow';
+import { SYSTEMS_LIBRARY_TEMPLATES } from './libSystems';
+import { GAMES_LIBRARY_TEMPLATES } from './libGames';
 
 export const DRILL_TEMPLATES: DrillTemplate[] = [
   ...PRO_DRILL_TEMPLATES,
@@ -37,6 +41,10 @@ export const DRILL_TEMPLATES: DrillTemplate[] = [
   ...SYSTEM_TEMPLATES,
   ...CYCLE_TEMPLATES,
   ...FUNDAMENTAL_TEMPLATES,
+  ...SKILLS_LIBRARY_TEMPLATES,
+  ...FLOW_LIBRARY_TEMPLATES,
+  ...GAMES_LIBRARY_TEMPLATES,
+  ...SYSTEMS_LIBRARY_TEMPLATES,
 ];
 
 const BY_ID = new Map(DRILL_TEMPLATES.map(item => [item.id, item]));

@@ -43,6 +43,8 @@ export interface PracticeBlock {
   changeoverMinutes?: number;
   retainedSetup?: boolean;
   locked?: boolean;
+  /** A video of the drill (https only), opened in a new tab. */
+  videoUrl?: string;
   /** Pinned immutable drill revision at the time this block was added. */
   pinnedRevision?: DrillDocumentV3;
 }
@@ -53,6 +55,8 @@ export interface PracticeSession {
   team: string;
   targetMinutes: number; // e.g. 50, 60, 80, 90
   date?: string;
+  /** Local start time, "HH:MM" (24-hour). */
+  startTime?: string;
   focus: string; // e.g. "Pace, passing accuracy & neutral zone regroups"
   /** Who the plan is for; drives the age-appropriate check. */
   ageBand?: AgeBand;

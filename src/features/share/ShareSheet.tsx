@@ -14,7 +14,7 @@ import { printPlayerCards } from '@/features/coaching/printPlayerCards';
 import { MAX_SHARE_URL_LENGTH, buildShareUrl, copyText, shareUrl } from './shareLink';
 import { canExportVideo, recordDrillVideo, shareOrDownloadVideo, type VideoResult } from './exportVideo';
 import { isBoard3DReadyForVideo, recordBoard3DVideo } from './exportVideo3D';
-import { exportTeamSyncBundle, extractTeamSyncBundle } from './teamSync';
+import { exportTeamSyncBundle, extractTeamSyncBundle, restoreTeamExtras } from './teamSync';
 
 const primary = 'ui-btn ui-btn-primary touch-target';
 const secondary = 'ui-btn touch-target';
@@ -276,7 +276,8 @@ export function ShareSheet({ onClose }: { onClose: () => void }) {
             Team sync across devices
           </h3>
           <p className="ui-hint">
-            Move your entire playbook, team rosters, and practice plans between laptop, iPad, and phone in one file.
+            Move your plays, practices, teams, lineups and drill history to another device in one file. Opening it adds to
+            what is already there.
           </p>
           <div className="grid grid-cols-2 gap-2">
             <button
@@ -302,10 +303,18 @@ export function ShareSheet({ onClose }: { onClose: () => void }) {
                   if (!file) return;
                   const text = await file.text();
                   const extracted = extractTeamSyncBundle(text);
-                  await commands.prepareImport(extracted.drillsJsonText);
-                  if (extracted.restoredExtras.length > 0) {
-                    setSyncStatus(`Restored ${extracted.restoredExtras.join(' & ')} — review drills to finish sync.`);
+                  if (extracted.bundle) {
+                    const { restored, failed } = await restoreTeamExtras(extracted.bundle, repository);
+                    const summary = [
+                      restored.length > 0 ? `Added ${restored.join(', ')}.` : 'Practices and teams were already up to date.',
+                      failed.length > 0 ? `Could not add ${failed.join(', ')}.` : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' ');
+                    setSyncStatus(summary);
+                    commands.guide(summary);
                   }
+                  if (extracted.hasDrills) await commands.prepareImport(extracted.drillsJsonText);
                 }}
               />
             </label>

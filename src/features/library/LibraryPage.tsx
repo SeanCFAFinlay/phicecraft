@@ -9,7 +9,7 @@
 // coach at a laptop gets the overview.
 // ============================================================================
 
-import { useMemo, useState } from 'react';
+import { startTransition, useEffect, useMemo, useState } from 'react';
 import { Sheet } from '@/components/a11y/Sheet';
 import { useAppState, useCommands } from '@/hooks/useAppState';
 import { DRILL_TEMPLATES, findTemplate } from '@/data/templates/registry';
@@ -88,6 +88,8 @@ function Chip({
   );
 }
 
+const FIRST_CARDS = 24;
+
 export function LibraryPage() {
   const { state, dispatch } = useAppState();
   const commands = useCommands();
@@ -109,6 +111,11 @@ export function LibraryPage() {
     () => queryLibrary({ templates: DRILL_TEMPLATES, favourites, filters, sort }),
     [favourites, filters, sort]
   );
+
+  // The first screenful appears at once; the rest follow without blocking taps.
+  const [showAll, setShowAll] = useState(false);
+  useEffect(() => startTransition(() => setShowAll(true)), []);
+  const visibleEntries = showAll ? entries : entries.slice(0, FIRST_CARDS);
 
   const activeCount = activeFilterCount(filters);
   // What the "Filters" button is hiding: everything except the search box,
@@ -284,7 +291,7 @@ export function LibraryPage() {
             </div>
           ) : (
             <ul className="mx-auto grid w-full max-w-6xl grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
-              {entries.map(entry => (
+              {visibleEntries.map(entry => (
                 <li key={entry.id}>
                   <DrillCard
                     entry={entry}

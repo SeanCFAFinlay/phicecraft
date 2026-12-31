@@ -378,7 +378,10 @@ export function createEquipmentOverlay3D(drill: Drill, quality: RenderQuality = 
         obj = create3DGate(quality, gateMats, disposablesGeo);
         break;
       case 'mini-net':
-        obj = create3DMiniNet(quality, miniNetMats, disposablesGeo);
+        // The flat board draws an unturned net opening toward the top boards;
+        // the model opens along +x, so turn it to match before the item's own
+        // rotation is applied.
+        obj = new THREE.Group().add(create3DMiniNet(quality, miniNetMats, disposablesGeo).rotateY(Math.PI / 2));
         break;
       case 'barrier': {
         const len = (item.size?.width ?? 60) * RINK_SCALE;

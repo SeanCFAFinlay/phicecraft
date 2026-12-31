@@ -7,15 +7,9 @@
 // ambiguous tap on the card.
 // ============================================================================
 
-import { useMemo } from 'react';
+import { DrillDiagram } from './DrillDiagram';
 import type { LibraryEntry } from './libraryStore';
-import { cachedThumbnail } from './thumbnailRenderer';
-import { findTemplate } from '@/data/templates/registry';
-import { projectToV2 } from '@/domain/v3/projectToV2';
 import { useResponsive } from '@/ui/useResponsive';
-
-/** Card image size. Wider than tall, because a rink is. */
-const THUMB = { width: 400, height: 170 };
 
 const AREA_LABELS: Record<string, string> = {
   full: 'Full ice',
@@ -55,14 +49,6 @@ const TAG = 'rounded-full border border-slate-400/15 bg-slate-800/70 px-2.5 py-0
 const TAG_ACCENT = 'rounded-full border border-sky-400/25 bg-sky-400/15 px-2.5 py-0.5 text-[11px] font-semibold text-sky-300';
 
 export function DrillCard({ entry, onOpen, onToggleFavourite, onUse }: DrillCardProps) {
-  // Drawn once per drill and cached. Null in an environment with no canvas, in
-  // which case the card falls back to its words.
-  const thumbnail = useMemo(() => {
-    const template = findTemplate(entry.id);
-    if (!template) return null;
-    return cachedThumbnail(entry.id, projectToV2(template.document).drill, THUMB);
-  }, [entry.id]);
-
   const needs = [
     `${entry.skaterCount} skater${entry.skaterCount === 1 ? '' : 's'}`,
     entry.goalieCount > 0 ? `${entry.goalieCount} goalie` : 'no goalie',
@@ -111,17 +97,10 @@ export function DrillCard({ entry, onOpen, onToggleFavourite, onUse }: DrillCard
     return (
       <article className="ui-card flex flex-col p-2.5">
         <div className="flex gap-2.5">
-          {thumbnail && (
-            <img
-              src={thumbnail}
-              alt=""
-              width={THUMB.width}
-              height={THUMB.height}
-              loading="lazy"
-              decoding="async"
-              className="w-[124px] shrink-0 self-start rounded-lg border border-app-border bg-white"
-            />
-          )}
+          <DrillDiagram
+            id={entry.id}
+            className="w-[124px] shrink-0 self-start rounded-lg border border-app-border bg-white"
+          />
           <div className="min-w-0 flex-1">
             <div className="flex items-start gap-1">
               <h3 className="ui-title line-clamp-2 min-w-0 flex-1 text-[14px]">
@@ -159,20 +138,10 @@ export function DrillCard({ entry, onOpen, onToggleFavourite, onUse }: DrillCard
         {starButton}
       </div>
 
-      {thumbnail && (
-        <img
-          src={thumbnail}
-          // Decorative: the title, summary and tags below already say what the
-          // drill is, so describing the diagram again is noise to a screen
-          // reader rather than information.
-          alt=""
-          width={THUMB.width}
-          height={THUMB.height}
-          loading="lazy"
-          decoding="async"
-          className="mt-2.5 w-full rounded-xl border border-slate-400/20 bg-slate-100 shadow-[0_6px_18px_rgba(0,0,0,0.35)]"
-        />
-      )}
+      <DrillDiagram
+        id={entry.id}
+        className="mt-2.5 w-full rounded-xl border border-slate-400/20 bg-slate-100 shadow-[0_6px_18px_rgba(0,0,0,0.35)]"
+      />
 
       <p className="ui-hint mt-2.5 line-clamp-3">{entry.summary}</p>
 

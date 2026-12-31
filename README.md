@@ -72,6 +72,29 @@ recovery and next action; a battle winner is not predetermined. Setups open
 in the flat editing view and can be rehearsed in 3D. Replacing existing routes
 or puck actions asks first, and **Undo** restores the previous setup.
 
+### Planning a season
+
+Open **Practice plans**:
+
+- **Calendar** shows every dated practice by month. Pick a day to start a
+  practice there, or copy the open plan onto it for up to 30 weeks in a row.
+  **Save for my phone calendar** downloads an `.ics` file for Google, Apple or
+  Outlook.
+- **Share link** sends the whole practice inside the link. Whoever opens it can
+  read the plan, watch each drill and print it without an account, and can save
+  a copy. Private notes are left out.
+- **Video link** (under **Edit** on a block, or in a library drill's details)
+  attaches a YouTube or other web video. It opens in a new tab.
+- Marking a drill complete or modified in **Run practice** records it, so plans
+  and library drills show when each drill was last run and how often.
+
+**More > Lineup** builds lines, pairs, goalies and special teams from a saved
+roster, takes absent players off every line, and prints the sheet.
+
+**Share > Team sync** saves plays, practices, teams, lineups, history, video
+links and stars to one file. Opening it on another device merges: nothing there
+is taken away, and a practice on both keeps the copy edited last.
+
 ### Coach workspace
 
 Open **Coach workspace** from the top bar or **More**. Three sections keep the

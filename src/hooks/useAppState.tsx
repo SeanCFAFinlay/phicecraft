@@ -152,6 +152,29 @@ export function AppProvider({ children, services, now, autoInitialize = true }: 
   useEffect(() => {
     if (!autoInitialize) return;
     void commands.initialize().then(async () => {
+      // A practice link opens straight into a read-only page.
+      if (window.location.hash.startsWith('#practice=')) {
+        const { receivedPractice, takeSharedPracticeFromLocation } = await import('@/features/share/practiceLink');
+        const practice = await takeSharedPracticeFromLocation();
+        if (practice) {
+          receivedPractice.set(practice);
+          dispatch({ type: 'OPEN_SHEET', sheet: 'shared-practice' });
+        } else {
+          dispatch({
+            type: 'ENQUEUE_TOAST',
+            toast: {
+              id: generateId(),
+              message: 'That practice link is incomplete - ask for it to be sent again.',
+              type: 'error',
+              duration: 0,
+              role: 'alert',
+              priority: TOAST_PRIORITY.error,
+              dedupeKey: 'broken-share-link',
+            },
+          });
+        }
+        return;
+      }
       // A play sent as a link (#play=...) opens the import preview once the
       // library is loaded, so it lands as a copy beside the coach's own plays.
       if (!window.location.hash.includes('play=')) return;

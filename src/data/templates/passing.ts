@@ -203,7 +203,7 @@ export const fourDotWarmUp: DrillTemplate = template({
   ],
   variations: ['Reverse direction.', 'Add a second puck going the other way.'],
   actors: [
-    // The neutral-zone dots make a 60 x 44 ft square: crisp passes with active pass-and-follow rotation.
+    // The neutral-zone dots make a 40 x 44 ft square: crisp passes with active pass-and-follow rotation.
     skater('d1', 'home', '1', { x: L.neutralLeftX, y: L.faceoffTopY }),
     skater('d2', 'home', '2', { x: L.neutralRightX, y: L.faceoffTopY }),
     skater('d3', 'home', '3', { x: L.neutralRightX, y: L.faceoffBottomY }),
@@ -212,7 +212,7 @@ export const fourDotWarmUp: DrillTemplate = template({
   routes: [
     route('d1', [
       { x: L.neutralLeftX, y: L.faceoffTopY },
-      { x: 400, y: 102 },
+      { x: 435, y: 110 },
       { x: 475, y: 120 },
       { x: 545, y: 122 },
     ]),
